@@ -395,6 +395,9 @@ export function useDocument({ subject, revision, base, initial, save, onStale, f
   }, []);
 
   useEffect(() => {
+    // Mounted (again): saves run. React StrictMode in dev runs this effect's cleanup once
+    // right after mounting, which stopped every save and Approva for good.
+    stopped.current = false;
     // Closing or reloading the tab with an edit not yet saved asks first.
     function onBeforeUnload(event: BeforeUnloadEvent) {
       if (!stopped.current && current.current !== saved.current) event.preventDefault();

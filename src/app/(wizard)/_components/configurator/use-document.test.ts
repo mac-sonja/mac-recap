@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionResult } from "@/app/_lib/action-result";
 import type { Page } from "@/modules/generation";
@@ -44,6 +45,28 @@ afterEach(() => {
 });
 
 describe("useDocument", () => {
+  it("still saves and settles under StrictMode, whose extra effect cleanup must not stop it", async () => {
+    const save = vi.fn<Save>(okSave);
+    const hook = renderHook(
+      () =>
+        useDocument({
+          subject: { kind: "case", id: "aaaaaaaa-0000-4000-8000-000000000001" },
+          revision: { id: "dddddddd-0000-4000-8000-000000000001", version: 4, editable: true },
+          base: { schemaVersion: 2, kind: "case_history", template: "mac-case@1" },
+          initial: START,
+          save,
+          onStale: vi.fn(),
+        }),
+      { wrapper: StrictMode },
+    );
+    // Nothing edited: Approva's settle finds the server holding what is shown.
+    await act(async () => expect(await hook.result.current.settle()).toBe(true));
+    act(() => hook.result.current.change(formatsNamed("a"), "presentazione_16_9"));
+    await advance(DEBOUNCE_MS);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.save).toBe("saved");
+  });
+
   it("saves the whole document after the debounce with the version, then the returned one", async () => {
     const { hook, save } = setup();
     act(() => hook.result.current.change(formatsNamed("a"), "presentazione_16_9"));
