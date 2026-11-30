@@ -1589,13 +1589,27 @@ describe("deleteCaseStudy", () => {
     ]);
   });
 
-  it.each<[CaseStatus, "draft" | "approved"]>([
+  it("soft-deletes a Da approvare case with one case_deleted event, reason in_review_deleted", async () => {
+    const { repo, events, cases, id } = await caseIn("in_review");
+    const result = await makeDeleteCaseStudy(repo)(actor, { caseId: id, status: "in_review" });
+    expect(result).toEqual(ok(undefined));
+    expect(repo.softDelete).toHaveBeenCalledExactlyOnceWith(id, "in_review", actor.id);
+    expect(cases.get(id)?.deletedAt).not.toBeNull();
+    expect(events).toEqual([
+      expect.objectContaining({ caseId: id, type: CASE_DELETED, data: expect.objectContaining({ reason: "in_review_deleted", status: "in_review" }) }),
+    ]);
+  });
+
+  it.each<[CaseStatus, "draft" | "in_review" | "approved"]>([
     ["generating", "draft"],
     ["in_review", "draft"],
     ["approved", "draft"],
     ["generating", "approved"],
     ["in_review", "approved"],
     ["draft", "approved"],
+    ["generating", "in_review"],
+    ["draft", "in_review"],
+    ["approved", "in_review"],
   ])("refuses a case in %s stated as %s with CASE_NOT_DELETABLE; nothing written", async (actual, stated) => {
     const { repo, events, cases, id } = await caseIn(actual);
     const result = await makeDeleteCaseStudy(repo)(actor, { caseId: id, status: stated });
@@ -1618,7 +1632,7 @@ describe("deleteCaseStudy", () => {
     ["a malformed id", { caseId: "nope", status: "draft" }],
     ["no id", { status: "draft" }],
     ["no status", { caseId: "aaaaaaaa-0000-4000-8000-0000000000a1" }],
-    ["an undeletable status", { caseId: "aaaaaaaa-0000-4000-8000-0000000000a1", status: "in_review" }],
+    ["an undeletable status", { caseId: "aaaaaaaa-0000-4000-8000-0000000000a1", status: "generating" }],
     ["no input", null],
   ])("returns INVALID_INPUT for %s and never calls the repository", async (_label, input) => {
     const { repo } = await caseIn("draft");

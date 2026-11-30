@@ -61,10 +61,10 @@ export async function updateCaseStudyDetails(input: unknown): Promise<ActionResu
 export async function deleteCaseStudy(input: unknown): Promise<ActionResult<void>> {
   const actor = await getActor();
   if (!actor.ok) return failure(actor.error);
-  // The status the person confirmed is what gets authorized; anything but `approved` is
-  // authorized as a draft, and the use case rejects a missing or other status as INVALID_INPUT.
+  // The status the person confirmed is what gets authorized; anything but `in_review` or
+  // `approved` is authorized as a draft, and the use case rejects a missing or other status as INVALID_INPUT.
   const stated = typeof input === "object" && input !== null && "status" in input ? input.status : undefined;
-  const decision = authorize(actor.value, "delete case", { status: stated === "approved" ? "approved" : "draft" });
+  const decision = authorize(actor.value, "delete case", { status: stated === "approved" || stated === "in_review" ? stated : "draft" });
   if (!decision.ok) return failure(decision.error);
   const deleted = await caseStudy.deleteCaseStudy(actor.value, input);
   return deleted.ok ? deleted : failure(deleted.error);

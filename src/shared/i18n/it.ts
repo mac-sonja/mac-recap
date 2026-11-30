@@ -166,6 +166,8 @@ export const it = {
       titleOpen: "Eliminare questa bozza?",
       description: "La bozza sparisce da ogni elenco, insieme al materiale caricato. Non si torna indietro.",
       approvedDescription: "La case history approvata sparisce da ogni elenco, insieme al materiale caricato. Non si torna indietro.",
+      /** A Da approvare case, from its configurator (owner 2026-11-30). */
+      inReviewDescription: "La case history sparisce da ogni elenco, insieme alle pagine generate e al materiale caricato. Non si torna indietro.",
       /** The word to type, compared trimmed and case-insensitive. */
       word: "elimina",
       confirmLabel: "Per conferma, scrivi “elimina”",

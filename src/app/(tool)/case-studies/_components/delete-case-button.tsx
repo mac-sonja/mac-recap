@@ -24,9 +24,11 @@ interface DeleteCaseButtonBase {
  * delete the browser goes to the Case list.
  * An approved case has one: **Elimina** bottom left of its page (owner, 2026-10-28); after the
  * delete the browser goes to the Case list.
+ * A Da approvare case has one: **Elimina** at the foot of its configurator's left panel (owner,
+ * 2026-11-30); after the delete the browser goes to the Case list.
  */
 export type DeleteCaseButtonProps = DeleteCaseButtonBase &
-  ({ status: "draft"; variant?: "row" | "bar" } | { status: "approved"; variant?: never });
+  ({ status: "draft"; variant?: "row" | "bar" } | { status: "approved" | "in_review"; variant?: never; className?: string });
 
 /** Whether the typed text is the confirmation word: trimmed, any letter case. */
 export function isDeleteWord(typed: string): boolean {
@@ -48,6 +50,7 @@ export function isDeleteWord(typed: string): boolean {
 export function DeleteCaseButton(props: DeleteCaseButtonProps) {
   const { caseId, name, status } = props;
   const variant = props.status === "draft" ? (props.variant ?? "row") : "approved";
+  const triggerClass = props.status === "draft" ? undefined : props.className;
   const copy = it.caseStudies.delete;
   const router = useRouter();
   const inputId = useId();
@@ -78,7 +81,7 @@ export function DeleteCaseButton(props: DeleteCaseButtonProps) {
       if (result.ok || result.error.code === "NOT_FOUND") {
         done = true;
       } else if (result.error.code === "CASE_NOT_DELETABLE") {
-        setFailure(status === "approved" ? copy.statusChanged : copy.notDraft);
+        setFailure(status === "draft" ? copy.notDraft : copy.statusChanged);
         router.refresh();
       } else {
         setFailure(copy.failed);
@@ -102,7 +105,7 @@ export function DeleteCaseButton(props: DeleteCaseButtonProps) {
   return (
     <>
       {variant !== "row" ? (
-        <button type="button" onClick={() => setOpen(true)} className={cn(DANGER_ACTION, "shrink-0")}>
+        <button type="button" onClick={() => setOpen(true)} className={cn(DANGER_ACTION, "shrink-0", triggerClass)}>
           {variant === "bar" ? copy.barButton : copy.approvedButton}
         </button>
       ) : (
@@ -120,7 +123,7 @@ export function DeleteCaseButton(props: DeleteCaseButtonProps) {
         open={open}
         onClose={close}
         title={variant === "bar" ? copy.titleOpen : fill(copy.title, { name })}
-        description={status === "approved" ? copy.approvedDescription : copy.description}
+        description={status === "approved" ? copy.approvedDescription : status === "in_review" ? copy.inReviewDescription : copy.description}
         actions={
           <>
             <button type="button" onClick={close} className={SECONDARY_ACTION}>

@@ -3,7 +3,7 @@
 import { BadgeCheck, PanelLeft, PanelRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DANGER_ACTION, PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import type { ActionResult } from "@/app/_lib/action-result";
 import type { ThemeChoice } from "@/app/_lib/theme";
@@ -105,6 +105,8 @@ export type { Subject } from "./use-document";
 export interface ConfiguratorProps {
   /** The top bar's document: name, code and status (a case today; a client's intro or file later). */
   header: ConfiguratorHeader;
+  /** **Elimina** for a Da approvare case (owner 2026-11-30), at the foot of the left panel; none elsewhere. */
+  deleteAction?: ReactNode;
   back: { href: string; label: string };
   /** The document's template ref (`mac-case@1`). */
   template: string;
@@ -262,6 +264,7 @@ const NO_CLIENT_MEDIA: readonly ListedAsset[] = [];
  */
 export function Configurator({
   header,
+  deleteAction,
   back,
   template,
   formats: initial,
@@ -1685,6 +1688,7 @@ export function Configurator({
           {/* Hidden, not unmounted: the theme switch and the panels' own state survive a hide and Anteprima. */}
           <LeftPanel
             hidden={!leftOpen || preview}
+            footer={deleteAction}
             formatId={formatId}
             template={toolTemplate}
             page={toolPage}

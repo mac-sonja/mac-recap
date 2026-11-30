@@ -503,8 +503,8 @@ export const updateCaseFieldsInputSchema = z.object({
 });
 export type UpdateCaseFieldsInput = z.infer<typeof updateCaseFieldsInputSchema>;
 
-/** The statuses a case may be deleted in (AR3, amended by the owner on 2026-10-28). */
-export const DELETABLE_STATUSES = ["draft", "approved"] as const;
+/** The statuses a case may be deleted in (AR3, amended by the owner on 2026-10-28 and 2026-11-30: Da approvare too). */
+export const DELETABLE_STATUSES = ["draft", "in_review", "approved"] as const;
 
 /**
  * What a person supplies to delete a case (Story 4.1 draft, Story 5.2 approved): its id and
