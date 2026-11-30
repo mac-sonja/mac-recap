@@ -57,6 +57,13 @@ const DELETE_REFUSALS: Refusals = {
   NOT_FOUND: { code: "NOT_FOUND", message: "No case study with this id." },
   CASE_NOT_DELETABLE: { code: "CASE_NOT_DELETABLE", message: "The case study is no longer in the status being deleted." },
 };
+/** `duplicate_case_study` raises these (Duplica, owner 2026-11-30); nothing is written then. */
+const DUPLICATE_REFUSALS: Refusals = {
+  NOT_FOUND: { code: "NOT_FOUND", message: "No case study with this id." },
+  CASE_NOT_DUPLICABLE: { code: "CASE_NOT_DUPLICABLE", message: "Only an approved case study can be duplicated." },
+  CLIENT_NOT_FOUND: { code: "CLIENT_NOT_FOUND", message: "No client with this id." },
+  ASSET_NOT_FOUND: { code: "ASSET_NOT_FOUND", message: "A file of the case study changed meanwhile." },
+};
 /** Postgres check_violation, and the constraint naming a business line outside the list. */
 const CHECK_VIOLATION = "23514";
 const BUSINESS_LINE_CHECK = "case_study_business_lines_check";
@@ -406,6 +413,23 @@ export function createSupabaseCaseStudyRepository(
         return err({ code: "CASE_STUDY_WRITE_FAILED", message: "Could not delete the case study.", details: { caseId } });
       }
       return { ok: true, value: undefined };
+    },
+
+    async duplicate(caseId, newCaseId, files, actorId) {
+      // One Postgres function writes the copy, its material rows, its revision and its event atomically.
+      const { error } = await client().rpc("duplicate_case_study", {
+        p_case_id: caseId,
+        p_new_case_id: newCaseId,
+        p_assets: files.map((f) => ({ from: f.from, to: f.to, s3Key: f.s3Key, renditions: f.renditions })),
+        p_actor_id: actorId,
+      });
+      if (error) {
+        const refused = refusalOf(error, DUPLICATE_REFUSALS);
+        if (refused) return err({ ...refused, details: { id: caseId } });
+        log.error(`case_study duplicate failed: ${error.code}`, { caseId, actorId });
+        return err({ code: "CASE_STUDY_WRITE_FAILED", message: "Could not duplicate the case study.", details: { caseId } });
+      }
+      return reread(newCaseId, { actorId, what: "duplicate" });
     },
   };
 }

@@ -398,6 +398,7 @@ describe("use cases against the real DB and case-study module (storage stubbed)"
       presignKeys: async (keys) => ({ ok: true, value: keys.map((key) => `https://storage.test/${key}`) }),
       download: async () => ({ ok: true, value: null }),
       upload: async () => ({ ok: true, value: undefined }),
+      copy: async () => ({ ok: true, value: undefined }),
     };
     return {
       assets: createSupabaseAssetRepository(),
