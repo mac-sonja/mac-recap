@@ -23,7 +23,7 @@ const IMAGE_FORMAT_OF: Readonly<Partial<Record<ClientMaterialContentType, string
  * Turns an uploaded client file into a `client_asset` row, only after re-checking the
  * stored object: present (else `UPLOAD_NOT_FOUND`), 1 B–50 MB and the declared
  * `Content-Type`; an image's real bytes must also decode as that format with a short
- * side of at least 1600 px and no side over 8000 px. Anything else is
+ * side of at least 800 px and no side over 8000 px. Anything else is
  * `UPLOAD_REJECTED` (pixels: `CLIENT_IMAGE_SIZE_INVALID`) and no row is written (the
  * object stays orphaned, harmlessly).
  * Other types get the type and size checks only. The database picks the lowest free
@@ -69,7 +69,7 @@ export function makeConfirmClientMaterialUpload({ clients, storage }: ClientMate
       if (!isClientImageSizeAllowed(image.value.width, image.value.height)) {
         return err({
           code: "CLIENT_IMAGE_SIZE_INVALID",
-          message: "The image must be at least 1600 px on the short side and at most 8000 px on any side.",
+          message: "The image must be at least 800 px on the short side and at most 8000 px on any side.",
           details: { clientId, assetId, width: image.value.width, height: image.value.height },
         });
       }

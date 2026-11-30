@@ -2869,7 +2869,7 @@ describe("client material (Story 2.16)", () => {
   });
 
   it.each([
-    ["a 1200 px short side", () => jpeg(2400, 1200), "image/jpeg", "CLIENT_IMAGE_SIZE_INVALID"],
+    ["a 600 px short side", () => jpeg(2400, 600), "image/jpeg", "CLIENT_IMAGE_SIZE_INVALID"],
     ["a stored type that is not the declared one", () => jpeg(2400, 1600), "image/png", "UPLOAD_REJECTED"],
   ])("confirm refuses %s with %s and writes no row", async (_label, make, contentType, code) => {
     const { requestClientMaterialUpload, confirmClientMaterialUpload } = await loadClientActions();

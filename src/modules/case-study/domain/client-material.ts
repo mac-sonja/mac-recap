@@ -32,7 +32,7 @@ export const CLIENT_MATERIAL_MAX_FILES = 3;
 /** The intro needs at least this many images. */
 export const CLIENT_MATERIAL_MIN_IMAGES = 2;
 /** An image's shorter side is at least this many pixels. */
-export const CLIENT_IMAGE_MIN_SHORT_SIDE_PX = 1600;
+export const CLIENT_IMAGE_MIN_SHORT_SIDE_PX = 800;
 /** No side of an image is longer than this. */
 export const CLIENT_IMAGE_MAX_SIDE_PX = 8000;
 
@@ -53,7 +53,7 @@ export function isClientMaterialSizeAllowed(sizeBytes: number): boolean {
   return Number.isInteger(sizeBytes) && sizeBytes >= 1 && sizeBytes <= CLIENT_MATERIAL_MAX_BYTES;
 }
 
-/** Whether an image of `width` × `height` pixels fits: short side ≥1600 px, no side over 8000 px. */
+/** Whether an image of `width` × `height` pixels fits: short side ≥800 px, no side over 8000 px. */
 export function isClientImageSizeAllowed(width: number, height: number): boolean {
   return Math.min(width, height) >= CLIENT_IMAGE_MIN_SHORT_SIDE_PX && Math.max(width, height) <= CLIENT_IMAGE_MAX_SIDE_PX;
 }
