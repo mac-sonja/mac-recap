@@ -4,6 +4,7 @@ import { THEME_COOKIE, parseTheme } from "@/app/_lib/theme";
 import { addClientSector, updateClient } from "@/app/(tool)/clients/actions";
 import { clientLimits } from "@/app/(tool)/clients/_lib/client-limits";
 import { requireSurface } from "@/app/_lib/surface";
+import { can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import * as material from "@/modules/material";
 import { CASE_TEMPLATE } from "@/modules/rendering";
@@ -132,6 +133,8 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
       subject={{ kind: "case", id }}
       onSave={saveRevisionDoc}
       header={{ name: current.name, code: current.code, status: current.status }}
+      // Owner 2026-11-30: Esporta on an approved case (the configurator shows it while no copy is pending).
+      exportCase={current.status === "approved" && current.approvedRevisionId !== null ? { caseId: can(shell.actor, "export", { status: "approved" }) ? id : null, name: current.name } : undefined}
       // Owner 2026-11-30: a Da approvare case can be deleted from here (owner/designer and admin, as `edit`).
       deleteAction={current.status === "in_review" ? <DeleteCaseButton caseId={id} name={current.name} status="in_review" className="h-7 px-3 text-[12.5px]" /> : undefined}
       back={{ href: "/case-studies", label: it.configurator.back }}

@@ -153,6 +153,7 @@ export function CaseView({
             description={it.download.caseDescription}
             failedMessage={fill(it.download.failedCase, { name: header.name })}
             currentFormat={formatId}
+            size="action"
             {...(exportCaseId ? caseDownload(exportCaseId) : {})}
           />
           {editHref !== null && (

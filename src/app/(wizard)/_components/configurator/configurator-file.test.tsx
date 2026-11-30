@@ -620,7 +620,6 @@ describe("Configurator on a client's whole file (Story 4.12a)", () => {
       setup({ intro: approvedIntro(), onUpdateApproved, onDiscard: vi.fn(), onForkIntro: vi.fn() });
       await flush();
       fireEvent.click(within(header()).getByRole("button", { name: u.update, hidden: true }));
-      fireEvent.click(within(dialog()).getByRole("button", { name: u.updateConfirm, hidden: true }));
       await flush();
       expect(onUpdateApproved).toHaveBeenCalledExactlyOnceWith({
         clientIntroId: INTRO_ID,

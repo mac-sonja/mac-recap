@@ -3241,16 +3241,13 @@ describe("Configurator on an approved case (Story 4.9)", () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ revisionId: REVISION_ID, expectedVersion: 4 }));
   });
 
-  it("Aggiorna asks, then updates the copy at the version the last save returned; the buttons go and the next edit forks again", async () => {
+  it("Salva le modifiche updates the copy at once (no dialog, owner 2026-11-30) at the version the last save returned; the buttons go and the next edit forks again", async () => {
     const { onFork, onUpdateApproved } = approved();
     addPage();
     await tick();
     expect(updateButton()!.hasAttribute("aria-disabled")).toBe(false);
     fireEvent.click(updateButton()!);
-    expect(dialog()!.hasAttribute("open")).toBe(true);
-    expect(dialog()!.textContent).toContain(u.updateTitle);
-    expect(dialog()!.textContent).toContain(u.updateDescription);
-    fireEvent.click(button(u.updateConfirm, dialog()!));
+    expect(dialog()?.hasAttribute("open") ?? false).toBe(false);
     await tick();
     expect(onUpdateApproved).toHaveBeenCalledExactlyOnceWith({
       caseId: CASE_ID,
@@ -3286,7 +3283,6 @@ describe("Configurator on an approved case (Story 4.9)", () => {
     await tick();
     addPage();
     fireEvent.click(updateButton()!);
-    fireEvent.click(button(u.updateConfirm, dialog()!));
     await tick();
     expect(order).toEqual(["save", "update"]);
     expect(onUpdateApproved).toHaveBeenCalledWith(expect.objectContaining({ revisionId: REVISION_ID, expectedRevisionVersion: 5, expectedHeadVersion: 7 }));
@@ -3297,7 +3293,6 @@ describe("Configurator on an approved case (Story 4.9)", () => {
     await tick();
     addPage();
     fireEvent.click(updateButton()!);
-    fireEvent.click(button(u.updateConfirm, dialog()!));
     await tick();
     expect(onUpdateApproved).not.toHaveBeenCalled();
     expect(dialog()!.hasAttribute("open")).toBe(false);
@@ -3308,7 +3303,6 @@ describe("Configurator on an approved case (Story 4.9)", () => {
     approved({ fork: false, onUpdateApproved: async () => ({ ok: false, status: 500, error: { code: "REVISION_WRITE_FAILED", message: "m" } }) });
     await tick();
     fireEvent.click(updateButton()!);
-    fireEvent.click(button(u.updateConfirm, dialog()!));
     await tick();
     expect(status().textContent).toBe(u.updateFailed);
     expect(refresh).not.toHaveBeenCalled();
@@ -3371,7 +3365,6 @@ describe("Configurator on an approved case (Story 4.9)", () => {
     approved({ fork: false, onUpdateApproved });
     await tick();
     fireEvent.click(updateButton()!);
-    fireEvent.click(button(u.updateConfirm, dialog()!));
     await tick();
     expect(updateButton()!.getAttribute("title")).toBe(fill(dict.configurator.approval.missing, { name: "LUM_reel.mp4" }));
     expect(refresh).not.toHaveBeenCalled();
@@ -3379,7 +3372,6 @@ describe("Configurator on an approved case (Story 4.9)", () => {
     approved({ fork: false, onUpdateApproved });
     await tick();
     fireEvent.click(updateButton()!);
-    fireEvent.click(button(u.updateConfirm, dialog()!));
     await tick();
     expect(refresh).toHaveBeenCalled();
     expect(status().textContent).toBe(dict.configurator.approval.stale);
