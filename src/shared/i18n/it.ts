@@ -610,6 +610,8 @@ export const it = {
         tooLarge: "Supera i {size} MB, non l’abbiamo caricata.",
         /** A file over the `{max}` on the server. */
         limit: "Al massimo {max} file.",
+        /** More files picked at once than free slots: the extra ones are left out. */
+        tooMany: "Al massimo {max} immagini: le altre non le abbiamo aggiunte.",
         /** An image under `{min}` px on the short side or over `{max}` px on a side. */
         pixels: "Le misure non vanno: serve almeno {min} px sul lato corto e al massimo {max} px per lato.",
         rejected: "Il file arrivato non è quello scelto, quindi non l’abbiamo caricato.",

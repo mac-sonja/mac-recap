@@ -39,8 +39,8 @@ export interface ClientImages {
   error: string | null;
   /** An upload or a removal is running. */
   busy: boolean;
-  /** Checks a picked file and adds it to the first free slot; uploads it at once when the client exists. */
-  pick: (file: File) => Promise<void>;
+  /** Checks the picked files and adds them to the free slots, in order; uploads them at once when the client exists. */
+  pick: (files: readonly File[]) => Promise<void>;
   remove: (key: string) => Promise<void>;
   /** Uploads every waiting file, in slot order; true when all are stored. */
   uploadAll: (clientId: string) => Promise<boolean>;
@@ -69,9 +69,10 @@ const imageCountOf = (slots: readonly ImageSlot[]) => slots.filter((slot) => slo
 
 /**
  * The client's images (Story 2.16's client material, images only in the panel):
- * up to `maxFiles` slots. A pick is checked first (an image type, 1 B–50 MB, and the
+ * up to `maxFiles` slots. One pick may hold several files (owner, 2026-11-30): each is checked first (an image type, 1 B–50 MB, and the
  * pixels when the browser can measure them, as `checkFile` did); a refused one shows
- * its reason and takes no slot. With a client id (`clientId()`), a pick uploads at
+ * its reason (with its name when several were picked) and takes no slot; files past
+ * the free slots are left out and said so. With a client id (`clientId()`), a pick uploads at
  * once (presign → PUT → confirm) and a removal is immediate, row and object, as
  * today; without one the file waits for `uploadAll`, which **Aggiungi** calls after
  * the client is created. A confirm that threw or answered 5xx is checked against the
@@ -190,27 +191,49 @@ export function useClientImages(
     return false;
   }
 
-  async function pick(file: File) {
-    if (slotsRef.current.length >= limits.maxFiles) return;
-    setError(null);
-    const contentType = normalizeContentType(file, imageTypes);
-    if (contentType === null) return setError(typeError);
-    if (file.size < 1) return setError(copy.errors.empty);
-    if (file.size > limits.maxFileBytes) {
-      return setError(fill(copy.errors.tooLarge, { size: Math.round(limits.maxFileBytes / (1024 * 1024)) }));
-    }
+  /** Why a picked file can't take a slot, or null when it can. */
+  async function check(file: File, contentType: string | null): Promise<string | null> {
+    if (contentType === null) return typeError;
+    if (file.size < 1) return copy.errors.empty;
+    if (file.size > limits.maxFileBytes) return fill(copy.errors.tooLarge, { size: Math.round(limits.maxFileBytes / (1024 * 1024)) });
     const size = await imageSize(file);
     if (size !== null) {
       const short = Math.min(size.width, size.height);
       const long = Math.max(size.width, size.height);
-      if (short < limits.minShortSide || long > limits.maxSide) return setError(pixels);
+      if (short < limits.minShortSide || long > limits.maxSide) return pixels;
     }
-    // Another pick filled the last slot while this one was measured.
-    if (unmounted.current || slotsRef.current.length >= limits.maxFiles) return;
-    const key = newKey();
-    update((current) => [...current, { key, state: "local", file, contentType, previewUrl: URL.createObjectURL(file), uploading: false, error: null }]);
+    return null;
+  }
+
+  async function pick(files: readonly File[]) {
+    if (files.length === 0 || slotsRef.current.length >= limits.maxFiles) return;
+    setError(null);
+    // With several files, each refusal names its file; one file keeps the bare reason.
+    const named = files.length > 1;
+    const errors: string[] = [];
+    const added: string[] = [];
+    for (const file of files) {
+      // Files past the free slots are left out, and said so once.
+      if (slotsRef.current.length >= limits.maxFiles) {
+        errors.push(fill(copy.errors.tooMany, { max: limits.maxFiles }));
+        break;
+      }
+      const contentType = normalizeContentType(file, imageTypes);
+      const reason = await check(file, contentType);
+      if (unmounted.current) return;
+      if (reason !== null || contentType === null) {
+        errors.push(named ? fill(copy.announce.error, { name: file.name, message: reason ?? typeError }) : (reason ?? typeError));
+        continue;
+      }
+      // Another pick may have filled the last slot while this file was measured.
+      if (slotsRef.current.length >= limits.maxFiles) continue;
+      const key = newKey();
+      update((current) => [...current, { key, state: "local", file, contentType, previewUrl: URL.createObjectURL(file), uploading: false, error: null }]);
+      added.push(key);
+    }
+    if (errors.length > 0) setError(errors.join(" "));
     const id = clientId();
-    if (id !== null) await upload(id, key);
+    if (id !== null) await Promise.all(added.map((key) => upload(id, key)));
   }
 
   async function remove(key: string) {
@@ -371,15 +394,16 @@ export function ClientImageSlots({ images, limits, disabled }: ClientImageSlotsP
       <input
         ref={inputRef}
         type="file"
+        multiple
         accept={acceptFor(imageTypes)}
         tabIndex={-1}
         aria-hidden="true"
         className="sr-only"
         onChange={(event) => {
-          const file = event.target.files?.[0];
-          // Reset so picking the same file again fires `change`.
+          const files = Array.from(event.target.files ?? []);
+          // Reset so picking the same files again fires `change`.
           event.target.value = "";
-          if (file !== undefined && !disabled) void images.pick(file);
+          if (files.length > 0 && !disabled) void images.pick(files);
         }}
       />
       <p id={hintId} className={FIELD_HINT}>

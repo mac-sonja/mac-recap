@@ -381,6 +381,27 @@ describe("ClientPanel, a new client", () => {
     expect(removeClientMaterial).not.toHaveBeenCalled();
   });
 
+  it("takes several images in one pick; the ones past the free slots are left out and said so", async () => {
+    const user = setup();
+    renderPanel();
+    await user.upload(imageInput(), [jpg("a.jpg"), jpg("b.jpg")]);
+    await waitFor(() => expect(counter().textContent).toBe("2 di 3"));
+    await user.upload(imageInput(), [jpg("c.jpg"), jpg("d.jpg")]);
+    await waitFor(() => expect(counter().textContent).toBe("3 di 3"));
+    expect(screen.getByRole("button", { name: "Rimuovi c.jpg" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Rimuovi d.jpg" })).toBeNull();
+    expect(await screen.findByText(fill(dict.clientPanel.images.errors.tooMany, { max: 3 }))).toBeTruthy();
+  });
+
+  it("keeps the good images of a pick and names each refused one", async () => {
+    const user = setup();
+    renderPanel();
+    await user.upload(imageInput(), [jpg("a.jpg"), new File([new Uint8Array(10)], "brief.pdf", { type: "application/pdf" })]);
+    await waitFor(() => expect(counter().textContent).toBe("1 di 3"));
+    const type = fill(dict.clientPanel.images.errors.type, { types: "PNG, JPEG o WebP" });
+    expect(await screen.findByText(`brief.pdf: ${type}`)).toBeTruthy();
+  });
+
   it("asks before closing with entries; cancelling the confirm keeps the panel", async () => {
     vi.mocked(window.confirm).mockReturnValue(false);
     const user = setup();
