@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Eye, Pencil, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useId, type Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { StatusBadge } from "@/app/_components/status-badge";
 import type { CaseStatus } from "@/modules/access";
@@ -48,13 +48,15 @@ export interface TopBarProps {
   approval?: { blocker: string | null; pending: boolean; onApprove: () => void };
   /**
    * Story 4.9: an Approvato case. **Approva** never shows; while a copy is pending, `update`
-   * shows **Scarta le modifiche** and **Aggiorna la versione approvata** (inactive with
-   * `blocker`, as Approva); without one, nothing does.
+   * shows **Scarta le modifiche** and **Salva le modifiche** (inactive with
+   * `blocker`, as Approva); without one, `exportAction` does.
    */
   approvedCase?: boolean;
   /** Story 4.12a: no Approva at all (a client's file whose intro isn't ready: there is nothing to approve). */
   hideApproval?: boolean;
   update?: { blocker: string | null; pending: boolean; onUpdate: () => void; onDiscard: () => void };
+  /** Owner 2026-11-30: **Esporta** on an approved case; hidden (kept mounted) while `update` shows Scarta and Salva. */
+  exportAction?: ReactNode;
 }
 
 /** *Salvato*, *Salvataggio…*, or *Non salvato. Nuovo tentativo…* after a failed save. */
@@ -109,7 +111,7 @@ export function FormatSwitch({ formatId, onFormat }: Pick<TopBarProps, "formatId
  * with nothing to undo or redo. **Approva** (Story 4.8) is active once nothing overflows
  * and no file is missing; without an approval to make it shows, inactive, and says it
  * arrives soon when pressed. On an Approvato case (Story 4.9) it never shows: a pending copy
- * gets **Scarta le modifiche** and **Aggiorna la versione approvata** instead.
+ * gets **Scarta le modifiche** and **Salva le modifiche** instead; without one, **Esporta**.
  */
 export function TopBar({
   header,
@@ -129,6 +131,7 @@ export function TopBar({
   approvedCase = false,
   hideApproval = false,
   update,
+  exportAction,
 }: TopBarProps) {
   const approvalReasonId = useId();
   const updateReasonId = useId();
@@ -193,8 +196,15 @@ export function TopBar({
         >
           <Redo2 aria-hidden="true" className="size-4" />
         </button>
+        {approvedCase && exportAction !== undefined && (
+          // Hidden, not unmounted, while a copy is pending: an export already asked for keeps its wait.
+          <div hidden={update !== undefined} className="contents">
+            <span aria-hidden="true" className="mx-1 h-5 w-px bg-border-strong" />
+            {exportAction}
+          </div>
+        )}
         {approvedCase ? (
-          update !== undefined && (
+          update === undefined ? null : (
             <>
               <span aria-hidden="true" className="mx-1 h-5 w-px bg-border-strong" />
               <button

@@ -363,3 +363,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-mac-presentation-intro-outro.md`
   summary: A collection's own words for a text (a case text or MAC's "Our projects" title) are never measured for overflow, so a long one is clipped in the page and the PDF.
   evidence: COLLECTION_TEXT_MAX is 5000 and the collection page calls no measureOverflow; the case configurator's overflow marker has no collection counterpart.
+- source_spec: none
+  summary: Case history table — remove the Link column; add a copy icon to the left of Scarica on each case row that duplicates the case after a confirmation popup.
+  evidence: Split from the 2026-11-30 request "configurator Export + Salva le modifiche"; owner chose to ship the Export/save piece first and the table change separately.

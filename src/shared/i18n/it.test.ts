@@ -274,9 +274,8 @@ describe("voice", () => {
   ];
 
   test("calls to action are at most three words", () => {
-    // owner wording, 2026-10-21: the client page's button keeps its four words; Story 4.9's
-    // spec names **Aggiorna la versione approvata** (owner, 2026-11-04).
-    const allowedLonger = new Set<string>([it.clients.detail.newCase, it.configurator.approvedEdit.update]);
+    // owner wording, 2026-10-21: the client page's button keeps its four words.
+    const allowedLonger = new Set<string>([it.clients.detail.newCase]);
     for (const label of actions) {
       if (allowedLonger.has(label)) continue;
       expect(label.split(/\s+/).length, label).toBeLessThanOrEqual(3);
@@ -321,24 +320,26 @@ describe("configurator copy", () => {
     expect(t("configurator.overflow")).toBe("Il testo non entra");
     expect(t("configurator.editSoon")).toBe("Questo testo si potrà modificare presto.");
     // Story 4.9: an approved case's copy.
-    expect(t("configurator.approvedEdit.banner")).toBe("Approvata. Le modifiche vanno online quando aggiorni la versione approvata.");
-    expect([t("configurator.approvedEdit.update"), t("configurator.approvedEdit.discard")]).toEqual(["Aggiorna la versione approvata", "Scarta le modifiche"]);
+    expect(t("configurator.approvedEdit.banner")).toBe("Approvata. Le modifiche vanno online quando le salvi.");
+    expect([t("configurator.approvedEdit.update"), t("configurator.approvedEdit.discard")]).toEqual(["Salva le modifiche", "Scarta le modifiche"]);
     expect([t("configurator.approvedEdit.discardTitle"), t("configurator.approvedEdit.discardDescription")]).toEqual([
       "Scartare le modifiche?",
       "Torni alla versione approvata.",
     ]);
     expect([t("configurator.approvedEdit.discardConfirm"), t("configurator.approvedEdit.cancel")]).toEqual(["Scarta", "Annulla"]);
-    expect([t("configurator.approvedEdit.updateTitle"), t("configurator.approvedEdit.updateConfirm")]).toEqual(["Aggiornare la versione approvata?", "Aggiorna"]);
+    expect([t("configurator.approvedEdit.updateTitle"), t("configurator.approvedEdit.updateConfirm")]).toEqual(["Salvare le modifiche?", "Salva"]);
     expect(t("configurator.approvedEdit.updateDescription")).toBe(
       "Le modifiche vanno online: la pagina della case, la libreria e gli export mostrano la nuova versione.",
     );
-    expect(t("configurator.approvedEdit.notSaved")).toBe("Non abbiamo salvato le ultime modifiche, quindi non abbiamo aggiornato. Riprova tra poco.");
-    expect(t("configurator.approvedEdit.updated")).toBe("Versione approvata aggiornata. Ora è online.");
+    expect(t("configurator.approvedEdit.notSaved")).toBe("Non abbiamo salvato le ultime modifiche, quindi non sono online. Riprova tra poco.");
+    expect(t("configurator.approvedEdit.updated")).toBe("Modifiche salvate. Ora sono online.");
     expect([t("configurator.approvedEdit.updateFailed"), t("configurator.approvedEdit.discardFailed")]).toEqual([
-      "Non siamo riusciti ad aggiornare. Riprova.",
+      "Non siamo riusciti a salvare le modifiche. Riprova.",
       "Non siamo riusciti a scartare le modifiche. Riprova.",
     ]);
-    // Story 4.11b: Aggiorna on an approved intro names the client's materials, not the case page.
+    // Owner 2026-11-30: Esporta in an approved case's configurator.
+    expect([t("download.caseExportLabel"), t("download.caseExportTitle")]).toEqual(["Esporta la case {name}", "Esporta {name}"]);
+    // Story 4.11b: Salva on an approved intro names the client's materials, not the case page.
     expect(t("configurator.clientMode.updateDescription")).toBe("Le modifiche vanno online: i materiali del cliente mostrano la nuova versione.");
     expect([t("configurator.fields.clientHeading"), t("configurator.fields.caseHeading"), t("configurator.fields.replaceLogo")]).toEqual([
       "Dati del cliente",

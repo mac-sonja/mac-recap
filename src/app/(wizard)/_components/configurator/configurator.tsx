@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DANGER_ACTION, PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import type { ActionResult } from "@/app/_lib/action-result";
+import { CaseExportButton } from "@/app/(tool)/case-studies/_components/case-export-button";
 import type { ThemeChoice } from "@/app/_lib/theme";
 import {
   CURRENT_SCHEMA_VERSION,
@@ -107,6 +108,12 @@ export interface ConfiguratorProps {
   header: ConfiguratorHeader;
   /** **Elimina** for a Da approvare case (owner 2026-11-30), at the foot of the left panel; none elsewhere. */
   deleteAction?: ReactNode;
+  /**
+   * **Esporta** for an Approvato case (owner 2026-11-30), at the right of the top bar while no copy
+   * is pending; a copy shows **Scarta le modifiche** and **Salva le modifiche** in its place.
+   * `caseId` null without the `export` permission (the dialog shows, its Esporta stays inactive).
+   */
+  exportCase?: { caseId: string | null; name: string };
   back: { href: string; label: string };
   /** The document's template ref (`mac-case@1`). */
   template: string;
@@ -157,7 +164,7 @@ export interface ConfiguratorProps {
   headVersion?: number;
   /** Story 4.9: forks an Approvato case's (Story 4.11b: or intro's) approved revision before its first save (`revision.fork`). */
   onFork?: (input: ForkInput) => Promise<ActionResult<ForkResult>>;
-  /** Story 4.9: **Aggiorna la versione approvata**, with Approva's input, on the copy (Story 4.11b: an intro's too, by `clientIntroId`). */
+  /** Story 4.9: **Salva le modifiche** (was *Aggiorna la versione approvata*), with Approva's input, on the copy (Story 4.11b: an intro's too, by `clientIntroId`). */
   onUpdateApproved?: (input: SubjectKey & {
     revisionId: string;
     expectedRevisionVersion: number;
@@ -257,7 +264,7 @@ const NO_CLIENT_MEDIA: readonly ListedAsset[] = [];
  * banner: the first save forks a working copy of the approved revision (`onFork`) and every
  * edit stages there, while the live reads (the case page, the library, the exports, the
  * client's materials) keep the approved version. With a copy pending the top bar offers
- * **Scarta le modifiche** and **Aggiorna la versione approvata**, each after a dialog; Aggiorna
+ * **Scarta le modifiche** and **Salva le modifiche**, each after a dialog; Salva
  * follows Approva's rules (no overflow, no missing file, else it names what's left). Client
  * and case fields stay read-only there, for an intro too: they live on the records and can't
  * be staged.
@@ -265,6 +272,7 @@ const NO_CLIENT_MEDIA: readonly ListedAsset[] = [];
 export function Configurator({
   header,
   deleteAction,
+  exportCase,
   back,
   template,
   formats: initial,
@@ -1247,7 +1255,7 @@ export function Configurator({
   }, [approvalSubject, back.href, clientFiles, clientMode, files, onApprove, overflowReport, own, ownFormats, ownHeadVersion, ownRevision, reloadOwn, router, say]);
 
   /**
-   * **Aggiorna la versione approvata**, confirmed (Story 4.9): saves what's pending, then runs
+   * **Salva le modifiche**, confirmed (Story 4.9): saves what's pending, then runs
    * Approva's checks on the copy, which becomes the approved version. The case stays here; the
    * next edit forks again.
    */
@@ -1562,6 +1570,13 @@ export function Configurator({
             canUpdate
               ? { blocker: approvalBlocker, pending: copyBusy, onUpdate: () => setConfirmCopy("update"), onDiscard: () => setConfirmCopy("discard") }
               : undefined
+          }
+          // Owner 2026-11-30: Esporta on an approved case; the top bar hides it while a copy is pending (kept
+          // mounted, so a file still being made reaches the browser after the first edit).
+          exportAction={
+            approvedCase && exportCase !== undefined ? (
+              <CaseExportButton caseId={exportCase.caseId} name={exportCase.name} currentFormat={formatId} />
+            ) : undefined
           }
         />
         {(canApprove || canUpdate) && (

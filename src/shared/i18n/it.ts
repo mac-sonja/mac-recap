@@ -681,6 +681,9 @@ export const it = {
     /** The failure toast on a collection's Esporta: names the collection. */
     failedCollection: "L’esportazione della raccolta {name} non è finita.",
     caseTitle: "Scarica {name}",
+    /** Owner 2026-11-30: Esporta in an approved case's configurator; read by screen readers, and the dialog's title. */
+    caseExportLabel: "Esporta la case {name}",
+    caseExportTitle: "Esporta {name}",
     /** Story 5.4: one format is its own file, two or more come as one ZIP. */
     caseDescription: "Scegli uno o più formati.",
     /** Read by screen readers: names the list of formats. */
@@ -1146,25 +1149,25 @@ export const it = {
     },
     /**
      * Story 4.9: an Approvato case is edited on a copy; the changes go online only with
-     * **Aggiorna la versione approvata**, or are dropped with **Scarta le modifiche**.
+     * **Salva le modifiche** (was *Aggiorna la versione approvata*, owner 2026-11-30), or are dropped with **Scarta le modifiche**.
      */
     approvedEdit: {
       /** Under the top bar of an approved case or client intro (Story 4.11b). */
-      banner: "Approvata. Le modifiche vanno online quando aggiorni la versione approvata.",
-      update: "Aggiorna la versione approvata",
+      banner: "Approvata. Le modifiche vanno online quando le salvi.",
+      update: "Salva le modifiche",
       discard: "Scarta le modifiche",
-      updateTitle: "Aggiornare la versione approvata?",
+      updateTitle: "Salvare le modifiche?",
       updateDescription: "Le modifiche vanno online: la pagina della case, la libreria e gli export mostrano la nuova versione.",
-      updateConfirm: "Aggiorna",
+      updateConfirm: "Salva",
       discardTitle: "Scartare le modifiche?",
       discardDescription: "Torni alla versione approvata.",
       discardConfirm: "Scarta",
       cancel: "Annulla",
       /** A pending save didn't go through, so nothing was updated. */
-      notSaved: "Non abbiamo salvato le ultime modifiche, quindi non abbiamo aggiornato. Riprova tra poco.",
+      notSaved: "Non abbiamo salvato le ultime modifiche, quindi non sono online. Riprova tra poco.",
       /** After the update: the copy is now what people see. */
-      updated: "Versione approvata aggiornata. Ora è online.",
-      updateFailed: "Non siamo riusciti ad aggiornare. Riprova.",
+      updated: "Modifiche salvate. Ora sono online.",
+      updateFailed: "Non siamo riusciti a salvare le modifiche. Riprova.",
       discardFailed: "Non siamo riusciti a scartare le modifiche. Riprova.",
     },
     /** A block whose text no longer fits (Story 4.3a). */
@@ -1255,7 +1258,7 @@ export const it = {
     clientMode: {
       /** Approva's dialog. */
       approvalDescription: "Una volta approvata, l’introduzione si può usare nei materiali del cliente.",
-      /** Story 4.11b: Aggiorna la versione approvata's dialog, on an approved intro. */
+      /** Story 4.11b: Salva le modifiche's dialog, on an approved intro. */
       updateDescription: "Le modifiche vanno online: i materiali del cliente mostrano la nuova versione.",
       /** Someone changed the intro meanwhile (save or approval): the page reloads. */
       stale: "L’introduzione è cambiata nel frattempo: la ricarichiamo.",
