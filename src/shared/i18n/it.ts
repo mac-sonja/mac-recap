@@ -1156,9 +1156,6 @@ export const it = {
       banner: "Approvata. Le modifiche vanno online quando le salvi.",
       update: "Salva le modifiche",
       discard: "Scarta le modifiche",
-      updateTitle: "Salvare le modifiche?",
-      updateDescription: "Le modifiche vanno online: la pagina della case, la libreria e gli export mostrano la nuova versione.",
-      updateConfirm: "Salva",
       discardTitle: "Scartare le modifiche?",
       discardDescription: "Torni alla versione approvata.",
       discardConfirm: "Scarta",
@@ -1258,8 +1255,6 @@ export const it = {
     clientMode: {
       /** Approva's dialog. */
       approvalDescription: "Una volta approvata, l’introduzione si può usare nei materiali del cliente.",
-      /** Story 4.11b: Salva le modifiche's dialog, on an approved intro. */
-      updateDescription: "Le modifiche vanno online: i materiali del cliente mostrano la nuova versione.",
       /** Someone changed the intro meanwhile (save or approval): the page reloads. */
       stale: "L’introduzione è cambiata nel frattempo: la ricarichiamo.",
       /** A result row the page shows but the client doesn't have. */

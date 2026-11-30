@@ -1184,7 +1184,7 @@ export function Configurator({
   const [confirmApproval, setConfirmApproval] = useState(false);
   const [approving, setApproving] = useState(false);
   /** Story 4.9: which confirm dialog shows, and whether its call runs. */
-  const [confirmCopy, setConfirmCopy] = useState<"update" | "discard" | null>(null);
+  const [confirmCopy, setConfirmCopy] = useState<"discard" | null>(null);
   const [copyBusy, setCopyBusy] = useState(false);
 
   /** What still stops approval, in words: the first overflowing page, else the first missing file; null when clear. */
@@ -1255,7 +1255,7 @@ export function Configurator({
   }, [approvalSubject, back.href, clientFiles, clientMode, files, onApprove, overflowReport, own, ownFormats, ownHeadVersion, ownRevision, reloadOwn, router, say]);
 
   /**
-   * **Salva le modifiche**, confirmed (Story 4.9): saves what's pending, then runs
+   * **Salva le modifiche** (Story 4.9; no dialog since owner 2026-11-30): saves what's pending, then runs
    * Approva's checks on the copy, which becomes the approved version. The case stays here; the
    * next edit forks again.
    */
@@ -1568,7 +1568,7 @@ export function Configurator({
           hideApproval={fileMode && ownPart === null}
           update={
             canUpdate
-              ? { blocker: approvalBlocker, pending: copyBusy, onUpdate: () => setConfirmCopy("update"), onDiscard: () => setConfirmCopy("discard") }
+              ? { blocker: approvalBlocker, pending: copyBusy, onUpdate: () => void updateApproved(), onDiscard: () => setConfirmCopy("discard") }
               : undefined
           }
           // Owner 2026-11-30: Esporta on an approved case; the top bar hides it while a copy is pending (kept
@@ -1624,28 +1624,16 @@ export function Configurator({
             onClose={() => {
               if (!copyBusy) setConfirmCopy(null);
             }}
-            title={confirmCopy === "discard" ? it.configurator.approvedEdit.discardTitle : it.configurator.approvedEdit.updateTitle}
-            description={
-              confirmCopy === "discard"
-                ? it.configurator.approvedEdit.discardDescription
-                : clientMode
-                  ? it.configurator.clientMode.updateDescription
-                  : it.configurator.approvedEdit.updateDescription
-            }
+            title={it.configurator.approvedEdit.discardTitle}
+            description={it.configurator.approvedEdit.discardDescription}
             actions={
               <>
                 <button type="button" data-autofocus disabled={copyBusy} onClick={() => setConfirmCopy(null)} className={cn(SECONDARY_ACTION, "h-9 px-4")}>
                   {it.configurator.approvedEdit.cancel}
                 </button>
-                {confirmCopy === "discard" ? (
-                  <button type="button" disabled={copyBusy} onClick={() => void discardCopy()} className={cn(DANGER_ACTION, "disabled:opacity-60")}>
-                    {it.configurator.approvedEdit.discardConfirm}
-                  </button>
-                ) : (
-                  <button type="button" disabled={copyBusy} onClick={() => void updateApproved()} className={cn(PRIMARY_ACTION, "disabled:opacity-60")}>
-                    {it.configurator.approvedEdit.updateConfirm}
-                  </button>
-                )}
+                <button type="button" disabled={copyBusy} onClick={() => void discardCopy()} className={cn(DANGER_ACTION, "disabled:opacity-60")}>
+                  {it.configurator.approvedEdit.discardConfirm}
+                </button>
               </>
             }
           />
