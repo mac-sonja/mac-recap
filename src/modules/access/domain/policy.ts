@@ -48,8 +48,9 @@ export interface Resource {
 type Rule = true | ((resource: Resource) => boolean);
 
 const approved: Rule = (r) => r.status === "approved";
-// AR3 (owner, 2026-10-28): a case may be deleted (soft) as a draft or once approved.
-const draftOrApproved: Rule = (r) => r.status === "draft" || r.status === "approved";
+// AR3 (owner, 2026-10-28): a case may be deleted (soft) as a draft or once approved;
+// owner 2026-11-30: also in Da approvare (`in_review`), from its configurator.
+const deletable: Rule = (r) => r.status === "draft" || r.status === "in_review" || r.status === "approved";
 
 /**
  * The admin sees and does everything an owner does, plus `manage users`
@@ -70,7 +71,7 @@ const MATRIX: Readonly<Record<Action, Readonly<Partial<Record<Role, Rule>>>>> = 
   "mark favourites": { ...owners(true) },
   generate: { ...owners(true) },
   edit: { ...owners(true) },
-  "delete case": { ...owners(draftOrApproved) },
+  "delete case": { ...owners(deletable) },
   approve: { ...owners(true) },
   "update approved version": { ...owners(true) },
   discard: { ...owners(true) },

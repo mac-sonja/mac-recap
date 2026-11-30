@@ -9,6 +9,7 @@ import * as material from "@/modules/material";
 import { CASE_TEMPLATE } from "@/modules/rendering";
 import { it } from "@/shared/i18n/it";
 import { boundValuesOf, clientMediaFiles, clientMediaOf, clientRenderAssetsOf, editableFieldsOf, imagePoolOf, pagesOfDocument, renderAssetsOf, starterPagesOf } from "../../../_lib/configurator-data";
+import { DeleteCaseButton } from "@/app/(tool)/case-studies/_components/delete-case-button";
 import { Configurator } from "../../../_components/configurator/configurator";
 import { generatedTextsOf } from "../../../_components/configurator/default-pages";
 import { isMedia, type MediaUploadRules } from "../../../_components/configurator/media-files";
@@ -131,6 +132,8 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
       subject={{ kind: "case", id }}
       onSave={saveRevisionDoc}
       header={{ name: current.name, code: current.code, status: current.status }}
+      // Owner 2026-11-30: a Da approvare case can be deleted from here (owner/designer and admin, as `edit`).
+      deleteAction={current.status === "in_review" ? <DeleteCaseButton caseId={id} name={current.name} status="in_review" className="h-7 px-3 text-[12.5px]" /> : undefined}
       back={{ href: "/case-studies", label: it.configurator.back }}
       template={doc?.template ?? CASE_TEMPLATE}
       formats={doc === null ? starterPagesOf(listed.value, form.value) : pagesOfDocument(doc.formats)}

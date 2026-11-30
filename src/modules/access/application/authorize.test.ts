@@ -22,13 +22,13 @@ describe("authorize", () => {
   it.each<[Role, Resource]>([
     ["owner_designer", { status: "draft" }],
     ["owner_designer", { status: "approved" }],
+    ["owner_designer", { status: "in_review" }],
     ["admin", { status: "approved" }],
   ])("allows %s to delete a case %o", (role, resource) => {
     expect(authorize(actor(role), "delete case", resource)).toEqual({ ok: true, value: undefined });
   });
 
   it.each<[Role, Action, Resource]>([
-    ["owner_designer", "delete case", { status: "in_review" }],
     ["owner_designer", "delete case", { status: "generating" }],
     ["owner_designer", "delete case", {}],
     ["account_sales_social", "delete case", { status: "approved" }],

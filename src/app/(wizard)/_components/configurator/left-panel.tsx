@@ -43,6 +43,8 @@ export interface LeftPanelProps {
   block: Block | undefined;
   element: DocumentElement | undefined;
   theme: ThemeChoice;
+  /** Beside the theme switch at the panel's foot: **Elimina** for a Da approvare case (owner 2026-11-30). */
+  footer?: ReactNode;
   /** The text and group settings change the document (Story 4.3b); off, they only show. */
   editable: boolean;
   onTextSettings: (settings: TextSettings) => void;
@@ -340,6 +342,7 @@ function BackgroundColour({
  */
 export function LeftPanel({
   hidden = false,
+  footer,
   formatId,
   template,
   page,
@@ -611,8 +614,9 @@ export function LeftPanel({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border px-3.5 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-3.5 py-3">
         <ThemeSwitch initial={theme} layout="row" />
+        {footer}
       </div>
     </aside>
   );

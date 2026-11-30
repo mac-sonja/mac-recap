@@ -3266,6 +3266,20 @@ describe("case delete (Stories 4.1, 5.2)", () => {
     }
   });
 
+  it("soft-deletes a Da approvare case with reason in_review_deleted (owner 2026-11-30)", async () => {
+    const created = await createCase({ name: "In review to delete" });
+    await setStatus(created.id, "in_review");
+    const { deleteCaseStudy, get } = await loadCaseStudy();
+    expect(await deleteCaseStudy(await signedInActor(), { caseId: created.id, status: "in_review" })).toEqual({ ok: true, value: undefined });
+    expect(await row(created.id)).toMatchObject({ status: "in_review", deleted_at: expect.any(Date) });
+    expect((await events(created.id)).at(-1)).toEqual({
+      type: CASE_DELETED,
+      actor_id: TEST_ACTOR_ID,
+      data: { reason: "in_review_deleted", clientId: acme.id, code: created.code, status: "in_review" },
+    });
+    expect(await get(created.id)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  });
+
   it("answers NOT_FOUND for an unknown or already deleted case and writes nothing", async () => {
     const created = await createCase({ name: "Twice" });
     await remove(created.id);
@@ -3281,6 +3295,9 @@ describe("case delete (Stories 4.1, 5.2)", () => {
     ["generating", "approved"],
     ["in_review", "approved"],
     ["draft", "approved"],
+    ["generating", "in_review"],
+    ["draft", "in_review"],
+    ["approved", "in_review"],
   ] as const)("refuses a case in %s stated as %s with CASE_NOT_DELETABLE and writes nothing", async (actual, stated) => {
     const created = await createCase({ name: `Mismatch (${actual}, ${stated})` });
     if (actual !== "draft") await setStatus(created.id, actual);
@@ -3293,9 +3310,9 @@ describe("case delete (Stories 4.1, 5.2)", () => {
     expect(await events(created.id)).toEqual(before);
   });
 
-  it.each(["generating", "in_review", "deleted", ""])("refuses a stated status of %j with CASE_NOT_DELETABLE, even when the case is in it", async (stated) => {
+  it.each(["generating", "deleted", ""])("refuses a stated status of %j with CASE_NOT_DELETABLE, even when the case is in it", async (stated) => {
     const created = await createCase({ name: `Undeletable status (${stated})` });
-    if (stated === "generating" || stated === "in_review") await setStatus(created.id, stated);
+    if (stated === "generating") await setStatus(created.id, stated);
     await expect(remove(created.id, stated)).rejects.toMatchObject({ code: "P0001", message: "CASE_NOT_DELETABLE" });
     expect((await row(created.id)).deleted_at).toBeNull();
   });

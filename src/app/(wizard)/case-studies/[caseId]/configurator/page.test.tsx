@@ -446,6 +446,14 @@ describe("ConfiguratorPage", () => {
     expect(getEditableRevision).not.toHaveBeenCalled();
   });
 
+  it("offers Elimina for a Da approvare case only, never on an approved one (owner 2026-11-30)", async () => {
+    const elimina = `>${dict.caseStudies.delete.approvedButton}</button>`;
+    expect(await render()).toContain(elimina);
+    get.mockResolvedValue(ok({ ...inReview, status: "approved", approvedRevisionId: revision.id }));
+    getEditableRevision.mockResolvedValue(ok({ ...revision, status: "approved" }));
+    expect(await render()).not.toContain(elimina);
+  });
+
   it("opens an approved case editable under the banner, with no Approva, Aggiorna or Scarta while nothing is pending (Story 4.9)", async () => {
     get.mockResolvedValue(ok({ ...inReview, status: "approved", approvedRevisionId: revision.id }));
     getEditableRevision.mockResolvedValue(ok({ ...revision, status: "approved" }));
