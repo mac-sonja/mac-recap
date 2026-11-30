@@ -518,7 +518,7 @@ export function requestClientMaterialUpload(actor: Actor, input: unknown): Promi
 
 /**
  * Records an uploaded client file after re-checking the stored object (size, type,
- * and for images the real pixels: short side ≥1600 px, no side over 8000 px): input
+ * and for images the real pixels: short side ≥800 px, no side over 8000 px): input
  * `{ clientId, assetId, contentType }`; returns the listed file with the position
  * the database chose. Call only after `authorize(actor, 'manage clients')`. Errors:
  * `INVALID_INPUT`, `FILE_TYPE_NOT_ALLOWED`, `UPLOAD_NOT_FOUND`, `UPLOAD_REJECTED`,

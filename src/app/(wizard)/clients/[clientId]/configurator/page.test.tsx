@@ -405,7 +405,7 @@ describe("ClientConfiguratorPage: the client's whole file (Story 4.12a)", () => 
     expect((props.media as ListedAsset[]).map((f) => f.id)).toEqual([IMAGE_1, IMAGE_2]);
     expect((props.clientMedia as ListedAsset[]).map((f) => f.id)).toEqual([CASE_IMAGE]);
     expect(listCases).toHaveBeenCalledWith({ clientId: CLIENT_ID });
-    expect(props.mediaRules).toMatchObject({ maxFiles: 3, imagePixels: { min: 1600, max: 8000 } });
+    expect(props.mediaRules).toMatchObject({ maxFiles: 3, imagePixels: { min: 800, max: 8000 } });
     expect(props.clientFiles).toEqual([{ id: CASE_IMAGE, name: "case.jpg" }]);
     expect(props.assets).toMatchObject({ [IMAGE_1]: { url: "https://cdn.test/client" }, [CASE_IMAGE]: { url: "https://cdn.test/case" } });
   });

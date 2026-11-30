@@ -1847,8 +1847,8 @@ describe("confirmClientMaterialUpload", () => {
   });
 
   it.each([
-    ["a 1200 px short side", { width: 2400, height: 1200 }],
-    ["a 1599 px short side", { width: 1599, height: 3000 }],
+    ["a 600 px short side", { width: 2400, height: 600 }],
+    ["a 799 px short side", { width: 799, height: 3000 }],
     ["a side over 8000 px", { width: 8001, height: 1600 }],
   ] as const)("refuses %s with CLIENT_IMAGE_SIZE_INVALID and writes no row", async (_label, over) => {
     const { run, put, assets } = deps();

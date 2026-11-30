@@ -247,7 +247,7 @@ Prerequisites: tool design definition, template wireframes (asset dimensions, fo
 - **Modifica layout** on the client's page opens the client overview
 
 **Story 2.6** – As an owner/designer, I want to add material to each client.
-- Adding a client asks for up to 3 files of any material type, at least 2 of them images (PNG, JPEG or WebP, at least 1600 px on the short side)
+- Adding a client asks for up to 3 files of any material type, at least 2 of them images (PNG, JPEG or WebP, at least 800 px on the short side; owner 2026-11-30, was 1600)
 - Replacing or removing a file deletes the old one; a client keeps at least 2 images
 
 ### Epic 3 – Graphic case study generation (Sprint 2)
