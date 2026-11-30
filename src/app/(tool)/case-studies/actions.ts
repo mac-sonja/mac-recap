@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { failure, type ActionResult } from "@/app/_lib/action-result";
 import { authorize, getActor } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
@@ -68,6 +69,33 @@ export async function deleteCaseStudy(input: unknown): Promise<ActionResult<void
   if (!decision.ok) return failure(decision.error);
   const deleted = await caseStudy.deleteCaseStudy(actor.value, input);
   return deleted.ok ? deleted : failure(deleted.error);
+}
+
+/**
+ * **Duplica** on an approved case (owner 2026-11-30): input `{ caseId }`. Copies its files in
+ * storage, then creates "Copia di {name}", Approvato, with its own code, its details and its
+ * approved pages pointing at the copied files. 403 `FORBIDDEN` unless the role may `create
+ * case`; 400 `INVALID_INPUT`; 404 `NOT_FOUND`; 409 `CASE_NOT_DUPLICABLE` (not approved);
+ * `STORAGE_FAILED` when a file can't be copied. No case is written on any error (copied files
+ * left behind belong to no case).
+ */
+export async function duplicateCaseStudy(input: unknown): Promise<ActionResult<CaseStudy>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "create case");
+  if (!decision.ok) return failure(decision.error);
+  const caseId = typeof input === "object" && input !== null && "caseId" in input ? input.caseId : undefined;
+  if (typeof caseId !== "string") return failure({ code: "INVALID_INPUT", message: "caseId: Required.", details: { fields: ["caseId"] } });
+  const found = await caseStudy.get(caseId);
+  if (!found.ok) return failure(found.error);
+  if (found.value.status !== "approved" || found.value.approvedRevisionId === null) {
+    return failure({ code: "CASE_NOT_DUPLICABLE", message: "Only an approved case study can be duplicated." });
+  }
+  const newCaseId = randomUUID();
+  const files = await material.copyCaseFiles({ fromCaseId: found.value.id, toCaseId: newCaseId });
+  if (!files.ok) return failure(files.error);
+  const created = await caseStudy.duplicateCaseStudy(actor.value, { caseId: found.value.id, newCaseId, files: files.value });
+  return created.ok ? created : failure(created.error);
 }
 
 /**

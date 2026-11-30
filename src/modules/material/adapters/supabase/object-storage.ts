@@ -19,6 +19,10 @@ const keyOf = (target: UploadTarget) => assetKey(target.caseId, target.assetId, 
 const RENDITION_KEY =
   /^(cases\/[0-9a-f-]{36}\/assets|clients\/[0-9a-f-]{36}\/material)\/[0-9a-f-]{36}\/renditions\/[0-9a-f]{16}\.(webp|mp4)$/;
 
+/** The keys `copy` reads and writes (Duplica): a case file's original or one of its renditions. */
+const CASE_FILE_KEY =
+  /^cases\/[0-9a-f-]{36}\/assets\/[0-9a-f-]{36}\/(original\.[a-z0-9]{1,8}|renditions\/[0-9a-f]{16}\.(webp|mp4))$/;
+
 /** The case id at the start of a key, for logs (never the key itself). */
 const caseIdOfKey = (key: string) => /^cases\/([0-9a-f-]{36})\//.exec(key)?.[1];
 
@@ -130,6 +134,20 @@ export function createSupabaseObjectStorage(client: () => AdminClient = createSu
       } catch (error) {
         log.error(`storage upload failed: ${errorLabel(error)}`, { caseId: caseIdOfKey(key) });
         return err({ code: "STORAGE_FAILED", message: "Could not store the file." });
+      }
+    },
+
+    async copy(fromKey, toKey) {
+      if (!CASE_FILE_KEY.test(fromKey) || !CASE_FILE_KEY.test(toKey)) {
+        return err({ code: "STORAGE_WRITE_REFUSED", message: "Only case files can be copied." });
+      }
+      try {
+        const { error } = await bucket().copy(fromKey, toKey);
+        if (error) throw error;
+        return ok(undefined);
+      } catch (error) {
+        log.error(`storage copy failed: ${errorLabel(error)}`, { caseId: caseIdOfKey(toKey) });
+        return err({ code: "STORAGE_FAILED", message: "Could not copy the file." });
       }
     },
 

@@ -9,7 +9,8 @@ import type { CaseStudyRow } from "./filter-sort";
 const push = vi.fn();
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
-vi.mock("@/app/(tool)/case-studies/actions", () => ({ deleteCaseStudy: vi.fn() }));
+const duplicate = vi.fn();
+vi.mock("@/app/(tool)/case-studies/actions", () => ({ deleteCaseStudy: vi.fn(), duplicateCaseStudy: (input: unknown) => duplicate(input) }));
 const requestCaseExport = vi.fn();
 vi.mock("@/app/(tool)/case-studies/export-actions", () => ({
   requestCaseExport: (input: unknown) => requestCaseExport(input),
@@ -63,6 +64,7 @@ const rows: CaseStudyRow[] = [
 beforeEach(() => {
   push.mockReset();
   refresh.mockReset();
+  duplicate.mockReset();
 });
 
 afterEach(() => {
@@ -100,8 +102,7 @@ describe("CaseStudiesTable", () => {
       COLUMNS.client,
       COLUMNS.year,
       COLUMNS.status,
-      COLUMNS.links,
-      COLUMNS.actions, // screen readers only: the Scarica and Modifica column shows no header
+      COLUMNS.actions, // screen readers only: the Duplica, Scarica and Modifica column shows no header (no Link column, owner 2026-11-30)
       COLUMNS.updated,
     ]);
     expect(names()).toEqual(["Alfa", "Émile", "Zeta"]);
@@ -117,10 +118,9 @@ describe("CaseStudiesTable", () => {
     expect(cells[2].textContent).toBe("Acme");
     expect(cells[3].textContent).toBe("2026");
     expect(cells[4].textContent).toBe(dict.status.draft);
-    expect(cells[5].textContent).toBe(""); // Link: no public link yet
-    expect(cells[6].textContent).toBe(""); // Scarica: a draft has nothing to download
-    expect(cells[7].querySelector("time")?.getAttribute("dateTime")).toBe("2026-10-12T10:00:00+00:00");
-    expect(cells[7].textContent).toBe("12 ott, 12:00");
+    expect(cells[5].textContent).toBe(""); // Duplica, Scarica: a draft has neither
+    expect(cells[6].querySelector("time")?.getAttribute("dateTime")).toBe("2026-10-12T10:00:00+00:00");
+    expect(cells[6].textContent).toBe("12 ott, 12:00");
     // Servizi is hidden (owner, 2026-11-10): no cell shows the business line.
     expect(table.textContent).not.toContain(dict.businessLines.social_media);
   });
@@ -391,16 +391,29 @@ describe("CaseStudiesTable", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("shows a link icon that opens the public link in a new tab, only for cases that have one", () => {
-    const withLink = rows.map((r) => (r.id === DRAFT_ID ? { ...r, publicUrl: "https://example.it/c/alfa" } : r));
-    render(<CaseStudiesTable rows={withLink} canCreate />);
-    const links = screen.getAllByRole("link", { name: /in un’altra scheda/ });
-    expect(links).toHaveLength(1);
-    expect(links[0]?.getAttribute("href")).toBe("https://example.it/c/alfa");
-    expect(links[0]?.getAttribute("target")).toBe("_blank");
-    expect(links[0]?.getAttribute("aria-label")).toBe(fill(dict.caseStudies.table.openLink, { name: "Alfa" }));
-    fireEvent.click(links[0]!);
+  it("offers Duplica left of Scarica on approved rows, with create case only; it confirms in a popup, then reloads and says so (owner 2026-11-30)", async () => {
+    duplicate.mockResolvedValue({ ok: true, value: { code: "ZET-2026-02", name: "Copia di Zeta" } });
+    const user = userEvent.setup();
+    const { unmount } = render(<CaseStudiesTable rows={rows} canCreate={false} />);
+    expect(screen.queryByRole("button", { name: /^Duplica / })).toBeNull();
+    unmount();
+    render(<CaseStudiesTable rows={rows} canCreate />);
+    const buttons = screen.getAllByRole("button", { name: /^Duplica / });
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([fill(dict.caseStudies.duplicate.button, { name: "Zeta" })]);
+    const cell = buttons[0]!.parentElement!;
+    expect(cell.firstElementChild).toBe(buttons[0]);
+    await user.click(buttons[0]!);
     expect(push).not.toHaveBeenCalled();
+    expect(duplicate).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: dict.caseStudies.duplicate.confirm, hidden: true }));
+    expect(duplicate).toHaveBeenCalledExactlyOnceWith({ caseId: "aaaaaaaa-0000-4000-8000-000000000001" });
+    expect(refresh).toHaveBeenCalled();
+    expect(await screen.findByText(fill(dict.caseStudies.duplicate.done, { name: "Copia di Zeta", code: "ZET-2026-02" }))).toBeTruthy();
+  });
+
+  it("has no Link column any more", () => {
+    render(<CaseStudiesTable rows={rows} canCreate />);
+    expect(screen.queryByRole("link", { name: /in un’altra scheda/ })).toBeNull();
   });
 
   it("offers Scarica on approved rows only; the picker lists Presentazione (ticked), then Carosello 1080×1080, with Video under In arrivo", async () => {
@@ -409,7 +422,7 @@ describe("CaseStudiesTable", () => {
     const buttons = screen.getAllByRole("button", { name: /^Scarica / });
     expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([fill(dict.download.caseLabel, { name: "Zeta" })]);
     await user.click(buttons[0]!);
-    const dialog = screen.getByRole("dialog", { hidden: true });
+    const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
     const boxes = within(dialog).getAllByRole("checkbox", { hidden: true }) as HTMLInputElement[];
     const enabled = boxes.filter((r) => !r.disabled);
     expect(enabled.map((r) => r.closest("label")?.querySelector("span > span")?.textContent)).toEqual([
@@ -428,7 +441,7 @@ describe("CaseStudiesTable", () => {
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
     await user.click(screen.getByRole("button", { name: fill(dict.download.caseLabel, { name: "Zeta" }) }));
-    const dialog = screen.getByRole("dialog", { hidden: true });
+    const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
     await user.click(within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.presentazione_16_9.name), hidden: true }));
     await user.click(within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.carosello_1_1.name), hidden: true }));
     await user.click(within(dialog).getByRole("button", { name: dict.download.action, hidden: true }));
@@ -441,7 +454,7 @@ describe("CaseStudiesTable", () => {
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
     await user.click(screen.getByRole("button", { name: fill(dict.download.caseLabel, { name: "Zeta" }) }));
-    const dialog = screen.getByRole("dialog", { hidden: true });
+    const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
     const presentazione = within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.presentazione_16_9.name), hidden: true });
     const scarica = within(dialog).getByRole("button", { name: dict.download.action, hidden: true });
     await user.click(presentazione);
@@ -496,7 +509,10 @@ describe("CaseStudiesTable", () => {
     expect(edits.map((a) => [a.getAttribute("aria-label"), a.textContent, a.getAttribute("href")])).toEqual([
       [fill(dict.caseStudies.table.editLabel, { name: "Zeta" }), dict.caseStudies.table.edit, "/case-studies/aaaaaaaa-0000-4000-8000-000000000001/configurator"],
     ]);
-    expect(edits[0]!.closest("td")?.querySelector("button")?.getAttribute("aria-label")).toBe(fill(dict.download.caseLabel, { name: "Zeta" }));
+    expect([...edits[0]!.closest("td")!.querySelectorAll("button[aria-label]")].map((b) => b.getAttribute("aria-label")).slice(0, 2)).toEqual([
+      fill(dict.caseStudies.duplicate.button, { name: "Zeta" }),
+      fill(dict.download.caseLabel, { name: "Zeta" }),
+    ]);
     fireEvent.click(edits[0]!);
     expect(push).not.toHaveBeenCalled();
   });

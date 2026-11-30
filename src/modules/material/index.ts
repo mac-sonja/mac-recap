@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { Actor } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import * as jobs from "@/modules/jobs";
-import { assetKey, clientAssetKey } from "@/modules/material/adapters/asset-key";
+import { assetKey, clientAssetKey, renditionKey } from "@/modules/material/adapters/asset-key";
 import { createSupabaseAssetRepository } from "@/modules/material/adapters/supabase/asset-repository";
 import { createSupabaseDetailsFormRepository } from "@/modules/material/adapters/supabase/details-form-repository";
 import { createSupabaseObjectStorage } from "@/modules/material/adapters/supabase/object-storage";
@@ -17,6 +17,7 @@ import {
 import { makeBuildManifest, type MaterialManifest } from "@/modules/material/application/build-manifest";
 import { makeEnqueueClientRenditions, makeGetClientRendition, type ClientFiles } from "@/modules/material/application/client-renditions";
 import { makeConfirmUpload } from "@/modules/material/application/confirm-upload";
+import { makeCopyCaseFiles, type CopiedCaseFile } from "@/modules/material/application/copy-case-files";
 import { makeReadClientFileBytes } from "@/modules/material/application/read-client-file";
 import type { MaterialDeps } from "@/modules/material/application/deps";
 import { makeGetDetailsForm } from "@/modules/material/application/get-details-form";
@@ -78,6 +79,7 @@ export type { MaterialManifest } from "@/modules/material/application/build-mani
 export { ASSET_BYTES_VARIANTS } from "@/modules/material/application/read-for-generation";
 export type { AssetBytesVariant, GenerationAsset } from "@/modules/material/application/read-for-generation";
 export type { PresignedAssetUpload } from "@/modules/material/application/presign-upload";
+export type { CopiedCaseFile } from "@/modules/material/application/copy-case-files";
 
 /** One Supabase Storage adapter, built on first use and reused across requests. */
 let storageMemo: ObjectStorage | undefined;
@@ -144,6 +146,17 @@ export function confirmUpload(actor: Actor, input: unknown): Promise<Result<Asse
  */
 export function listAssets(input: unknown): Promise<Result<ListedAsset[]>> {
   return makeListAssets(deps())(input);
+}
+
+/**
+ * Duplica (owner 2026-11-30): copies every live file of a case (`{ fromCaseId, toCaseId }`),
+ * original and renditions, in storage under the new case's id with new asset ids; writes no
+ * rows. Returns `[{ from, to, s3Key, renditions }]` for `case-study.duplicate`. Authorize
+ * `create case` first. Errors: `INVALID_INPUT`, `ASSET_LOOKUP_FAILED`, `STORAGE_FAILED`,
+ * `STORAGE_NOT_CONFIGURED`.
+ */
+export function copyCaseFiles(input: { fromCaseId: string; toCaseId: string }): Promise<Result<CopiedCaseFile[]>> {
+  return makeCopyCaseFiles({ ...deps(), keys: { original: assetKey, rendition: renditionKey } })(input);
 }
 
 /** Soft-deletes one asset (`{ caseId, assetId }`) and records `asset_removed`. Authorize `upload` first. */

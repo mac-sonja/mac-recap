@@ -105,12 +105,9 @@ export const it = {
         status: "Stato",
         businessLine: "Servizi",
         updated: "Aggiornata",
-        links: "Link",
-        /** Read by screen readers only: the column of Scarica and Modifica. */
+        /** Read by screen readers only: the column of Duplica, Scarica and Modifica. */
         actions: "Azioni",
       },
-      /** The Link column's icon, read by screen readers; `{name}` is the case name. */
-      openLink: "Apri il link di {name} in un’altra scheda",
       /** An Approvato row's link to the configurator (Story 5.2, with `edit`). */
       edit: "Modifica",
       /** Its accessible name; `{name}` is the case name. */
@@ -148,6 +145,20 @@ export const it = {
     narrowScreen: "Questa pagina dà il meglio su uno schermo più grande.",
     /** Read by screen readers while the table loads. */
     loading: "Un attimo…",
+    /** Duplica on an Approvato row (owner 2026-11-30): a copy icon left of Scarica, then a confirmation popup. */
+    duplicate: {
+      /** The row's copy icon, read by screen readers and shown on hover; `{name}` is the case name. */
+      button: "Duplica {name}",
+      title: "Duplicare {name}?",
+      description: "Creiamo «Copia di {name}», già approvata, con le stesse pagine e una copia dei file. L’originale non cambia.",
+      confirm: "Duplica",
+      working: "Duplicazione…",
+      cancel: "Annulla",
+      /** Above the table once the copy exists; `{name}` and `{code}` are the copy's. */
+      done: "Copia creata: {name} ({code}).",
+      notApproved: "Questa case non è più approvata: ricarichiamo la lista.",
+      failed: "Non siamo riusciti a duplicare la case. Riprova.",
+    },
     /**
      * Deleting a case: a draft from its row or the opened draft (Story 4.1, owner
      * 2026-10-22), an approved case from its page (Story 5.2, owner 2026-10-28). The person

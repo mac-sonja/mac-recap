@@ -132,6 +132,8 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   NO_MATERIAL: 409,
   // Delete (Story 4.1): only a draft may be deleted.
   CASE_NOT_DELETABLE: 409,
+  // Duplica (owner 2026-11-30): only an approved case may be duplicated.
+  CASE_NOT_DUPLICABLE: 409,
   // Configurator saves (Story 4.3a): a compare-and-set lost, or the revision or case is no longer editable.
   STALE_HEAD: 409,
   STALE_REVISION: 409,

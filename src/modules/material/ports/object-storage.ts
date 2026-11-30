@@ -62,4 +62,11 @@ export interface ObjectStorage {
    * an original is never written through it. `err STORAGE_FAILED` on failure.
    */
   upload(key: string, bytes: Uint8Array, contentType: string): Promise<Result<void>>;
+  /**
+   * Duplica (owner 2026-11-30): copies the object at `fromKey` to `toKey` inside the bucket,
+   * never overwriting. Both must be case keys (`cases/{caseId}/assets/{assetId}/…`), an
+   * original or a rendition; anything else is `STORAGE_WRITE_REFUSED`. `err STORAGE_FAILED`
+   * on any other failure.
+   */
+  copy(fromKey: string, toKey: string): Promise<Result<void>>;
 }
