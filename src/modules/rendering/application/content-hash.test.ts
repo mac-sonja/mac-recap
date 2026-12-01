@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { bundleHash, contentHash } from "@/modules/rendering/application/content-hash";
-import { bundleHashInput, contentHashInput, EXPORT_RENDER_VERSION, type ExportPartContent } from "@/modules/rendering/domain/export";
+import { bundleHash, collectionHash, collectionPostHash, contentHash } from "@/modules/rendering/application/content-hash";
+import {
+  bundleHashInput,
+  collectionHashInput,
+  collectionPostHashInput,
+  contentHashInput,
+  EXPORT_RENDER_VERSION,
+  type ExportPartContent,
+} from "@/modules/rendering/domain/export";
 
 const CASE_A = "cccccccc-0000-4000-8000-000000000001";
 const CASE_B = "cccccccc-0000-4000-8000-000000000002";
@@ -117,5 +124,32 @@ describe("bundleHash (Story 5.4)", () => {
   it("is never a single format's hash", () => {
     expect(bundle).not.toBe(pdf.contentHash);
     expect(bundle).not.toBe(carosello.contentHash);
+  });
+});
+
+describe("collectionPostHash (owner, 2026-12-01: Carosello draws the summary post)", () => {
+  const collection = { id: "C0C0C0C0-0000-4000-8000-000000000001", name: "Pitch moda" };
+  const post = { writtenAt: "2026-12-01T09:00:00Z", doc: { kind: "collection_post", formats: { carosello_1_1: { pages: [] } } }, caseIds: [CASE_B, CASE_A] };
+  const edits = { partKey: "summary:c0c0c0c0-0000-4000-8000-000000000001", texts: [["theme-1", "e-1", "Nuovo"] as const], hidden: ["theme-2"], order: null };
+  const base = collectionPostHash(collection, post, "carosello_1_1", null);
+
+  it("is tagged apart from the Presentazione input, which keeps export.collection.v2", () => {
+    expect(JSON.parse(collectionPostHashInput(collection, post, "carosello_1_1", null))[0]).toBe("export.collection.post.v1");
+    expect(JSON.parse(collectionHashInput(collection, [part()], "presentazione_16_9"))[0]).toBe("export.collection.v2");
+    expect(base).not.toBe(collectionHash(collection, [part()], "carosello_1_1"));
+  });
+
+  it("is stable for the same post: the collection id's case and the source cases' order don't count", () => {
+    expect(collectionPostHash({ ...collection, id: collection.id.toLowerCase() }, { ...post, caseIds: [CASE_A, CASE_B.toUpperCase()] }, "carosello_1_1", null)).toBe(base);
+  });
+
+  it.each([
+    ["written again", { collection, post: { ...post, writtenAt: "2026-12-02T09:00:00Z" }, edits: null }],
+    ["another document", { collection, post: { ...post, doc: { ...post.doc, template: "x" } }, edits: null }],
+    ["other source cases", { collection, post: { ...post, caseIds: [CASE_A] }, edits: null }],
+    ["renamed", { collection: { ...collection, name: "Pitch lusso" }, post, edits: null }],
+    ["edited", { collection, post, edits }],
+  ])("changes when the post is %s", (_, input) => {
+    expect(collectionPostHash(input.collection, input.post, "carosello_1_1", input.edits)).not.toBe(base);
   });
 });

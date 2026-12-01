@@ -699,6 +699,10 @@ export const it = {
     collectionFormatMissing: "Una parte della raccolta non ha pagine in questo formato. Scegline un altro.",
     /** In the toast while exporting a collection: it changed since the request (`EXPORT_STALE`). */
     collectionStale: "La raccolta è cambiata: esportala di nuovo.",
+    /** In the collection's dialog: Carosello alone while the summary post is generating, failed or missing (`POST_NOT_READY`). */
+    collectionPostNotReady: "Il post della raccolta non è ancora pronto.",
+    /** In the collection's dialog: Carosello was left out of a file with other formats, its post not ready yet. */
+    collectionCaroselloLeftOut: "Carosello non incluso: il post della raccolta non è ancora pronto.",
     /** In the collection's dialog: more parts than one file holds (`EXPORT_TOO_LARGE`). */
     collectionTooLarge: "La raccolta è troppo grande per un solo file. Togli qualche case e riprova.",
     /** The failure toast on a collection's Esporta: names the collection. */

@@ -1,6 +1,7 @@
 import { CURRENT_SCHEMA_VERSION, type CaseStudyDocument, type Page } from "@/modules/generation";
 import {
   applyCollectionEdits,
+  applySummaryEdits,
   BRAND_PAGES,
   BRAND_PART_KEY,
   BRAND_TEMPLATE,
@@ -319,17 +320,13 @@ export function collectionSegments(
   return out;
 }
 
-/** The summary post's run in a format (Video, Carosello): its pages in the collection's order and with its words, the hidden ones in its entries only. */
+/** The summary post's run in a format (Video, Carosello): its pages in the collection's order and with its words, the hidden ones in its entries only (`applySummaryEdits`, the export's rule). */
 function summarySegments(partKey: PartKey, part: PartPages | null, formatId: FormatId, edits: ViewEdits): ViewSegment[] {
   const original = part?.formats[formatId] ?? [];
   if (part === null || original.length === 0) return [];
   const key = "summary";
-  const pages = orderedPages(original, partKey, formatId, edits).map((p) => withWords(p, pageTextEdits(edits, partKey, formatId, p.pageKey)));
-  const own = normalisePartKey(partKey);
-  const hiddenKeys = new Set(edits.hidden.filter((h) => h.formatId === formatId && normalisePartKey(h.partKey) === own).map((h) => h.pageKey));
-  // A part never shows no page: when every page is hidden, its hides are ignored.
-  const hidden = pages.every((p) => hiddenKeys.has(p.pageKey)) ? new Set<string>() : hiddenKeys;
-  const entries = pages.map((p) => ({ page: prefixed(p, key), pageKey: p.pageKey, hidden: hidden.has(p.pageKey) }));
+  const applied = applySummaryEdits(original, partKey, formatId, edits, { wordPage: withWords });
+  const entries = applied.pages.map((p) => ({ page: prefixed(p, key), pageKey: p.pageKey, hidden: applied.hidden.has(p.pageKey) }));
   return [
     {
       key,

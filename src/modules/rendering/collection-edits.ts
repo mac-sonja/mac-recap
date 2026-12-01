@@ -283,3 +283,59 @@ export function applyCollectionEdits(
 
   return { parts: edited, composed, hidden, shownParts, file, brand, effective };
 }
+
+/** A collection's summary post in one format with its edits laid over (owner, 2026-12-01). */
+export interface AppliedSummaryEdits {
+  /** The post's pages in the collection's order and with its words, the hidden ones still in. */
+  pages: readonly Page[];
+  /** The page keys the collection leaves out: none when that would be every page (a part never shows no page). */
+  hidden: ReadonlySet<string>;
+  /** `pages` without the hidden ones: what the editor shows and the file draws. */
+  shown: readonly Page[];
+  /** The edits that take effect (what the export's hash covers), or null when none does. */
+  effective: EffectivePartEdits | null;
+}
+
+/**
+ * The collection's summary post (part `summary:{collectionId}`) in `formatId` with its edits laid
+ * over, by the same rules as `applyCollectionEdits`: its saved order first (`orderedPages`), its
+ * words on free texts only (`wordedPage`), its hidden pages left out unless that would be all of
+ * them. The one rule the collection page (Video, Carosello) and the Carosello export both use.
+ * Pure: the given pages are not changed, and an untouched page is the given object.
+ */
+export function applySummaryEdits(
+  pages: readonly Page[],
+  partKey: CollectionPartKey,
+  formatId: FormatId,
+  edits: CollectionEditSet,
+  options: Pick<ApplyCollectionEditsOptions, "wordPage"> = {},
+): AppliedSummaryEdits {
+  const wordPage = options.wordPage ?? wordedPage;
+  const ordered = orderedPages(pages, partKey, formatId, edits).map((page) => {
+    const own = pageTextEdits(edits, partKey, formatId, page.pageKey);
+    return own.length === 0 ? page : wordPage(page, own);
+  });
+  const own = new Set(edits.hidden.filter((h) => h.formatId === formatId && samePart(h.partKey, partKey)).map((h) => h.pageKey));
+  const left = new Set(ordered.filter((p) => own.has(p.pageKey)).map((p) => p.pageKey));
+  // A part never shows no page: when every page is hidden, its hides are ignored.
+  const hidden: ReadonlySet<string> = left.size === ordered.length ? new Set() : left;
+  const shown = ordered.filter((p) => !hidden.has(p.pageKey));
+
+  const originals = new Map(pages.map((p) => [p.pageKey, p]));
+  const onShown = new Set(shown.map((p) => p.pageKey));
+  const words = edits.texts
+    .filter((t) => t.formatId === formatId && samePart(t.partKey, partKey) && onShown.has(t.pageKey))
+    .flatMap((t): (readonly [string, string, string])[] => {
+      const page = originals.get(t.pageKey);
+      const original = page === undefined ? null : freeTextIn(page, t.elementId);
+      return original === null || original === t.text ? [] : [[t.pageKey, t.elementId, t.text] as const];
+    });
+  const byElement = new Map(words.map((w) => [`${w[0]}\u0000${w[1]}`, w]));
+  const texts = [...byElement.values()].sort((a, b) => compare(a[0], b[0]) || compare(a[1], b[1]));
+  const hiddenRows = [...hidden].sort(compare);
+  const wouldShow = pages.map((p) => p.pageKey).filter((key) => onShown.has(key));
+  const order = wouldShow.every((key, i) => key === shown[i]?.pageKey) ? null : shown.map((p) => p.pageKey);
+  const effective =
+    texts.length > 0 || hiddenRows.length > 0 || order !== null ? { partKey: normalisePartKey(partKey), texts, hidden: hiddenRows, order } : null;
+  return { pages: ordered, hidden, shown, effective };
+}

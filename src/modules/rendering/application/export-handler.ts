@@ -1,7 +1,7 @@
 import { referencedAssetIds } from "@/modules/case-study";
 import { JOB_ABORTED, type Job, type JobFailure, type JobHandler, type JobOutcome } from "@/modules/jobs";
 import { composeParts, type ComposeOptions } from "@/modules/rendering/compose";
-import { exportHtml } from "@/modules/rendering/application/export-html";
+import { exportHtml, exportPagesHtml } from "@/modules/rendering/application/export-html";
 import {
   bundleHashOfDrawings,
   composePartOf,
@@ -24,6 +24,7 @@ import {
   EXPORT_STALE,
   EXPORT_TOO_LARGE,
   exportPayloadSchema,
+  POST_NOT_READY,
   type ExportFormatId,
   type ExportPart,
   type ExportPayload,
@@ -79,7 +80,16 @@ const fail = (code: Uppercase<string>, message: string, retryable = true): Resul
 const aborted = (): Result<never, JobFailure> => err({ code: JOB_ABORTED, message: "The export was stopped." });
 
 /** Codes that asking again cannot fix: the job fails at once. */
-const PERMANENT = new Set(["NOT_APPROVED", "FORMAT_NOT_IN_REVISION", "NOT_FOUND", "CLIENT_NOT_FOUND", "COLLECTION_NOT_FOUND", EXPORT_STALE, EXPORT_TOO_LARGE]);
+const PERMANENT = new Set([
+  "NOT_APPROVED",
+  "FORMAT_NOT_IN_REVISION",
+  "NOT_FOUND",
+  "CLIENT_NOT_FOUND",
+  "COLLECTION_NOT_FOUND",
+  POST_NOT_READY,
+  EXPORT_STALE,
+  EXPORT_TOO_LARGE,
+]);
 
 /** A failure as the job loop takes it: retried unless it says otherwise or its code is permanent. */
 const asFailure = (error: { code: string; message: string; retryable?: boolean }): Result<never, JobFailure> =>
@@ -155,24 +165,33 @@ function composeOptionsOf(drawing: ExportDrawing): ComposeOptions {
 
 export function makeExportHandler(deps: ExportHandlerDeps): JobHandler {
   async function mediaAssets(drawing: ExportDrawing, signal: AbortSignal): Promise<Result<Record<string, RenderAsset>, Failure>> {
-    // Only the pages the file draws: a pack drops each case's own intro and Carosello Chiusura.
-    const composed = composeParts(
-      drawing.parts.map((part) => composePartOf(part)),
-      drawing.format,
-      composeOptionsOf(drawing),
-    );
     const wanted = new Set<string>();
-    for (const segment of composed.segments) for (const id of referencedAssetIds({ pages: segment.pages })) wanted.add(id);
+    if (drawing.summary !== undefined) {
+      // A collection's summary post (owner, 2026-12-01): only its shown pages.
+      for (const id of referencedAssetIds({ pages: drawing.summary.pages })) wanted.add(id);
+    } else {
+      // Only the pages the file draws: a pack drops each case's own intro and Carosello Chiusura.
+      const composed = composeParts(
+        drawing.parts.map((part) => composePartOf(part)),
+        drawing.format,
+        composeOptionsOf(drawing),
+      );
+      for (const segment of composed.segments) for (const id of referencedAssetIds({ pages: segment.pages })) wanted.add(id);
+    }
     if (wanted.size === 0) return ok({});
-    const caseIds = drawing.parts.flatMap((part) => (part.caseId === null ? [] : [part.caseId]));
+    // A summary post's images are the files of the cases it was written from; it draws no client file.
+    const caseIds =
+      drawing.summary !== undefined ? [...drawing.summary.caseIds] : drawing.parts.flatMap((part) => (part.caseId === null ? [] : [part.caseId]));
     // Each part's client's files: one client for a case or a pack, several for a collection (5.10b).
-    const clientIds = clientsOf(drawing).map((client) => client.id);
+    const clientIds = drawing.summary !== undefined ? [] : clientsOf(drawing).map((client) => client.id);
     const [caseLists, clientLists] = await Promise.all([
       Promise.all(caseIds.map((id) => deps.listCaseMedia(id))),
       Promise.all(clientIds.map((id) => deps.listClientMedia(id))),
     ]);
     const caseFiles: MediaFile[] = [];
     for (const listed of caseLists) {
+      // A post's case deleted since it was written: its images draw as placeholders.
+      if (!listed.ok && drawing.summary !== undefined && listed.error.code === "NOT_FOUND") continue;
       if (!listed.ok) return listed;
       caseFiles.push(...listed.value);
     }
@@ -240,21 +259,29 @@ export function makeExportHandler(deps: ExportHandlerDeps): JobHandler {
   }
 
   async function draw(drawing: ExportDrawing, signal: AbortSignal): Promise<Result<Uint8Array, Failure>> {
-    const { format } = drawing;
-    const [assets, logos] = await Promise.all([mediaAssets(drawing, signal), logoUrls(drawing)]);
+    const { format, summary } = drawing;
+    // A summary post binds no client field: no logo is read.
+    const [assets, logos] = await Promise.all([
+      mediaAssets(drawing, signal),
+      summary !== undefined ? Promise.resolve(ok(new Map<string, string | null>())) : logoUrls(drawing),
+    ]);
     if (!assets.ok) return assets;
     if (!logos.ok) return logos;
     const fontCss = await deps.fontCss();
     const size = getFormat(format).pixelSize;
     let html: string;
     try {
-      html = exportHtml({
-        parts: drawing.parts.map((part) => composePartOf(part, valuesOf(part, logos.value.get(part.clientId.toLowerCase()) ?? null), assets.value)),
-        format,
-        size,
-        fontCss,
-        compose: composeOptionsOf(drawing),
-      });
+      html =
+        summary !== undefined
+          ? // Owner, 2026-12-01: the post's pages by its own template, not `composeParts` (it composes case and intro parts only).
+            exportPagesHtml({ template: summary.template, pages: summary.pages, assets: assets.value, format, size, fontCss })
+          : exportHtml({
+              parts: drawing.parts.map((part) => composePartOf(part, valuesOf(part, logos.value.get(part.clientId.toLowerCase()) ?? null), assets.value)),
+              format,
+              size,
+              fontCss,
+              compose: composeOptionsOf(drawing),
+            });
     } catch {
       return err({ code: "EXPORT_RENDER_FAILED", message: "The pages could not be drawn.", retryable: false });
     }

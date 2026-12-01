@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Page } from "@/modules/generation";
 import {
+  applySummaryEdits,
   BRAND_INTRO_KEY,
   BRAND_OUTRO_KEY,
   BRAND_PAGES,
@@ -287,6 +288,19 @@ describe("the collection's summary post (owner, 2026-12-01)", () => {
     expect(shownPagesOfPart([run!], KEY)).toBe(2);
     const allHidden: ViewEdits = { ...NO_EDITS, hidden: ["intro", "theme-1", "closing"].map((pageKey) => ({ partKey: KEY, formatId: F, pageKey })) };
     expect(collectionSegments(groups, F, allHidden, summary)[0]!.pages).toHaveLength(3);
+  });
+
+  it("shows the pages the Carosello export draws (one shared rule, `applySummaryEdits`)", () => {
+    const F = "carosello_1_1";
+    const edits: ViewEdits = {
+      texts: [{ partKey: KEY, formatId: F, pageKey: "intro", elementId: "t1", text: "Mio titolo", originalChanged: false }],
+      hidden: [{ partKey: KEY, formatId: F, pageKey: "theme-1" }],
+      orders: [{ partKey: KEY, formatId: F, pageKeys: ["closing"] }],
+    };
+    const [run] = collectionSegments(groups, F, edits, summary);
+    const file = applySummaryEdits(post.formats[F], KEY, F, edits);
+    expect(run!.pages.map((p) => p.pageKey.slice("summary|".length))).toEqual(file.shown.map((p) => p.pageKey));
+    expect(run!.pages.map((p) => freeTextIn(p, "t1"))).toEqual(file.shown.map((p) => freeTextIn(p, "t1")));
   });
 
   it("is stale once the collection's cases or tags changed since it was written; order doesn't count", () => {

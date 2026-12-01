@@ -11,6 +11,8 @@ import { getFormat, isFormatId, type FormatId } from "@/modules/rendering/domain
 export const NOT_APPROVED = "NOT_APPROVED" as const;
 /** A format that does not export yet: Video stays *In arrivo* (Story 5.3). */
 export const FORMAT_NOT_EXPORTABLE = "FORMAT_NOT_EXPORTABLE" as const;
+/** A collection's Carosello asked for while its summary post is generating, failed or missing (owner, 2026-12-01). */
+export const POST_NOT_READY = "POST_NOT_READY" as const;
 /** The content changed between the request and the render: ask again. */
 export const EXPORT_STALE = "EXPORT_STALE" as const;
 /** The rendered file is larger than the `rendering` bucket accepts: asking again draws the same file. */
@@ -314,6 +316,50 @@ export function collectionHashInput(
       e.order === null ? null : [...e.order],
     ]);
   return JSON.stringify(["export.collection.v2", EXPORT_RENDER_VERSION, format, [collection.id.toLowerCase(), collection.name], partRows(parts), editRows]);
+}
+
+/** A collection's summary post as its Carosello file is drawn from it (owner, 2026-12-01). */
+export interface ExportCollectionPost {
+  /** When the post was written (ISO): a regenerated post is another one. */
+  writtenAt: string | null;
+  /** Its document (kind `collection_post`), as stored. */
+  doc: unknown;
+  /** The cases it was written from: its images are theirs. */
+  caseIds: readonly string[];
+}
+
+/**
+ * The canonical text a collection's summary post file's content hash is taken of (owner,
+ * 2026-12-01: Carosello draws the post, not the cases' pages): the collection (id and name, which
+ * names the file), the post (its written time, its document and its source case ids, sorted), the
+ * format, `EXPORT_RENDER_VERSION`, and the collection's `summary` edits that take effect (as
+ * `collectionHashInput` takes a part's). `export.collection.post.v1` keeps it apart from the
+ * Presentazione file's `export.collection.v2`, which is unchanged.
+ */
+export function collectionPostHashInput(
+  collection: ExportCollection,
+  post: ExportCollectionPost,
+  format: ExportFormatId,
+  edits: CollectionPartEdits | null,
+): string {
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const editRow =
+    edits === null
+      ? null
+      : [
+          edits.partKey.toLowerCase(),
+          [...edits.texts].map((t) => [...t]).sort((a, b) => order(a[0], b[0]) || order(a[1], b[1]) || order(a[2], b[2])),
+          [...edits.hidden].sort(order),
+          edits.order === null ? null : [...edits.order],
+        ];
+  return JSON.stringify([
+    "export.collection.post.v1",
+    EXPORT_RENDER_VERSION,
+    format,
+    [collection.id.toLowerCase(), collection.name],
+    [post.writtenAt, JSON.stringify(post.doc), post.caseIds.map((id) => id.toLowerCase()).sort(order)],
+    editRow,
+  ]);
 }
 
 /**

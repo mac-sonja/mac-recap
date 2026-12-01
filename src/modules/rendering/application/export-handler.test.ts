@@ -19,6 +19,7 @@ import {
   CASE_IMAGE,
   CLIENT_IMAGE,
   clientInfo,
+  collectionPost,
   REVISION_ID,
   revision,
   sourceDeps,
@@ -801,6 +802,63 @@ describe("export handler, collections (Story 5.10b)", () => {
     vi.mocked(rig.all.getCollection).mockImplementation(collectionDeps({ items: ["X", "A", "B"] }).getCollection);
     expect(await rig.handler.run(rig.jobs[0], signal())).toMatchObject({ ok: false, error: { code: "EXPORT_STALE", retryable: false } });
     expect(rig.exports.rows).toEqual([]);
+  });
+
+  it("draws Carosello from the summary post: its slides, its source cases' images, no client file or logo (owner, 2026-12-01)", async () => {
+    const rig = await collectionRig();
+    expect(await rig.request(ACTOR, { collectionId: COLLECTION_ID, formats: ["carosello_1_1"] })).toMatchObject({ ok: true, value: { status: "pending" } });
+    expect(await rig.handler.run(rig.jobs[0], signal())).toEqual(ok(undefined));
+    const { html, size } = rig.seen[0];
+    expect(size).toEqual({ width: 1080, height: 1080 });
+    expect(sections(html)).toBe(5);
+    expect([...html.matchAll(/data-page-key="([^"]+)"/g)].map((m) => m[1])).toEqual(["intro", "theme-1", "theme-2", "theme-3", "closing"]);
+    expect(html).toContain("Moda e branding");
+    expect(html).toContain("Titolo 2");
+    // The cover's image is the post's case's, as a still rendition.
+    expect(rig.all.listCaseMedia).toHaveBeenCalledExactlyOnceWith(CASE_ID);
+    expect(rig.all.getRendition).toHaveBeenCalledWith(CASE_IMAGE, "image.display");
+    expect(html).toContain(b64(`bytes of https://storage.test/case/${CASE_IMAGE}.webp`));
+    expect(rig.all.listClientMedia).not.toHaveBeenCalled();
+    expect(rig.all.readClientLogo).not.toHaveBeenCalled();
+    const [row] = rig.exports.rows;
+    expect(row).toMatchObject({ format: "carosello_1_1", contentType: "application/zip" });
+    expect(row.parts.map((p) => p.subject.id)).toEqual([INTRO_ID, PACK_CASES.A, PACK_CASES.B, OTHER_CASE_ID]);
+  });
+
+  it("draws a post's image whose case is gone as a placeholder", async () => {
+    const rig = await collectionRig();
+    vi.mocked(rig.all.listCaseMedia).mockResolvedValue(err({ code: "NOT_FOUND", message: "gone" }));
+    await rig.request(ACTOR, { collectionId: COLLECTION_ID, formats: ["carosello_1_1"] });
+    expect(await rig.handler.run(rig.jobs[0], signal())).toEqual(ok(undefined));
+    expect(sections(rig.seen[0].html)).toBe(5);
+    expect(rig.all.getRendition).not.toHaveBeenCalled();
+  });
+
+  it("ends a Carosello job as stale when the post was regenerated or edited since, and for good while it is written again", async () => {
+    const rig = await collectionRig();
+    await rig.request(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9", "carosello_1_1"] });
+    vi.mocked(rig.all.getCollectionPost).mockResolvedValue(ok(collectionPost({ writtenAt: "2026-12-02T09:00:00Z" })));
+    expect(await rig.handler.run(rig.jobs[0], signal())).toMatchObject({ ok: false, error: { code: "EXPORT_STALE", retryable: false } });
+    vi.mocked(rig.all.getCollectionPost).mockResolvedValue(ok(collectionPost()));
+    vi.mocked(rig.all.getCollectionEdits).mockResolvedValue(
+      ok({ texts: [], orders: [], hidden: [{ partKey: `summary:${COLLECTION_ID}`, formatId: "carosello_1_1", pageKey: "theme-2" }] }),
+    );
+    expect(await rig.handler.run(rig.jobs[0], signal())).toMatchObject({ ok: false, error: { code: "EXPORT_STALE", retryable: false } });
+    vi.mocked(rig.all.getCollectionEdits).mockResolvedValue(ok({ texts: [], orders: [], hidden: [] }));
+    vi.mocked(rig.all.getCollectionPost).mockResolvedValue(ok(collectionPost({ status: "generating", doc: null, writtenAt: null })));
+    expect(await rig.handler.run(rig.jobs[0], signal())).toMatchObject({ ok: false, error: { code: "POST_NOT_READY", retryable: false } });
+    expect(rig.exports.rows).toEqual([]);
+  });
+
+  it("makes Presentazione alone when Carosello is asked for with it and the post isn't ready", async () => {
+    const rig = await collectionRig();
+    vi.mocked(rig.all.getCollectionPost).mockResolvedValue(ok(null));
+    expect(await rig.request(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9", "carosello_1_1"] })).toMatchObject({
+      ok: true,
+      value: { status: "pending", leftOut: ["carosello_1_1"] },
+    });
+    expect(await rig.handler.run(rig.jobs[0], signal())).toEqual(ok(undefined));
+    expect(rig.exports.rows.map((r) => r.format)).toEqual(["presentazione_16_9"]);
   });
 
   it("fails for good when the collection is gone (COLLECTION_NOT_FOUND, not retried)", async () => {
