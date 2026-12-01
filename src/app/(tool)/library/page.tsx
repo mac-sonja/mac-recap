@@ -14,6 +14,7 @@ import { fill, it } from "@/shared/i18n/it";
 import { log } from "@/shared/log";
 import { cn } from "@/shared/utils";
 import { CaseViewsToggle } from "../case-studies/_components/case-views-toggle";
+import { candidateOf } from "../collections/_lib/candidates";
 import type { LibraryCardProps, LibraryCover } from "./_components/library-card";
 import { LibraryFilters } from "./_components/library-filters";
 import { LibraryGrid } from "./_components/library-grid";
@@ -86,9 +87,17 @@ const toLibraryCase = (c: ListedCaseStudy): LibraryCase => ({
   updatedAt: c.updatedAt,
 });
 
+type SelectionProps = ComponentProps<typeof LibrarySelection>;
+
 /** The library's content inside the selection mode (Story 5.10a) when `on`; as it is otherwise. */
-function Selectable({ on, options, children }: { on: boolean; options: ComponentProps<typeof LibrarySelection>["options"]; children: ReactNode }) {
-  return on ? <LibrarySelection options={options}>{children}</LibrarySelection> : <>{children}</>;
+function Selectable({ on, options, cases, children }: { on: boolean; options: SelectionProps["options"]; cases: SelectionProps["cases"]; children: ReactNode }) {
+  return on ? (
+    <LibrarySelection options={options} cases={cases}>
+      {children}
+    </LibrarySelection>
+  ) : (
+    <>{children}</>
+  );
 }
 
 /**
@@ -147,6 +156,8 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
   const selectable = can(actor, "manage collections");
   const sectors = selectable ? await caseStudy.listClientSectors() : null;
   const sectorsRead = sectors?.ok === true && Array.isArray(sectors.value);
+  // The picked cases as **Crea raccolta**'s second step lists them; picked cases need no industry.
+  const candidates = selectable ? approved.map((c) => candidateOf(c, {})) : [];
   const tagOptions = { businessLines: caseStudy.BUSINESS_LINES, sectors: sectorsRead ? sectors.value : [], sectorsFailed: selectable && !sectorsRead };
 
   return (
@@ -160,7 +171,7 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
           <p className="max-w-sm font-body text-[15px] leading-snug text-foreground-muted">{it.library.empty}</p>
         </div>
       ) : (
-        <Selectable on={selectable} options={tagOptions}>
+        <Selectable on={selectable} options={tagOptions} cases={candidates}>
           <LibraryFilters state={{ ...state, page: shown.page }} options={options}>
             <div className="flex flex-col gap-4">
               <p role="status" className={cn("font-body text-[15px] text-foreground", shown.total > 0 && "sr-only")}>

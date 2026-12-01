@@ -303,6 +303,9 @@ describe("intros, client packs and collections for account/sales/social (Story 6
     list.mockClear();
     list.mockResolvedValueOnce(ok([{ status: "approved", client: { id: WITH.id } }]) as never);
     vi.mocked(caseStudyModule.getClientIntro).mockResolvedValueOnce(ok(null) as never);
+    // Clients can be picked for a collection (owner 2026-12-01): the industries of their clients.
+    vi.mocked(caseStudyModule.listClientIndustries).mockResolvedValueOnce(ok({}) as never);
+    vi.mocked(caseStudyModule.listClientSectors).mockResolvedValueOnce(ok([]) as never);
     const { renderToStaticMarkup } = await import("react-dom/server");
     const html = renderToStaticMarkup(await ClientsPage({ searchParams: Promise.resolve({}) }));
     // Only approved cases are read, whatever else exists.

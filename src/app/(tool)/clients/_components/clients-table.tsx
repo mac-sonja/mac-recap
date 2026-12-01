@@ -11,6 +11,7 @@ import { SEARCH_DEBOUNCE_MS } from "@/app/(tool)/case-studies/_components/case-s
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { ClientPackButton } from "./client-pack-button";
+import { ClientCheckbox, useClientTickable } from "./client-selection";
 import { LogoTile } from "./logo-tile";
 import {
   DEFAULT_CLIENT_SORT,
@@ -234,57 +235,69 @@ export function ClientsTable({ rows, canManage, readOnly = false }: ClientsTable
         </div>
       ) : (
         <ul aria-label={it.clients.table.caption} className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
-          {visible.map((row) => {
-            const href = rowHref(row);
-            return (
-              <li key={row.id} data-client-id={row.id} className="relative">
-                <Link
-                  href={href}
-                  className={cn(
-                    CARD,
-                    "group flex h-full flex-col gap-4 p-4 transition-[box-shadow,transform] duration-200 ease-out hover:shadow-popover active:scale-[0.99]",
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <ClientMark row={row} />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-label text-[15px] font-semibold text-foreground-strong">{row.name}</span>
-                      <span className="font-mono text-xs text-foreground-muted">
-                        <span className="sr-only">{`${it.clients.detail.code} `}</span>
-                        {row.code}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="mt-auto flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center rounded-full bg-surface-control px-2 py-0.5 font-label text-badge font-medium text-foreground-muted tabular-nums">
-                      {row.caseCount === 1 ? it.clients.caseCountOne : fill(it.clients.caseCount, { n: row.caseCount })}
-                    </span>
-                    {!readOnly && (
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-1.5 font-label text-badge font-medium before:size-1.5 before:rounded-full before:content-['']",
-                          row.complete
-                            ? "bg-status-approved-tint text-status-approved-foreground before:bg-status-approved"
-                            : "bg-status-review-tint text-status-review-foreground before:bg-status-review",
-                        )}
-                      >
-                        {row.complete ? it.clients.complete : it.clients.incomplete}
-                      </span>
-                    )}
-                    {/* Room for Scarica, which sits over the card: a button can't live inside its link. */}
-                    {row.approvedCount > 0 && <span aria-hidden="true" className="ml-auto h-7 w-24" />}
-                  </span>
-                </Link>
-                {row.approvedCount > 0 && (
-                  <div className="absolute right-4 bottom-4">
-                    <ClientPackButton clientId={row.id} name={row.name} approvedCount={row.approvedCount} introApproved={row.introApproved} />
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {visible.map((row) => (
+            <ClientCard key={row.id} row={row} readOnly={readOnly} />
+          ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * One client's card: its mark, name, code, case count and (unless read-only) profile state; the
+ * whole card opens the client. **Scarica** (approved cases) and, in Clienti's selection mode, the
+ * tick box sit over the card, outside its link.
+ */
+function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
+  const href = rowHref(row);
+  const tickable = useClientTickable(row.id);
+  return (
+    <li data-client-id={row.id} className="relative">
+      <Link
+        href={href}
+        className={cn(
+          CARD,
+          "group flex h-full flex-col gap-4 p-4 transition-[box-shadow,transform] duration-200 ease-out hover:shadow-popover active:scale-[0.99]",
+        )}
+      >
+        {/* Room for the tick box, which sits over the card's top right. */}
+        <span className={cn("flex min-w-0 items-center gap-3", tickable && "pr-9")}>
+          <ClientMark row={row} />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-label text-[15px] font-semibold text-foreground-strong">{row.name}</span>
+            <span className="font-mono text-xs text-foreground-muted">
+              <span className="sr-only">{`${it.clients.detail.code} `}</span>
+              {row.code}
+            </span>
+          </span>
+        </span>
+        <span className="mt-auto flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center rounded-full bg-surface-control px-2 py-0.5 font-label text-badge font-medium text-foreground-muted tabular-nums">
+            {row.caseCount === 1 ? it.clients.caseCountOne : fill(it.clients.caseCount, { n: row.caseCount })}
+          </span>
+          {!readOnly && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-1.5 font-label text-badge font-medium before:size-1.5 before:rounded-full before:content-['']",
+                row.complete
+                  ? "bg-status-approved-tint text-status-approved-foreground before:bg-status-approved"
+                  : "bg-status-review-tint text-status-review-foreground before:bg-status-review",
+              )}
+            >
+              {row.complete ? it.clients.complete : it.clients.incomplete}
+            </span>
+          )}
+          {/* Room for Scarica, which sits over the card: a button can't live inside its link. */}
+          {row.approvedCount > 0 && <span aria-hidden="true" className="ml-auto h-7 w-24" />}
+        </span>
+      </Link>
+      <ClientCheckbox id={row.id} name={row.name} />
+      {row.approvedCount > 0 && (
+        <div className="absolute right-4 bottom-4">
+          <ClientPackButton clientId={row.id} name={row.name} approvedCount={row.approvedCount} introApproved={row.introApproved} />
+        </div>
+      )}
+    </li>
   );
 }

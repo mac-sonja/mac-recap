@@ -7,6 +7,7 @@ import { fill, it as dict } from "@/shared/i18n/it";
 import type { CollectionRow } from "./collections-table";
 
 const refresh = vi.fn();
+const push = vi.fn();
 const renameCollection = vi.fn<(input: unknown) => Promise<ActionResult<{ collectionId: string; version: number; name: string }>>>();
 const deleteCollection = vi.fn<(input: unknown) => Promise<ActionResult<void>>>();
 
@@ -17,13 +18,15 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 vi.mock("../actions", () => ({
   renameCollection: (input: unknown) => renameCollection(input),
   deleteCollection: (input: unknown) => deleteCollection(input),
+  createCollection: vi.fn(),
 }));
 
-const { CollectionsTable, filterCollections } = await import("./collections-table");
+const { CollectionsTable, matchesCollectionSearch, visibleCollections, DEFAULT_COLLECTION_SORT } = await import("./collections-table");
+const { SEARCH_DEBOUNCE_MS } = await import("@/app/(tool)/case-studies/_components/case-studies-table");
 
 const row = (id: string, name: string, businessLines: CollectionRow["businessLines"], industries: string[]): CollectionRow => ({
   id,
@@ -42,9 +45,12 @@ const SECTORS = [
   { key: "food", label: "Food" },
 ];
 const copy = dict.collections;
+const OPTIONS = { businessLines: ["branding", "video"] as const, sectors: SECTORS };
+const table = (rows: readonly CollectionRow[] = ROWS) => <CollectionsTable rows={rows} options={OPTIONS} candidates={[]} />;
 
 beforeEach(() => {
   refresh.mockReset();
+  push.mockReset();
   renameCollection.mockReset();
   deleteCollection.mockReset();
 });
@@ -54,7 +60,7 @@ const names = () => [...document.querySelectorAll("[data-collection-id]")].map((
 
 describe("the Raccolte list (Story 5.10a)", () => {
   it("shows each collection's name, tags, cases, update and creator, linked to it", () => {
-    render(<CollectionsTable rows={ROWS} businessLines={["branding", "video"]} sectors={SECTORS} />);
+    render(table());
     const first = document.querySelector('[data-collection-id="c1"]') as HTMLElement;
     expect(within(first).getByRole("link", { name: fill(copy.openLabel, { name: "Pitch moda" }) }).getAttribute("href")).toBe("/collections/c1");
     expect(within(first).getByText("Branding")).toBeTruthy();
@@ -64,23 +70,94 @@ describe("the Raccolte list (Story 5.10a)", () => {
     expect(within(first).getByText("Giulia")).toBeTruthy();
   });
 
-  it("filters by industry and by business line", async () => {
+  it("has Crea raccolta on the toolbar's left even with rows, and opens the two-step dialog", async () => {
     const user = userEvent.setup();
-    render(<CollectionsTable rows={ROWS} businessLines={["branding", "video"]} sectors={SECTORS} />);
-    const filters = screen.getByRole("group", { name: copy.filters.label });
-    await user.click(within(filters).getByRole("button", { name: "Moda" }));
-    expect(names()).toEqual(["c1"]);
-    await user.click(within(filters).getByRole("button", { name: "Video" }));
-    expect(screen.getByRole("status").textContent).toBe(copy.noResults);
-    await user.click(screen.getByRole("button", { name: copy.filters.clear }));
+    render(table());
+    const create = screen.getByRole("button", { name: copy.add });
+    const search = screen.getByRole("searchbox", { name: copy.search.label });
+    expect(create.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(create);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(copy.create.descriptionTags)).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: copy.create.next })).toBeTruthy();
+  });
+
+  it("opens the dialog from the empty card, not the Libreria", async () => {
+    const user = userEvent.setup();
+    render(table([]));
+    expect(document.querySelector('a[href="/library"]')).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    await user.click(screen.getByRole("button", { name: copy.emptyAction }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("searches name, tag labels and creator, accent- and case-insensitively, debounced; offers Azzera ricerca when nothing matches", async () => {
+    const user = userEvent.setup();
+    render(table());
+    await user.type(screen.getByRole("searchbox", { name: copy.search.label }), "MODA");
+    await waitFor(() => expect(names()).toEqual(["c1"]), { timeout: SEARCH_DEBOUNCE_MS * 4 });
+    await user.clear(screen.getByRole("searchbox", { name: copy.search.label }));
+    await user.type(screen.getByRole("searchbox", { name: copy.search.label }), "zzz");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(fill(copy.noResults, { query: "zzz" })), { timeout: SEARCH_DEBOUNCE_MS * 4 });
+    await user.click(screen.getByRole("button", { name: copy.clearSearch }));
     expect(names()).toEqual(["c1", "c2"]);
-    expect(filterCollections(ROWS, [], ["food"]).map((r) => r.id)).toEqual(["c2"]);
+    expect(matchesCollectionSearch(ROWS[1]!, "food", SECTORS)).toBe(true);
+    expect(matchesCollectionSearch(ROWS[1]!, "giulia", SECTORS)).toBe(true);
+    expect(matchesCollectionSearch({ ...ROWS[1]!, name: "Città" }, "citta", SECTORS)).toBe(true);
+    expect(matchesCollectionSearch(ROWS[1]!, "moda", SECTORS)).toBe(false);
+  });
+
+  it("focuses the search on /", async () => {
+    const user = userEvent.setup();
+    render(table());
+    await user.keyboard("/");
+    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: copy.search.label }));
+  });
+
+  it("sorts newest update first, then by a header, reversing on a second click", async () => {
+    const user = userEvent.setup();
+    const older = { ...row("c3", "Arte", ["branding"], ["moda"]), updatedAt: "2026-11-01T10:00:00Z", caseCount: 9 };
+    const newer = { ...row("c4", "Zeta", ["video"], ["food"]), updatedAt: "2026-11-20T10:00:00Z", caseCount: 1 };
+    render(table([older, newer]));
+    expect(names()).toEqual(["c4", "c3"]);
+    const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(headers).toEqual([copy.table.columns.name, copy.table.columns.tags, copy.table.columns.cases, copy.table.columns.createdBy, copy.table.columns.actions, copy.table.columns.updated]);
+    await user.click(screen.getByRole("button", { name: copy.table.columns.name }));
+    expect(names()).toEqual(["c3", "c4"]);
+    await user.click(screen.getByRole("button", { name: copy.table.columns.name }));
+    expect(names()).toEqual(["c4", "c3"]);
+    await user.click(screen.getByRole("button", { name: copy.table.columns.cases }));
+    expect(names()).toEqual(["c4", "c3"]);
+    expect(visibleCollections([older, newer], "", DEFAULT_COLLECTION_SORT, SECTORS).map((r) => r.id)).toEqual(["c4", "c3"]);
+  });
+
+  it("sorts Creata da both ways with an unknown creator always last", async () => {
+    const user = userEvent.setup();
+    const anna = { ...row("c5", "Uno", ["branding"], ["moda"]), createdBy: "Anna" };
+    const zoe = { ...row("c6", "Due", ["branding"], ["moda"]), createdBy: "Zoe" };
+    const nobody = { ...row("c7", "Tre", ["branding"], ["moda"]), createdBy: null };
+    render(table([zoe, nobody, anna]));
+    await user.click(screen.getByRole("button", { name: copy.table.columns.createdBy }));
+    expect(names()).toEqual(["c5", "c6", "c7"]);
+    await user.click(screen.getByRole("button", { name: copy.table.columns.createdBy }));
+    expect(names()).toEqual(["c6", "c5", "c7"]);
+  });
+
+  it("opens a collection from anywhere on its row, but not from its buttons", async () => {
+    const user = userEvent.setup();
+    render(table());
+    const first = document.querySelector('[data-collection-id="c1"]') as HTMLElement;
+    await user.click(within(first).getByText("Giulia"));
+    expect(push).toHaveBeenCalledWith("/collections/c1");
+    push.mockReset();
+    await user.click(within(first).getByRole("button", { name: fill(copy.delete.label, { name: "Pitch moda" }) }));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("renames with the version, refusing an empty name", async () => {
     const user = userEvent.setup();
     renameCollection.mockResolvedValue({ ok: true, value: { collectionId: "c1", version: 4, name: "Nuovo" } });
-    render(<CollectionsTable rows={ROWS} businessLines={["branding", "video"]} sectors={SECTORS} />);
+    render(table());
     await user.click(screen.getByRole("button", { name: fill(copy.rename.label, { name: "Pitch moda" }) }));
     const dialog = await screen.findByRole("dialog");
     const field = within(dialog).getByLabelText(copy.form.name);
@@ -97,14 +174,14 @@ describe("the Raccolte list (Story 5.10a)", () => {
   it("on a stale rename says so, reads the list again and retries with the version read", async () => {
     const user = userEvent.setup();
     renameCollection.mockResolvedValueOnce({ ok: false, status: 409, error: { code: "STALE_COLLECTION", message: "m" } });
-    const { rerender } = render(<CollectionsTable rows={ROWS} businessLines={["branding", "video"]} sectors={SECTORS} />);
+    const { rerender } = render(table());
     await user.click(screen.getByRole("button", { name: fill(copy.rename.label, { name: "Pitch moda" }) }));
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: copy.rename.save }));
     await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe(copy.stale));
     expect(refresh).toHaveBeenCalled();
     // The refresh brings the row's new version; the open dialog takes it.
-    rerender(<CollectionsTable rows={[{ ...ROWS[0]!, version: 5 }, ROWS[1]!]} businessLines={["branding", "video"]} sectors={SECTORS} />);
+    rerender(table([{ ...ROWS[0]!, version: 5 }, ROWS[1]!]));
     renameCollection.mockResolvedValueOnce({ ok: true, value: { collectionId: "c1", version: 6, name: "Pitch moda" } });
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: copy.rename.save }));
     await waitFor(() => expect(renameCollection).toHaveBeenLastCalledWith({ collectionId: "c1", expectedVersion: 5, name: "Pitch moda" }));
@@ -113,7 +190,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
   it("deletes after confirming", async () => {
     const user = userEvent.setup();
     deleteCollection.mockResolvedValue({ ok: true, value: undefined });
-    render(<CollectionsTable rows={ROWS} businessLines={["branding", "video"]} sectors={SECTORS} />);
+    render(table());
     await user.click(screen.getByRole("button", { name: fill(copy.delete.label, { name: "Pitch food" }) }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain(fill(copy.delete.title, { name: "Pitch food" }));

@@ -15,6 +15,19 @@ const { LibrarySelection, CardCheckbox } = await import("./library-selection");
 const { ITEMS_MAX, toggled } = await import("@/app/(tool)/collections/_components/collection-fields");
 
 const OPTIONS = { businessLines: ["branding", "video"] as const, sectors: [{ key: "moda", label: "Moda" }, { key: "food", label: "Food" }] };
+const candidate = (id: string, clientId: string) => ({
+  id,
+  name: `Caso ${id.toUpperCase()}`,
+  code: `${clientId.toUpperCase()}-2026-${id}`,
+  clientId,
+  clientName: `Cliente ${clientId.toUpperCase()}`,
+  clientCode: clientId.toUpperCase(),
+  businessLines: ["branding" as const],
+  industry: null,
+  approvedAt: "2026-11-01T10:00:00Z",
+  updatedAt: "2026-11-01T10:00:00Z",
+});
+const CASES = [candidate("a1", "a"), candidate("b1", "b"), candidate("a2", "a")];
 const CARDS = [
   { id: "a1", name: "Caso A1" },
   { id: "b1", name: "Caso B1" },
@@ -23,7 +36,7 @@ const CARDS = [
 
 function renderLibrary() {
   render(
-    <LibrarySelection options={OPTIONS}>
+    <LibrarySelection options={OPTIONS} cases={CASES}>
       <ul>
         {CARDS.map((card) => (
           <li key={card.id}>
@@ -51,7 +64,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
     expect(ITEMS_MAX).toBe(COLLECTION_ITEMS_MAX);
     const many = Array.from({ length: ITEMS_MAX + 1 }, (_, i) => ({ id: `c${i}`, name: `Caso ${i}` }));
     render(
-      <LibrarySelection options={OPTIONS}>
+      <LibrarySelection options={OPTIONS} cases={CASES}>
         {many.map((card) => (
           <CardCheckbox key={card.id} id={card.id} name={card.name} />
         ))}
@@ -73,7 +86,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
   it("says when the sectors couldn't be read, and maps a too-long selection refusal", async () => {
     const user = userEvent.setup();
     render(
-      <LibrarySelection options={{ ...OPTIONS, sectors: [], sectorsFailed: true }}>
+      <LibrarySelection options={{ ...OPTIONS, sectors: [], sectorsFailed: true }} cases={CASES}>
         <CardCheckbox id="a1" name="Caso A1" />
       </LibrarySelection>,
     );
@@ -89,6 +102,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
     await user.type(within(again).getByLabelText(dict.collections.form.name), "Pitch");
     await user.click(within(again).getByRole("button", { name: "Branding" }));
     await user.click(within(again).getByRole("button", { name: "Moda" }));
+    await user.click(within(again).getByRole("button", { name: dict.collections.create.next }));
     createCollection.mockResolvedValueOnce({ ok: false, status: 400, error: { code: "INVALID_INPUT", message: "m", fields: ["caseIds"] } });
     await user.click(within(again).getByRole("button", { name: dict.collections.create.save }));
     await waitFor(() => expect(within(again).getByRole("alert").textContent).toBe(fill(copy.tooMany, { max: ITEMS_MAX })));
@@ -106,7 +120,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
     expect((screen.getByRole("checkbox", { name: fill(copy.card, { name: "Caso A1" }) }) as HTMLInputElement).checked).toBe(false);
   });
 
-  it("creates with the name, the tags and the cases in the order they were ticked, then opens the collection", async () => {
+  it("creates through step 2 with the cases in the order they were ticked, each client's together, then opens the collection", async () => {
     const user = userEvent.setup();
     renderLibrary();
     for (const name of ["Caso A1", "Caso B1", "Caso A2"]) await user.click(screen.getByRole("checkbox", { name: fill(copy.card, { name }) }));
@@ -116,9 +130,12 @@ describe("the library's selection mode (Story 5.10a)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Video" }));
     await user.click(within(dialog).getByRole("button", { name: "Branding" }));
     await user.click(within(dialog).getByRole("button", { name: "Moda" }));
+    await user.click(within(dialog).getByRole("button", { name: dict.collections.create.next }));
+    const order = [...dialog.querySelectorAll("[data-create-case]")].map((box) => box.getAttribute("data-create-case"));
+    expect(order).toEqual(["a1", "a2", "b1"]);
     await user.click(within(dialog).getByRole("button", { name: dict.collections.create.save }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c1"));
-    expect(createCollection).toHaveBeenCalledWith({ name: "Pitch moda", businessLines: ["branding", "video"], industries: ["moda"], caseIds: ["a1", "b1", "a2"] });
+    expect(createCollection).toHaveBeenCalledWith({ name: "Pitch moda", businessLines: ["branding", "video"], industries: ["moda"], caseIds: ["a1", "a2", "b1"] });
   });
 
   it("says what's missing and sends nothing: no name, no business line, no industry", async () => {
@@ -127,14 +144,14 @@ describe("the library's selection mode (Story 5.10a)", () => {
     await user.click(screen.getByRole("checkbox", { name: fill(copy.card, { name: "Caso A1" }) }));
     await user.click(screen.getByRole("button", { name: copy.create }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: dict.collections.create.save }));
+    await user.click(within(dialog).getByRole("button", { name: dict.collections.create.next }));
     expect(within(dialog).getByText(dict.collections.form.errors.name)).toBeTruthy();
     expect(within(dialog).getByText(dict.collections.form.errors.businessLines)).toBeTruthy();
     expect(within(dialog).getByText(dict.collections.form.errors.industries)).toBeTruthy();
     expect(createCollection).not.toHaveBeenCalled();
   });
 
-  it("names a refused field, and says when a case is no longer approved", async () => {
+  it("says when a case is no longer approved, and takes a refused field back to step 1", async () => {
     const user = userEvent.setup();
     renderLibrary();
     await user.click(screen.getByRole("checkbox", { name: fill(copy.card, { name: "Caso A1" }) }));
@@ -143,6 +160,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
     await user.type(within(dialog).getByLabelText(dict.collections.form.name), "Pitch");
     await user.click(within(dialog).getByRole("button", { name: "Branding" }));
     await user.click(within(dialog).getByRole("button", { name: "Moda" }));
+    await user.click(within(dialog).getByRole("button", { name: dict.collections.create.next }));
     createCollection.mockResolvedValueOnce({ ok: false, status: 409, error: { code: "CASE_NOT_COLLECTABLE", message: "m" } });
     await user.click(within(dialog).getByRole("button", { name: dict.collections.create.save }));
     await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe(dict.collections.create.notCollectable));

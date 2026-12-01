@@ -1,19 +1,22 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Layers, Pencil, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
-import { DANGER_ACTION, PRIMARY_ACTION, PRESSABLE, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
+import { DANGER_ACTION, PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
-import { CARD, TH } from "@/app/_components/field-styles";
+import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { collectionHref } from "@/app/_lib/routes";
-import { CHOICE_PILL, PILL_GAP } from "@/app/(tool)/clients/_components/industry-pills";
+import { isTextField, SEARCH_DEBOUNCE_MS } from "@/app/(tool)/case-studies/_components/case-studies-table";
+import { normalizeForSearch } from "@/app/(tool)/case-studies/_components/filter-sort";
 import type { BusinessLine, ClientSector } from "@/modules/case-study";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { deleteCollection, renameCollection } from "../actions";
-import { nameError, NameField, toggled } from "./collection-fields";
+import { nameError, NameField, type TagOptions } from "./collection-fields";
+import { CreateCollectionDialog } from "./create-collection-dialog";
+import type { CreateCandidate } from "./create-steps";
 
 /** One collection as the Raccolte list shows it (Story 5.10a). */
 export interface CollectionRow {
@@ -32,102 +35,216 @@ export interface CollectionRow {
 
 export interface CollectionsTableProps {
   rows: readonly CollectionRow[];
-  businessLines: readonly BusinessLine[];
-  sectors: readonly ClientSector[];
+  /** The tag pickers' lists (business lines, sectors): the dialog's, and the sector labels shown. */
+  options: TagOptions;
+  /** Every approved case, for **Crea raccolta** (its tags pick among them). */
+  candidates: readonly CreateCandidate[];
 }
 
-/** The rows that carry at least one of the picked business lines and one of the picked industries (an empty facet keeps every row). */
-export function filterCollections(rows: readonly CollectionRow[], lines: readonly string[], industries: readonly string[]): CollectionRow[] {
-  return rows.filter(
-    (row) =>
-      (lines.length === 0 || row.businessLines.some((l) => lines.includes(l))) &&
-      (industries.length === 0 || row.industries.some((i) => industries.includes(i))),
-  );
+/** The sortable columns. */
+export const COLLECTION_SORT_KEYS = ["name", "tags", "cases", "createdBy", "updated"] as const;
+export type CollectionSortKey = (typeof COLLECTION_SORT_KEYS)[number];
+export interface CollectionSort {
+  key: CollectionSortKey;
+  direction: "asc" | "desc";
+}
+
+/** Aggiornata, newest first. */
+export const DEFAULT_COLLECTION_SORT: CollectionSort = { key: "updated", direction: "desc" };
+
+/** Clicking a header sorts by it ascending; clicking the sorted header again reverses it. */
+export const nextCollectionSort = (current: CollectionSort, key: CollectionSortKey): CollectionSort =>
+  current.key !== key ? { key, direction: "asc" } : { key, direction: current.direction === "asc" ? "desc" : "asc" };
+
+/** A row's tags as shown: business lines, then industries (their labels, or a key no longer listed). */
+export const tagLabels = (row: Pick<CollectionRow, "businessLines" | "industries">, sectors: readonly ClientSector[]): string[] => [
+  ...row.businessLines.map((line) => it.businessLines[line]),
+  ...row.industries.map((key) => sectors.find((s) => s.key === key)?.label ?? key),
+];
+
+/**
+ * The Raccolte search: whether the collection's name, one of its tag labels or its creator
+ * contains `query`, case- and accent-insensitively. A blank query matches every row.
+ */
+export function matchesCollectionSearch(row: CollectionRow, query: string, sectors: readonly ClientSector[]): boolean {
+  const needle = normalizeForSearch(query.trim());
+  if (needle === "") return true;
+  return [row.name, row.createdBy ?? "", ...tagLabels(row, sectors)].some((field) => normalizeForSearch(field).includes(needle));
+}
+
+const collator = new Intl.Collator("it", { sensitivity: "base", numeric: true });
+
+/** The rows matching `query`, in `sort`'s order; ties keep the newest update first. */
+export function visibleCollections(rows: readonly CollectionRow[], query: string, sort: CollectionSort, sectors: readonly ClientSector[]): CollectionRow[] {
+  const compare = (a: CollectionRow, b: CollectionRow): number => {
+    switch (sort.key) {
+      case "name":
+        return collator.compare(a.name, b.name);
+      case "tags":
+        return collator.compare(tagLabels(a, sectors).join(", "), tagLabels(b, sectors).join(", "));
+      case "cases":
+        return a.caseCount - b.caseCount;
+      case "createdBy":
+        return collator.compare(a.createdBy ?? "", b.createdBy ?? "");
+      case "updated":
+        return Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
+    }
+  };
+  const sign = sort.direction === "asc" ? 1 : -1;
+  // Nobody known sorts after every name, whichever the direction: decided before the sign.
+  const unknownLast = (a: CollectionRow, b: CollectionRow) => (sort.key === "createdBy" ? Number(a.createdBy === null) - Number(b.createdBy === null) : 0);
+  return rows
+    .filter((row) => matchesCollectionSearch(row, query, sectors))
+    .sort((a, b) => unknownLast(a, b) || sign * compare(a, b) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
 /** A tag as a small read-only pill. */
 const TAG = "inline-flex items-center rounded-full bg-surface-control px-2 py-0.5 font-label text-xs text-foreground";
 
+const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
+  { key: "name", label: it.collections.table.columns.name },
+  { key: "tags", label: it.collections.table.columns.tags },
+  { key: "cases", label: it.collections.table.columns.cases },
+  { key: "createdBy", label: it.collections.table.columns.createdBy },
+  { key: "updated", label: it.collections.table.columns.updated },
+];
+
 /**
- * The Raccolte list (Story 5.10a): name, tags, number of cases, last update and who created it,
- * newest update first. Filters by business line and by industry (OR within one, AND across
- * them). Each row opens its collection, and offers **Rinomina** (1–120 characters) and
- * **Elimina** (after a confirmation; a soft delete).
+ * The Raccolte list (owner 2026-12-01, laid out like the Case history table). The toolbar has
+ * **Crea raccolta** on the left, always (the two-step dialog, its cases picked by the tags), and
+ * the search on the right: name, tag labels and creator (case- and accent-insensitive,
+ * debounced; `/` focuses it unless focus is in a text field). Columns Raccolta, Tag, Case, Creata
+ * da, the actions (no header text) and Aggiornata last, each sortable; default Aggiornata, newest
+ * first. A click anywhere on a row opens the collection (as Case history: not on its links and
+ * buttons, not with a modifier, not while selecting text). The actions are **Rinomina** (1–120
+ * characters) and **Elimina** (after a confirmation; a soft delete). With no collection, the
+ * empty card's action opens the same dialog.
  */
-export function CollectionsTable({ rows, businessLines, sectors }: CollectionsTableProps) {
+export function CollectionsTable({ rows, options, candidates }: CollectionsTableProps) {
   const copy = it.collections;
   const router = useRouter();
-  const [lines, setLines] = useState<BusinessLine[]>([]);
-  const [industries, setIndustries] = useState<string[]>([]);
+  const searchId = useId();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [input, setInput] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<CollectionSort>(DEFAULT_COLLECTION_SORT);
+  const [creating, setCreating] = useState(false);
   // By id: after a refresh the dialog takes the row as read again (its new version).
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const renaming = renamingId === null ? null : (rows.find((r) => r.id === renamingId) ?? null);
   const [deleting, setDeleting] = useState<CollectionRow | null>(null);
-  const linesId = useId();
-  const industriesId = useId();
+  const sectors = options.sectors;
+
+  useEffect(() => {
+    if (input === query) return;
+    const timer = setTimeout(() => setQuery(input), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [input, query]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "/" || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      const search = searchRef.current;
+      if (search === null || isTextField(document.activeElement)) return;
+      event.preventDefault();
+      search.focus();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const visible = useMemo(() => visibleCollections(rows, query, sort, sectors), [rows, query, sort, sectors]);
+
+  // Mounted while open: each opening starts from step 1, empty.
+  const dialog = creating && <CreateCollectionDialog open onClose={() => setCreating(false)} source={{ kind: "tags", cases: candidates }} options={options} />;
+
+  if (rows.length === 0) {
+    return (
+      <>
+        <div className={cn(CARD, "flex flex-col items-center gap-4 px-8 py-14 text-center")}>
+          <span className="flex size-11 items-center justify-center rounded-full bg-surface-control text-foreground-muted">
+            <Layers aria-hidden="true" className="size-5" strokeWidth={1.75} />
+          </span>
+          <p className="max-w-sm font-body text-[15px] leading-snug text-foreground-muted">{copy.empty}</p>
+          <button type="button" onClick={() => setCreating(true)} className={PRIMARY_ACTION}>
+            {copy.emptyAction}
+          </button>
+        </div>
+        {dialog}
+      </>
+    );
+  }
+
+  function clearSearch() {
+    setInput("");
+    setQuery("");
+    searchRef.current?.focus();
+  }
+
+  function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
+    // Links and buttons (the name, Rinomina, Elimina) act on their own; modifier or non-primary
+    // clicks and text selection do not navigate.
+    if ((event.target as Element).closest("a, button, dialog")) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if ((window.getSelection()?.toString() ?? "") !== "") return;
+    router.push(href);
+  }
+
+  function sortHeader({ key, label }: (typeof COLUMNS)[number]) {
+    const active = sort.key === key;
+    const Arrow = sort.direction === "asc" ? ArrowUp : ArrowDown;
+    return (
+      <th key={key} scope="col" aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : undefined} className={TH}>
+        <button
+          type="button"
+          onClick={() => setSort((current) => nextCollectionSort(current, key))}
+          className={cn("inline-flex items-center gap-1 rounded-sm transition-colors hover:text-foreground", active && "text-foreground")}
+        >
+          {label}
+          <Arrow aria-hidden="true" className={cn("size-3", !active && "invisible")} />
+        </button>
+      </th>
+    );
+  }
+
   const sectorLabel = (key: string) => sectors.find((s) => s.key === key)?.label ?? key;
-  const shown = filterCollections(rows, lines, industries);
-  const filtered = lines.length > 0 || industries.length > 0;
-  // Only the industries some collection carries are worth filtering by.
-  const usedSectors = sectors.filter((s) => rows.some((r) => r.industries.includes(s.key)));
-  const usedLines = businessLines.filter((l) => rows.some((r) => r.businessLines.includes(l)));
 
   return (
-    <div className="flex flex-col gap-5">
-      <div role="group" aria-label={copy.filters.label} className="flex flex-col gap-3">
-        {usedLines.length > 0 && (
-          <div className="flex flex-wrap items-center gap-3">
-            <span id={linesId} className="w-20 font-label text-[13px] font-medium text-foreground-muted">
-              {copy.filters.businessLine}
-            </span>
-            <div role="group" aria-labelledby={linesId} className={cn("flex flex-wrap", PILL_GAP)}>
-              {usedLines.map((line) => (
-                <button key={line} type="button" aria-pressed={lines.includes(line)} onClick={() => setLines(toggled(lines, line, businessLines))} className={CHOICE_PILL}>
-                  {it.businessLines[line]}
-                </button>
-              ))}
-            </div>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onClick={() => setCreating(true)} className={PRIMARY_ACTION}>
+          {copy.add}
+        </button>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <label htmlFor={searchId} className="sr-only">
+            {copy.search.label}
+          </label>
+          <div className="relative w-72">
+            <Search aria-hidden="true" className={SEARCH_ICON} />
+            <input
+              ref={searchRef}
+              id={searchId}
+              type="search"
+              autoComplete="off"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder={copy.search.placeholder}
+              className={SEARCH_FIELD}
+            />
           </div>
-        )}
-        {usedSectors.length > 0 && (
-          <div className="flex flex-wrap items-center gap-3">
-            <span id={industriesId} className="w-20 font-label text-[13px] font-medium text-foreground-muted">
-              {copy.filters.industry}
-            </span>
-            <div role="group" aria-labelledby={industriesId} className={cn("flex flex-wrap", PILL_GAP)}>
-              {usedSectors.map((sector) => (
-                <button
-                  key={sector.key}
-                  type="button"
-                  aria-pressed={industries.includes(sector.key)}
-                  onClick={() => setIndustries(toggled(industries, sector.key, sectors.map((s) => s.key)))}
-                  className={CHOICE_PILL}
-                >
-                  {sector.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        </div>
       </div>
 
-      {shown.length === 0 ? (
+      {/* Always mounted, so screen readers announce the no-results message when it appears. */}
+      <div role="status" className="font-body text-[15px] text-foreground empty:hidden">
+        {visible.length === 0 ? fill(copy.noResults, { query: query.trim() }) : null}
+      </div>
+
+      {visible.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
-          <p role="status" className="font-body text-[15px] text-foreground">
-            {copy.noResults}
-          </p>
-          {filtered && (
-            <button
-              type="button"
-              onClick={() => {
-                setLines([]);
-                setIndustries([]);
-              }}
-              className={SECONDARY_ACTION}
-            >
-              {copy.filters.clear}
-            </button>
-          )}
+          <button type="button" onClick={clearSearch} className={SECONDARY_ACTION}>
+            {copy.clearSearch}
+          </button>
         </div>
       ) : (
         <div className={cn(CARD, "overflow-x-auto")}>
@@ -135,78 +252,73 @@ export function CollectionsTable({ rows, businessLines, sectors }: CollectionsTa
             <caption className="sr-only">{copy.table.caption}</caption>
             <thead className="border-b border-border">
               <tr>
+                {COLUMNS.filter(({ key }) => key !== "updated").map(sortHeader)}
+                {/* Rinomina and Elimina: the buttons speak for themselves, so the header stays empty (as on Case history). */}
                 <th scope="col" className={TH}>
-                  {copy.table.columns.name}
+                  <span className="sr-only">{copy.table.columns.actions}</span>
                 </th>
-                <th scope="col" className={TH}>
-                  {copy.table.columns.tags}
-                </th>
-                <th scope="col" className={TH}>
-                  {copy.table.columns.cases}
-                </th>
-                <th scope="col" className={TH}>
-                  {copy.table.columns.updated}
-                </th>
-                <th scope="col" className={TH}>
-                  {copy.table.columns.createdBy}
-                </th>
-                <th scope="col" className={cn(TH, "text-right")}>
-                  {copy.table.columns.actions}
-                </th>
+                {COLUMNS.filter(({ key }) => key === "updated").map(sortHeader)}
               </tr>
             </thead>
             <tbody>
-              {shown.map((row) => (
-                <tr key={row.id} data-collection-id={row.id} className="border-b border-border last:border-b-0 hover:bg-surface-hover">
-                  <td className="px-4 py-3.5 font-medium text-foreground-strong">
-                    <Link href={collectionHref(row.id)} aria-label={fill(copy.openLabel, { name: row.name })} className="hover:underline underline-offset-2">
-                      {row.name}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <ul className="flex max-w-xs flex-wrap gap-1">
-                      {row.businessLines.map((line) => (
-                        <li key={line} className={TAG}>
-                          {it.businessLines[line]}
-                        </li>
-                      ))}
-                      {row.industries.map((key) => (
-                        <li key={key} className={cn(TAG, "bg-surface-selected")}>
-                          {sectorLabel(key)}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">{fill(copy.caseCount, { n: row.caseCount })}</td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">{row.updatedLabel}</td>
-                  <td className="px-4 py-3.5 text-foreground">{row.createdBy ?? copy.unknownCreator}</td>
-                  <td className="px-4 py-2">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <Link href={collectionHref(row.id)} className={cn(ROW_PILL, PRESSABLE)}>
-                        {copy.open}
+              {visible.map((row) => {
+                const href = collectionHref(row.id);
+                return (
+                  <tr
+                    key={row.id}
+                    data-collection-id={row.id}
+                    onClick={(event) => openRow(event, href)}
+                    className="cursor-pointer border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-surface-hover"
+                  >
+                    <td className="px-4 py-3.5 font-medium text-foreground-strong">
+                      <Link href={href} aria-label={fill(copy.openLabel, { name: row.name })} className="underline-offset-2 hover:underline">
+                        {row.name}
                       </Link>
-                      <button
-                        type="button"
-                        aria-label={fill(copy.rename.label, { name: row.name })}
-                        title={copy.rename.button}
-                        onClick={() => setRenamingId(row.id)}
-                        className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-foreground active:scale-[0.97]"
-                      >
-                        <Pencil aria-hidden="true" className="size-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={fill(copy.delete.label, { name: row.name })}
-                        title={copy.delete.button}
-                        onClick={() => setDeleting(row)}
-                        className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-danger active:scale-[0.97]"
-                      >
-                        <Trash2 aria-hidden="true" className="size-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-4 py-3">
+                      <ul className="flex max-w-xs flex-wrap gap-1">
+                        {row.businessLines.map((line) => (
+                          <li key={line} className={TAG}>
+                            {it.businessLines[line]}
+                          </li>
+                        ))}
+                        {row.industries.map((key) => (
+                          <li key={key} className={cn(TAG, "bg-surface-selected")}>
+                            {sectorLabel(key)}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">{fill(copy.caseCount, { n: row.caseCount })}</td>
+                    <td className="px-4 py-3.5 text-foreground">{row.createdBy ?? copy.unknownCreator}</td>
+                    <td className="px-4 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={fill(copy.rename.label, { name: row.name })}
+                          title={copy.rename.button}
+                          onClick={() => setRenamingId(row.id)}
+                          className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-foreground active:scale-[0.97]"
+                        >
+                          <Pencil aria-hidden="true" className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={fill(copy.delete.label, { name: row.name })}
+                          title={copy.delete.button}
+                          onClick={() => setDeleting(row)}
+                          className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-danger active:scale-[0.97]"
+                        >
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </button>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">
+                      <time dateTime={row.updatedAt}>{row.updatedLabel}</time>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -214,6 +326,7 @@ export function CollectionsTable({ rows, businessLines, sectors }: CollectionsTa
 
       <RenameDialog key={renamingId ?? "none"} row={renaming} onClose={() => setRenamingId(null)} onDone={() => router.refresh()} />
       <DeleteDialog row={deleting} onClose={() => setDeleting(null)} onDone={() => router.refresh()} />
+      {dialog}
     </div>
   );
 }

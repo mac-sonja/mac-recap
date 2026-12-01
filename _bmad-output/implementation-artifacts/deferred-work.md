@@ -363,3 +363,16 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-mac-presentation-intro-outro.md`
   summary: A collection's own words for a text (a case text or MAC's "Our projects" title) are never measured for overflow, so a long one is clipped in the page and the PDF.
   evidence: COLLECTION_TEXT_MAX is 5000 and the collection page calls no measureOverflow; the case configurator's overflow marker has no collection counterpart.
+
+- source_spec: none
+  summary: Raccolta editor rework — eye icon (show/hide) replaces the per-page menu, single pages are no longer movable (only projects reorder), an explicit Salva button, and a "Reset all texts" button with confirmation that behaves like an unsaved edit until saved.
+  evidence: Split by owner on 2026-11-30 from the Raccolta workflow redesign request; independently shippable from the new creation flow and list page.
+- source_spec: none
+  summary: Raccolta Video and Carosello become one AI-written summary post across all selected cases (not case by case), focused on the sectors and deliverable types from the collection's tags.
+  evidence: Split by owner on 2026-11-30 from the Raccolta workflow redesign request; AI generation work, independently shippable and the riskiest piece.
+- source_spec: `_bmad-output/implementation-artifacts/spec-raccolta-create-flow-and-list.md`
+  summary: **Duplica** on the Raccolte table — an exact copy "{name} (copia)" with the same tags, cases and the collection's own edits (texts, hidden pages, page order), written atomically by a new security-definer DB function.
+  evidence: Owner chose on 2026-12-01 to split Duplica off to keep the change small; owner decided the copy is exact (edits included).
+- source_spec: `_bmad-output/implementation-artifacts/spec-raccolta-create-flow-and-list.md`
+  summary: Add a Libreria page-level test that the cases handed to LibrarySelection cover every approved case (not only the filtered or current page), so ticks from page 1 survive creating from page 2.
+  evidence: library-selection.test.tsx passes its own fixture and library/page.test.tsx only checks checkbox markup; the code uses the full approved list today, so nothing is broken yet.

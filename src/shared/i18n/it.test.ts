@@ -496,7 +496,7 @@ describe("collections copy (Story 5.10a)", () => {
   });
 
   test("its calls to action are at most three words", () => {
-    for (const label of [it.library.select.create, it.library.select.clear, it.collections.emptyAction, it.collection.add.button, it.collection.tags.edit, it.collections.delete.confirm]) {
+    for (const label of [it.library.select.create, it.library.select.clear, it.collections.emptyAction, it.collection.add.button, it.collection.tags.edit, it.collections.delete.confirm, it.collections.add, it.collections.clearSearch, it.collections.create.next, it.collections.create.back, it.clients.select.create, it.clients.select.clear]) {
       expect(label.split(/\s+/).length, label).toBeLessThanOrEqual(3);
     }
   });

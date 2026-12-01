@@ -4,7 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClientRow } from "./filter-sort";
 
+const push = vi.fn();
+const createCollection = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
+vi.mock("@/app/(tool)/collections/actions", () => ({ createCollection: (input: unknown) => createCollection(input) }));
+
 const { ClientsTable } = await import("./clients-table");
+const { ClientSelection } = await import("./client-selection");
 const { clearPanelOpenedInApp, panelOpenedInApp } = await import("../_lib/panel-history");
 const { SEARCH_DEBOUNCE_MS } = await import("@/app/(tool)/case-studies/_components/case-studies-table");
 const { it: dict, fill } = await import("@/shared/i18n/it");
@@ -175,5 +181,68 @@ describe("ClientsTable", () => {
     expect(searchbox().value).toBe("");
     await user.keyboard("/");
     expect(searchbox().value).toBe("/");
+  });
+});
+
+describe("picking clients for a collection (owner 2026-12-01)", () => {
+  const candidate = (id: string, clientId: string, approvedAt: string) => ({
+    id,
+    name: `Caso ${id}`,
+    code: `X-${id}`,
+    clientId,
+    clientName: clientId === LUMEN.id ? LUMEN.name : ACME.name,
+    clientCode: "X",
+    businessLines: ["branding" as const],
+    industry: null,
+    approvedAt,
+    updatedAt: approvedAt,
+  });
+  const CASES = [candidate("l1", LUMEN.id, "2026-10-01T10:00:00Z"), candidate("a1", ACME.id, "2026-10-01T10:00:00Z"), candidate("l2", LUMEN.id, "2026-11-01T10:00:00Z")];
+  const OPTIONS = { businessLines: ["branding" as const], sectors: [{ key: "moda", label: "Moda" }] };
+  const select = dict.clients.select;
+  const box = (name: string) => screen.queryByRole("checkbox", { name: fill(select.card, { name }) });
+
+  it("ticks only clients with an approved case, outside the card's link, and counts them in a bar", async () => {
+    const user = userEvent.setup();
+    render(
+      <ClientSelection options={OPTIONS} cases={CASES.filter((c) => c.clientId === LUMEN.id)}>
+        <ClientsTable rows={rows} canManage />
+      </ClientSelection>,
+    );
+    expect(box("Acme")).toBeNull();
+    const lumen = box("Lumen Srl")!;
+    expect(lumen.closest("a")).toBeNull();
+    expect(screen.queryByRole("button", { name: select.create })).toBeNull();
+    await user.click(lumen);
+    expect(screen.getByText(select.countOne)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: select.clear }));
+    expect((box("Lumen Srl") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("creates from the ticked clients' approved cases, in the order the clients were ticked", async () => {
+    const user = userEvent.setup();
+    createCollection.mockResolvedValue({ ok: true, value: { collectionId: "c9", version: 1, caseIds: [] } });
+    render(
+      <ClientSelection options={OPTIONS} cases={CASES}>
+        <ClientsTable rows={rows} canManage />
+      </ClientSelection>,
+    );
+    await user.click(box("Lumen Srl")!);
+    await user.click(box("Acme")!);
+    expect(screen.getByText(fill(select.count, { n: 2 }))).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: select.create }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(dict.collections.form.name), "Pitch");
+    await user.click(within(dialog).getByRole("button", { name: "Branding" }));
+    await user.click(within(dialog).getByRole("button", { name: "Moda" }));
+    await user.click(within(dialog).getByRole("button", { name: dict.collections.create.next }));
+    await user.click(within(dialog).getByRole("button", { name: dict.collections.create.save }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c9"));
+    expect(createCollection).toHaveBeenCalledWith(expect.objectContaining({ caseIds: ["l2", "l1", "a1"] }));
+  });
+
+  it("shows no tick box outside a selection mode", () => {
+    render(<ClientsTable rows={rows} canManage />);
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 });

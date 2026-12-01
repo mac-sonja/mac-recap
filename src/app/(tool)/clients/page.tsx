@@ -6,7 +6,10 @@ import * as caseStudy from "@/modules/case-study";
 import { PageHeader } from "@/app/_components/page-header";
 import { it } from "@/shared/i18n/it";
 import { log } from "@/shared/log";
+import { approvedCandidates } from "../collections/_lib/candidates";
+import type { CreateCandidate } from "../collections/_components/create-steps";
 import { ClientPanel } from "./_components/client-panel";
+import { ClientSelection } from "./_components/client-selection";
 import { ClientsTable } from "./_components/clients-table";
 import type { ClientRow } from "./_components/filter-sort";
 import { clientLimits, clientMaterialLimits } from "./_lib/client-limits";
@@ -27,6 +30,10 @@ export interface ClientsPageProps {
  * approved).
  * A failed load throws into Next's error boundary: no partial table. With
  * `?nuovo=1` and `manage clients`, the add panel (**Nuovo cliente**) opens over the list.
+ * With `manage collections` (owner 2026-12-01), the cards of clients with an approved case get a
+ * tick box, and the ticked clients' approved cases make a new collection (**Crea raccolta**). A
+ * failed read of those cases leaves the tick boxes out (logged), never the list; a failed sector
+ * read keeps them, and the dialog says it couldn't load the industries.
  */
 export default async function ClientsPage({ searchParams }: ClientsPageProps = {}) {
   const shell = await requireSurface(CLIENTS_SURFACE);
@@ -44,9 +51,12 @@ export default async function ClientsPage({ searchParams }: ClientsPageProps = {
 
   // Approved cases per client: the card's Scarica (the client pack) and, read-only, which clients show.
   const approved = new Map<string, number>();
+  let listedCases: caseStudy.ListedCaseStudy[] | undefined;
   if (caseScope !== null) {
     const cases = await caseStudy.list(caseScope);
     if (!cases.ok) throw new Error(`Case studies could not be listed: ${cases.error.code}`);
+    // Every scope here holds every approved case: picking clients for a collection reuses it.
+    listedCases = cases.value;
     for (const c of cases.value) {
       if (c.status === "approved") approved.set(c.client.id, (approved.get(c.client.id) ?? 0) + 1);
     }
@@ -83,18 +93,32 @@ export default async function ClientsPage({ searchParams }: ClientsPageProps = {
   const canManage = can(actor, "manage clients");
   const adding = canManage && (await searchParams)?.nuovo === "1";
 
-  // The panel's Settore pills: the shared list, read fresh each time it opens.
-  let sectors: caseStudy.ClientSector[] = [];
-  if (adding) {
-    const listedSectors = await caseStudy.listClientSectors();
-    if (!listedSectors.ok) throw new Error(`Client sectors could not be listed: ${listedSectors.error.code}`);
-    sectors = listedSectors.value;
+  const selectable = can(actor, "manage collections");
+  // The shared sector list: the panel's Settore pills (read fresh each time it opens) and the
+  // collection dialog's industries. The panel can't do without it; the dialog says it's missing.
+  const listedSectors = adding || selectable ? await caseStudy.listClientSectors() : null;
+  if (adding && listedSectors?.ok === false) throw new Error(`Client sectors could not be listed: ${listedSectors.error.code}`);
+  const sectors: caseStudy.ClientSector[] = listedSectors?.ok === true ? listedSectors.value : [];
+
+  // Clients picked for a new collection: every approved case, read with its client's industry.
+  let candidates: CreateCandidate[] | null = null;
+  if (selectable) {
+    const read = await approvedCandidates(listedCases);
+    if (read.ok) candidates = read.value;
+    else log.warn(`clients selection without cases: ${read.error.code}`);
   }
+  const table = <ClientsTable rows={rows} canManage={canManage} readOnly={readOnly} />;
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title={it.clients.heading} lead={it.clients.lead} />
-      <ClientsTable rows={rows} canManage={canManage} readOnly={readOnly} />
+      {candidates === null ? (
+        table
+      ) : (
+        <ClientSelection options={{ businessLines: caseStudy.BUSINESS_LINES, sectors, sectorsFailed: listedSectors?.ok !== true }} cases={candidates}>
+          {table}
+        </ClientSelection>
+      )}
       {adding && (
         <ClientPanel
           client={null}

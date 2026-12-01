@@ -10,6 +10,9 @@ const requireSurface = vi.fn<typeof RequireSurface>();
 const listClientSummaries = vi.fn<() => Promise<Result<ClientSummary[]>>>();
 const list = vi.fn<(scope?: unknown) => Promise<Result<{ status: string; client: { id: string } }[]>>>();
 const listClientSectors = vi.fn<() => Promise<Result<ClientSector[]>>>();
+const listClientIndustries = vi.fn<() => Promise<Result<Record<string, string | null>>>>();
+/** Whether the actor may `manage collections` (every role today; off to check the page without it). */
+const collections = { allowed: true };
 const getClientIntro = vi.fn<(clientId: string) => Promise<Result<{ approvedRevisionId: string | null } | null>>>();
 const SECTORS: ClientSector[] = [
   { key: "lusso", label: "Lusso" },
@@ -23,7 +26,13 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/app/_lib/surface", () => ({ requireSurface: (...args: Parameters<typeof RequireSurface>) => requireSurface(...args) }));
+vi.mock("@/modules/access", async () => {
+  const actual = await vi.importActual<typeof import("@/modules/access")>("@/modules/access");
+  return { ...actual, can: (...args: Parameters<typeof actual.can>) => (args[1] === "manage collections" ? collections.allowed : actual.can(...args)) };
+});
 vi.mock("@/modules/case-study", () => ({
+  BUSINESS_LINES: ["branding", "video"],
+  listClientIndustries: () => listClientIndustries(),
   listClientSummaries: () => listClientSummaries(),
   list: (scope: unknown) => list(scope),
   listClientSectors: () => listClientSectors(),
@@ -63,6 +72,9 @@ beforeEach(() => {
   listClientSectors.mockResolvedValue(ok(SECTORS));
   getClientIntro.mockReset();
   getClientIntro.mockResolvedValue(ok(null));
+  listClientIndustries.mockReset();
+  listClientIndustries.mockResolvedValue(ok({}));
+  collections.allowed = true;
 });
 
 describe("ClientsPage", () => {
@@ -130,6 +142,60 @@ describe("ClientsPage", () => {
     });
   });
 
+  describe("picking clients for a collection (owner 2026-12-01)", () => {
+    const approvedFor = (clientId: string) => ({ id: `case-${clientId}`, name: "Caso", code: "X-1", status: "approved", client: { id: clientId, name: "C", code: "C" }, businessLines: [], approvedAt: null, updatedAt: "2026-11-01T10:00:00Z" });
+
+    it("puts a tick box on the cards of clients with an approved case, with manage collections", async () => {
+      requireSurface.mockResolvedValue(shell("owner_designer"));
+      listClientSummaries.mockResolvedValue(ok([ACME, LUMEN]));
+      list.mockResolvedValue(ok([approvedFor(LUMEN.id)]));
+      const html = await renderPage();
+      // The cards' list is read once and reused for the dialog's cases.
+      expect(list).toHaveBeenCalledOnce();
+      expect(html.match(/data-select-client="[^"]+"/g)).toEqual([`data-select-client="${LUMEN.id}"`]);
+      expect(html).toContain(`aria-label="${fill(dict.clients.select.card, { name: LUMEN.name })}"`);
+    });
+
+    it("lists only approved cases as candidates: a client with drafts only gets no tick box", async () => {
+      requireSurface.mockResolvedValue(shell("owner_designer"));
+      listClientSummaries.mockResolvedValue(ok([ACME, LUMEN]));
+      list.mockResolvedValue(
+        ok([
+          { ...approvedFor(ACME.id), id: "acme-draft", status: "draft" },
+          approvedFor(LUMEN.id),
+          { ...approvedFor(LUMEN.id), id: "lumen-draft", status: "draft" },
+        ]),
+      );
+      const html = await renderPage();
+      expect(list).toHaveBeenCalledExactlyOnceWith({});
+      expect(html.match(/data-select-client="[^"]+"/g)).toEqual([`data-select-client="${LUMEN.id}"`]);
+      const { approvedCandidates } = await import("../collections/_lib/candidates");
+      const listed = (await list.mock.results[0]!.value) as { value: never[] };
+      const candidates = await approvedCandidates(listed.value);
+      expect(candidates.ok && candidates.value.map((c) => c.id)).toEqual([`case-${LUMEN.id}`]);
+    });
+
+    it("keeps the list and its tick boxes when the sectors can't be read", async () => {
+      requireSurface.mockResolvedValue(shell("owner_designer"));
+      listClientSummaries.mockResolvedValue(ok([LUMEN]));
+      list.mockResolvedValue(ok([approvedFor(LUMEN.id)]));
+      listClientSectors.mockResolvedValue(err({ code: "CLIENT_LOOKUP_FAILED", message: "down" }));
+      const html = await renderPage();
+      expect(html).toContain(LUMEN.name);
+      expect(html).toContain(`data-select-client="${LUMEN.id}"`);
+    });
+
+    it("shows no tick box without manage collections", async () => {
+      collections.allowed = false;
+      requireSurface.mockResolvedValue(shell("owner_designer"));
+      listClientSummaries.mockResolvedValue(ok([ACME, LUMEN]));
+      list.mockResolvedValue(ok([approvedFor(LUMEN.id)]));
+      const html = await renderPage();
+      expect(html).not.toContain("data-select-client");
+      expect(listClientIndustries).not.toHaveBeenCalled();
+    });
+  });
+
   it("carries each client's signed logo URL to its card; a client without one keeps the monogram", async () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     const url = "https://storage.example/clients/lumen/logo.svg?token=a&amp=b";
@@ -152,7 +218,6 @@ describe("ClientsPage", () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     listClientSummaries.mockResolvedValue(ok([LUMEN]));
     expect(await renderPage()).not.toContain("data-panel");
-    expect(listClientSectors).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(await ClientsPage({ searchParams: Promise.resolve({ nuovo: "1" }) }));
     // The shared sector list, read when the panel opens (an added sector included).
     expect(html).toContain('<div data-panel="new" data-sectors="Lusso,Nautica"></div>');
@@ -207,7 +272,8 @@ describe("ClientsPage", () => {
     it("lists only the clients with an approved case, counted by approved cases, each with Scarica", async () => {
       account();
       const html = await renderPage();
-      expect(list).toHaveBeenCalledExactlyOnceWith({ status: "approved" });
+      // Approved cases only: for the cards, and for picking clients for a collection.
+      expect(list.mock.calls.every(([scope]) => JSON.stringify(scope) === JSON.stringify({ status: "approved" }))).toBe(true);
       expect(html.match(/<li data-client-id=/g)).toHaveLength(1);
       expect(html).toContain(`href="/clients/${LUMEN.id}"`);
       expect(html).not.toContain(ACME.id);
@@ -224,7 +290,6 @@ describe("ClientsPage", () => {
       const html = renderToStaticMarkup(await ClientsPage({ searchParams: Promise.resolve({ nuovo: "1" }) }));
       expect(html).not.toContain("data-panel");
       expect(html).not.toContain(dict.clients.add);
-      expect(listClientSectors).not.toHaveBeenCalled();
     });
 
     it("says no client has an approved case when clients exist but none has one", async () => {
