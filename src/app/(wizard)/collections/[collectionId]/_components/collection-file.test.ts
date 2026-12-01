@@ -16,13 +16,13 @@ import {
   EMPTY_VALUES,
   freeTextIn,
   matchesTags,
-  movedPageOrder,
   NO_EDITS,
   originalText,
   partOfKey,
   partPagesOf,
   shownPagesOfPart,
   withCaseMoved,
+  withAllTextsRestored,
   withGroupMoved,
   type CollectionGroup,
   type PartPages,
@@ -173,11 +173,21 @@ describe("a collection's own edits over its pages (Story 5.11a)", () => {
     expect(wrapped.entries.every((e) => !e.hidden)).toBe(true);
   });
 
-  it("moves a page within its run, keeping the part's other pages in place", () => {
-    expect(movedPageOrder(["i", "b1", "b2", "c"], ["b1", "b2", "c"], 0, 1)).toEqual(["i", "b2", "b1", "c"]);
-    expect(movedPageOrder(["i", "b1", "b2", "c"], ["b1", "b2", "c"], 2, 0)).toEqual(["i", "c", "b1", "b2"]);
-    expect(movedPageOrder(["a", "b"], ["a", "b"], 1, 5)).toBeNull();
-    expect(movedPageOrder(["a", "b"], ["a", "b"], 0, 0)).toBeNull();
+  it("restores every text at once, in every part and format, and lists what to restore", () => {
+    const text = (partKey: string, formatId: string, pageKey: string, elementId: string) => ({ partKey, formatId, pageKey, elementId, text: "x", originalChanged: false });
+    const edits: ViewEdits = {
+      texts: [text("case:a1", F, "a1-body", "e1"), text("case:a1", "carosello_1_1", "a1-body", "e1"), text(BRAND_PART_KEY, F, BRAND_INTRO_KEY, BRAND_TITLE_ELEMENT_ID)],
+      hidden: [{ partKey: "case:a1", formatId: F, pageKey: "closing" }],
+      orders: [{ partKey: "case:a1", formatId: F, pageKeys: ["closing", "a1-body", "a1-intro"] }],
+    };
+    const { edits: next, restores } = withAllTextsRestored(edits);
+    expect(next).toEqual({ ...edits, texts: [] });
+    expect(restores).toEqual([
+      { partKey: "case:a1", formatId: F, pageKey: "a1-body", elementId: "e1" },
+      { partKey: "case:a1", formatId: "carosello_1_1", pageKey: "a1-body", elementId: "e1" },
+      { partKey: BRAND_PART_KEY, formatId: F, pageKey: BRAND_INTRO_KEY, elementId: BRAND_TITLE_ELEMENT_ID },
+    ]);
+    expect(withAllTextsRestored(NO_EDITS).restores).toEqual([]);
   });
 
   it("names a part from its key", () => {

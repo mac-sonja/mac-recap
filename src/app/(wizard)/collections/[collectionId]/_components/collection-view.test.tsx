@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Story 5.10a: one collection in the configurator's file view, arranged from Pagine. Story 5.11a:
-// its own text edits, hidden pages and page orders.
+// its own text edits and hidden pages. Every change waits for Salva (owner 2026-12-01).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import {
   BRAND_INTRO_KEY,
   BRAND_OUTRO,
   BRAND_PART_ID,
+  BRAND_PART_KEY,
   BRAND_TITLE_ELEMENT_ID,
   CASE_TEMPLATE,
   CLIENT_TEMPLATE,
@@ -30,8 +31,8 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
+const { refresh, push } = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 
 const { requestCollectionExport, getCollectionExportStatus } = vi.hoisted(() => ({ requestCollectionExport: vi.fn(), getCollectionExportStatus: vi.fn() }));
 vi.mock("@/app/(wizard)/collections/[collectionId]/actions", () => ({ requestCollectionExport, getCollectionExportStatus }));
@@ -113,9 +114,18 @@ const groupOrder = () => [...pagine().querySelectorAll("[data-group]")].map((el)
 
 const pagine = () => screen.getByRole("complementary", { name: dict.collection.pages.label });
 const copy = dict.collection;
+const saveButton = () => screen.getByRole("button", { name: copy.save.button });
+/** Presses **Salva** and lets its writes run. */
+const pressSave = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(saveButton());
+  await act(async () => {});
+};
+const calls = () => Object.values(actions).reduce((n, action) => n + action.mock.calls.length, 0);
 
 beforeEach(() => {
   refresh.mockReset();
+  push.mockReset();
+  window.sessionStorage.clear();
   for (const action of Object.values(actions)) action.mockReset();
 });
 afterEach(cleanup);
@@ -158,9 +168,25 @@ describe("a collection's page (Story 5.10a)", () => {
     renderView();
     await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
     await user.click(screen.getByRole("menuitem", { name: copy.pages.moveUp }));
+    // Shown at once, written only on Salva.
+    expect(groupOrder()).toEqual(["client-b", "client-a"]);
+    expect(actions.moveGroup).not.toHaveBeenCalled();
+    expect(screen.getByText(copy.save.unsaved)).toBeTruthy();
+    await pressSave(user);
     expect(actions.moveGroup).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, clientId: "client-b", to: 0 });
-    const order = [...pagine().querySelectorAll("[data-group]")].map((el) => el.getAttribute("data-group"));
-    expect(order).toEqual(["client-b", "client-a"]);
+    expect(groupOrder()).toEqual(["client-b", "client-a"]);
+    expect(screen.getByRole("status").textContent).toBe(copy.save.saved);
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(copy.save.unsaved)).toBeNull();
+  });
+
+  it("has Salva inactive while nothing is unsaved, and writes nothing then", async () => {
+    const user = userEvent.setup();
+    renderView();
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(copy.save.unsaved)).toBeNull();
+    await pressSave(user);
+    expect(calls()).toBe(0);
   });
 
   it("moves a case within its group, each save naming the version the last one returned", async () => {
@@ -169,12 +195,16 @@ describe("a collection's page (Story 5.10a)", () => {
     renderView();
     await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Caso A1" }) }));
     await user.click(screen.getByRole("menuitem", { name: copy.pages.moveDown }));
-    await waitFor(() => expect(actions.moveItem).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, caseId: "a1", to: 1 }));
     // Sposta su is offered on the first row only as inactive.
     await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Caso A2" }) }));
     expect(screen.getByRole("menuitem", { name: copy.pages.moveUp }).getAttribute("aria-disabled")).toBe("true");
     await user.click(screen.getByRole("menuitem", { name: copy.pages.moveDown }));
-    await waitFor(() => expect(actions.moveItem).toHaveBeenLastCalledWith({ collectionId: "c1", expectedVersion: 8, caseId: "a2", to: 1 }));
+    expect(actions.moveItem).not.toHaveBeenCalled();
+    await pressSave(user);
+    expect(actions.moveItem.mock.calls).toEqual([
+      [{ collectionId: "c1", expectedVersion: 7, caseId: "a1", to: 1 }],
+      [{ collectionId: "c1", expectedVersion: 8, caseId: "a2", to: 1 }],
+    ]);
   });
 
   it("puts the order back on a failed save and says so", async () => {
@@ -183,7 +213,10 @@ describe("a collection's page (Story 5.10a)", () => {
     renderView();
     await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
     await user.click(screen.getByRole("menuitem", { name: copy.pages.moveUp }));
+    await pressSave(user);
     await waitFor(() => expect(screen.getByRole("status", { hidden: false }).textContent).toBe(copy.orderFailed));
+    expect(refresh).toHaveBeenCalled();
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
     const order = [...pagine().querySelectorAll("[data-group]")].map((el) => el.getAttribute("data-group"));
     expect(order).toEqual(["client-a", "client-b"]);
   });
@@ -194,6 +227,7 @@ describe("a collection's page (Story 5.10a)", () => {
     const { rerender } = renderView();
     await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
     await user.click(screen.getByRole("menuitem", { name: copy.pages.moveUp }));
+    await pressSave(user);
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(screen.getByRole("status").textContent).toBe(dict.collections.stale);
     expect(groupOrder()).toEqual(["client-a", "client-b"]);
@@ -201,25 +235,31 @@ describe("a collection's page (Story 5.10a)", () => {
     rerender(view(GROUPS, 9));
     await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
     await user.click(screen.getByRole("menuitem", { name: copy.pages.moveUp }));
+    await pressSave(user);
     await waitFor(() => expect(actions.moveGroup).toHaveBeenLastCalledWith({ collectionId: "c1", expectedVersion: 9, clientId: "client-b", to: 0 }));
   });
 
-  it("drops the moves queued after a failed one, showing the confirmed order", async () => {
+  it("stops Salva at a refused write: what got written stays, the rest is dropped, the page is read again", async () => {
     const user = userEvent.setup();
-    let fail: (value: Awaited<ReturnType<CollectionActions["moveGroup"]>>) => void = () => {};
-    actions.moveGroup.mockImplementationOnce(() => new Promise((resolve) => (fail = resolve)));
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    actions.moveItem.mockResolvedValue({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
     renderView();
     await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
     await user.click(screen.getByRole("menuitem", { name: copy.pages.moveUp }));
-    // A second move, queued behind the first.
     await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Caso A1" }) }));
     await user.click(screen.getByRole("menuitem", { name: copy.pages.moveDown }));
-    await act(async () => fail({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } }));
+    await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
+    await user.click(screen.getByRole("menuitem", { name: copy.pages.moveDown }));
+    await pressSave(user);
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(copy.orderFailed));
-    expect(actions.moveItem).not.toHaveBeenCalled();
-    expect(groupOrder()).toEqual(["client-a", "client-b"]);
+    expect(actions.moveGroup).toHaveBeenCalledTimes(1);
+    expect(actions.moveItem).toHaveBeenCalledExactlyOnceWith({ collectionId: "c1", expectedVersion: 8, caseId: "a1", to: 1 });
+    expect(refresh).toHaveBeenCalled();
+    // The first move was written: it stays; the refused one is undone, the third never written.
+    expect(groupOrder()).toEqual(["client-b", "client-a"]);
     const cases = [...pagine().querySelectorAll('[data-group="client-a"] [data-row^="case:"]')].map((el) => el.getAttribute("data-row"));
     expect(cases).toEqual(["case:a1", "case:a2"]);
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
   });
 
   it("refuses a case dropped on another client's group, and says why", async () => {
@@ -251,6 +291,8 @@ describe("a collection's page (Story 5.10a)", () => {
     await act(async () => {
       row.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
     });
+    expect(actions.moveItem).not.toHaveBeenCalled();
+    await pressSave(userEvent.setup());
     expect(actions.moveItem).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, caseId: "a1", to: 1 });
   });
 
@@ -369,8 +411,11 @@ describe("a collection's own edits (Story 5.11a)", () => {
   const canvas = () => screen.getByRole("region", { name: dict.configurator.canvas.label });
   const edits = dict.collection.edits;
   const openRun = async (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(within(pagine()).getByRole("button", { name: fill(edits.pagesOf, { name }) }));
+  const hideButton = (name: string) => within(pagine()).getByRole("button", { name: fill(edits.hidePage, { name }) });
+  const showButton = (name: string) => within(pagine()).getByRole("button", { name: fill(edits.restorePage, { name }) });
 
-  it("double-click a free text, type, leave it: saved in the collection, marked, the case's pages untouched", async () => {
+  it("double-click a free text, type, leave it: shown and marked at once, written on Salva, the case's pages untouched", async () => {
+    const user = userEvent.setup();
     actions.setText.mockResolvedValue(edited());
     renderView();
     const { page, pageKey } = a1Page();
@@ -382,6 +427,11 @@ describe("a collection's own edits (Story 5.11a)", () => {
     typing.textContent = "Parole della raccolta";
     fireEvent.input(typing);
     fireEvent.focusOut(typing);
+    expect(node(page.pageKey, el.elementId).textContent).toContain("Parole della raccolta");
+    expect(screen.getByText(copy.save.unsaved)).toBeTruthy();
+    await act(async () => {});
+    expect(actions.setText).not.toHaveBeenCalled();
+    await pressSave(user);
     await waitFor(() =>
       expect(actions.setText).toHaveBeenCalledWith({
         collectionId: "c1",
@@ -400,7 +450,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     expect(freeText(GROUPS[0]!.cases[0]!.part!.formats[F].find((p) => p.pageKey === pageKey)!).text).toBe(original);
   });
 
-  it("Enter on a one-line text saves it", async () => {
+  it("Enter on a one-line text ends it", async () => {
     actions.setText.mockResolvedValue(edited());
     renderView();
     const { page } = a1Page();
@@ -410,6 +460,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     typing.textContent = "Una riga";
     fireEvent.input(typing);
     fireEvent.keyDown(typing, { key: "Enter" });
+    await pressSave(userEvent.setup());
     await waitFor(() => expect(actions.setText).toHaveBeenCalledWith(expect.objectContaining({ text: "Una riga" })));
   });
 
@@ -433,10 +484,11 @@ describe("a collection's own edits (Story 5.11a)", () => {
     fireEvent.input(typing);
     fireEvent.focusOut(typing);
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(fill(edits.textTooLong, { max: 5000 })));
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
     expect(actions.setText).not.toHaveBeenCalled();
   });
 
-  it("puts the text back when the save fails", async () => {
+  it("puts the text back when Salva fails, and reads the page again", async () => {
     actions.setText.mockResolvedValue({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
     renderView();
     const { page } = a1Page();
@@ -446,6 +498,8 @@ describe("a collection's own edits (Story 5.11a)", () => {
     typing.textContent = "Persa";
     fireEvent.input(typing);
     fireEvent.focusOut(typing);
+    await pressSave(userEvent.setup());
+    expect(refresh).toHaveBeenCalled();
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(edits.textFailed));
     expect(node(page.pageKey, el.elementId).textContent).not.toContain("Persa");
     expect(canvas().querySelector("[data-text-mark]")).toBeNull();
@@ -460,6 +514,9 @@ describe("a collection's own edits (Story 5.11a)", () => {
     render(view(GROUPS, 7, undefined, saved));
     expect(node(page.pageKey, el.elementId).textContent).toContain("Mia");
     await user.click(within(canvas()).getByRole("button", { name: edits.restoreText }));
+    expect(canvas().querySelector("[data-text-mark]")).toBeNull();
+    expect(actions.restoreText).not.toHaveBeenCalled();
+    await pressSave(user);
     expect(actions.restoreText).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, part: { kind: "case", id: "a1" }, formatId: F, pageKey, elementId: el.elementId });
     await waitFor(() => expect(canvas().querySelector("[data-text-mark]")).toBeNull());
     expect(node(page.pageKey, el.elementId).textContent).toContain(el.text!.slice(0, 5));
@@ -478,37 +535,61 @@ describe("a collection's own edits (Story 5.11a)", () => {
     await user.click(within(mark).getByRole("button", { name: edits.showOriginal }));
     expect(within(mark).getByRole("note").textContent).toContain(el.text!);
     await user.click(within(mark).getByRole("button", { name: edits.useOriginal }));
+    await pressSave(user);
     expect(actions.restoreText).toHaveBeenCalledWith(expect.objectContaining({ part: { kind: "case", id: "a1" }, pageKey, elementId: el.elementId }));
   });
 
-  it("hides a page from Pagine with Nascondi: gone from the canvas (no strip), faded in Pagine with Mostra", async () => {
+  it("hides a page from Pagine with its eye: gone from the canvas (no strip), faded in Pagine with Mostra, written on Salva", async () => {
     const user = userEvent.setup();
     actions.setPageHidden.mockResolvedValueOnce(edited(8)).mockResolvedValueOnce(edited(9));
     renderView();
     const { page, pageKey } = a1Page();
-    const canvasText = canvas().textContent;
     await openRun(user, "Caso A1");
-    await user.click(within(pagine()).getByRole("button", { name: fill(edits.pageMenu, { name: page.name }) }));
-    expect(screen.queryByRole("menuitem", { name: "Elimina dalla raccolta" })).toBeNull();
-    await user.click(screen.getByRole("menuitem", { name: edits.hidePage }));
-    expect(edits.hidePage).toBe("Nascondi");
-    expect(actions.setPageHidden).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, part: { kind: "case", id: "a1" }, formatId: F, pageKey, hidden: true });
+    const eye = hideButton(page.name);
+    expect(eye.getAttribute("aria-pressed")).toBe("false");
+    expect(eye.querySelector(".lucide-eye")).toBeTruthy();
+    await user.click(eye);
     expect(canvas().querySelector(`[data-canvas-page="${page.pageKey}"]`)).toBeNull();
     // Nothing in its place on the canvas.
     expect(canvas().querySelector("[data-hidden-page]")).toBeNull();
-    expect(canvasText).not.toContain(edits.restorePage);
-    expect(within(canvas()).queryByRole("button", { name: edits.restorePage })).toBeNull();
+    expect(within(canvas()).queryByRole("button", { name: fill(edits.restorePage, { name: page.name }) })).toBeNull();
     // Still in Pagine, faded, with Mostra.
     const row = pagine().querySelector<HTMLElement>(`[data-page-row="${pageKey}"]`)!;
     expect(row.hasAttribute("data-hidden")).toBe(true);
     expect(row.className).toContain("opacity-50");
     expect(row.textContent).toContain(edits.hiddenRow);
-    await user.click(within(pagine()).getByRole("button", { name: fill(edits.pageMenu, { name: page.name }) }));
-    await user.click(screen.getByRole("menuitem", { name: edits.restorePage }));
-    expect(edits.restorePage).toBe("Mostra");
-    await waitFor(() => expect(actions.setPageHidden).toHaveBeenLastCalledWith({ collectionId: "c1", expectedVersion: 8, part: { kind: "case", id: "a1" }, formatId: F, pageKey, hidden: false }));
+    const shown = showButton(page.name);
+    expect(shown.getAttribute("aria-pressed")).toBe("true");
+    expect(shown.querySelector(".lucide-eye-off")).toBeTruthy();
+    expect(actions.setPageHidden).not.toHaveBeenCalled();
+    await pressSave(user);
+    expect(actions.setPageHidden).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, part: { kind: "case", id: "a1" }, formatId: F, pageKey, hidden: true });
+    await user.click(showButton(page.name));
     expect(canvas().querySelector(`[data-canvas-page="${page.pageKey}"]`)).toBeTruthy();
     expect(pagine().querySelector(`[data-page-row="${pageKey}"]`)!.hasAttribute("data-hidden")).toBe(false);
+    await pressSave(user);
+    expect(actions.setPageHidden).toHaveBeenLastCalledWith({ collectionId: "c1", expectedVersion: 8, part: { kind: "case", id: "a1" }, formatId: F, pageKey, hidden: false });
+  });
+
+  it("has no page moves: no menu, no drag, Alt+↓ does nothing", async () => {
+    const user = userEvent.setup();
+    renderView();
+    const run = collectionSegments(GROUPS, F).find((s) => s.key === "case:a1")!;
+    await openRun(user, "Caso A1");
+    const row = pagine().querySelector<HTMLElement>(`[data-page-row="${run.entries[0]!.pageKey}"]`)!;
+    const item = row.closest("li")!;
+    expect(item.querySelector('[aria-haspopup="menu"]')).toBeNull();
+    expect(item.querySelectorAll("button")).toHaveLength(2);
+    expect(row.getAttribute("draggable")).toBeNull();
+    expect(row.hasAttribute("aria-keyshortcuts")).toBe(false);
+    row.focus();
+    await act(async () => {
+      row.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+    });
+    const keys = [...pagine().querySelectorAll("[data-page-row]")].map((el) => el.getAttribute("data-page-row"));
+    expect(keys).toEqual(run.entries.map((e) => e.pageKey));
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(calls()).toBe(0);
   });
 
   it("keeps a run whose pages are all hidden in Pagine, so Mostra can bring them back", async () => {
@@ -528,8 +609,8 @@ describe("a collection's own edits (Story 5.11a)", () => {
     renderView();
     const intro = collectionSegments(GROUPS, F).find((s) => s.key === "client_intro:client-a")!.entries[0]!;
     await openRun(user, copy.pages.intro);
-    await user.click(within(pagine()).getByRole("button", { name: fill(edits.pageMenu, { name: intro.page.name }) }));
-    await user.click(screen.getByRole("menuitem", { name: edits.hidePage }));
+    await user.click(hideButton(intro.page.name));
+    await pressSave(user);
     expect(actions.setPageHidden).toHaveBeenCalledWith(expect.objectContaining({ part: { kind: "client_intro", id: "client-a" }, pageKey: intro.pageKey, hidden: true }));
   });
 
@@ -543,27 +624,10 @@ describe("a collection's own edits (Story 5.11a)", () => {
     expect(others.length).toBeGreaterThan(0);
     render(view(GROUPS, 7, undefined, saved));
     await openRun(user, "Caso A1");
-    await user.click(within(pagine()).getByRole("button", { name: fill(edits.pageMenu, { name: last!.page.name }) }));
-    await user.click(screen.getByRole("menuitem", { name: edits.hidePage }));
+    await user.click(hideButton(last!.page.name));
     expect(screen.getByRole("status").textContent).toBe(edits.lastPage);
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
     expect(actions.setPageHidden).not.toHaveBeenCalled();
-  });
-
-  it("moves a page down within its part and saves the part's whole order; a failure puts it back", async () => {
-    const user = userEvent.setup();
-    actions.setPageOrder.mockResolvedValue({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
-    renderView();
-    const run = collectionSegments(GROUPS, F).find((s) => s.key === "case:a1")!;
-    const [first, second] = run.entries;
-    const all = GROUPS[0]!.cases[0]!.part!.formats[F].map((p) => p.pageKey);
-    await openRun(user, "Caso A1");
-    await user.click(within(pagine()).getByRole("button", { name: fill(edits.pageMenu, { name: first!.page.name }) }));
-    await user.click(screen.getByRole("menuitem", { name: copy.pages.moveDown }));
-    const expected = all.map((k) => (k === first!.pageKey ? second!.pageKey : k === second!.pageKey ? first!.pageKey : k));
-    expect(actions.setPageOrder).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, part: { kind: "case", id: "a1" }, formatId: F, pageKeys: expected });
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(copy.orderFailed));
-    const shown = [...canvas().querySelectorAll('[data-canvas-page^="case:a1|"]')].map((el) => el.getAttribute("data-canvas-page"));
-    expect(shown.slice(0, 2)).toEqual([first!.page.pageKey, second!.page.pageKey]);
   });
 
   /** Opens A1's first free text, types `words`, and returns it (still open). */
@@ -582,6 +646,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     renderView();
     const { typing } = typeIn("Altro");
     fireEvent.focusOut(typing);
+    await pressSave(userEvent.setup());
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(edits.notEditable));
     expect(refresh).toHaveBeenCalled();
     expect(canvas().querySelector("[data-text-mark]")).toBeNull();
@@ -593,12 +658,14 @@ describe("a collection's own edits (Story 5.11a)", () => {
     renderView();
     typeIn("Prima del cambio");
     await user.click(screen.getByRole("button", { name: /Carosello/ }));
+    await pressSave(user);
     await waitFor(() => expect(actions.setText).toHaveBeenCalledTimes(1));
     expect(actions.setText).toHaveBeenCalledWith(expect.objectContaining({ formatId: F, text: "Prima del cambio" }));
     actions.setText.mockClear();
     await user.click(screen.getByRole("button", { name: /Presentazione/ }));
     typeIn("Prima di Anteprima");
     await user.click(screen.getByRole("button", { name: dict.configurator.preview.enter }));
+    await pressSave(user);
     await waitFor(() => expect(actions.setText).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ formatId: F, text: "Prima di Anteprima" })));
   });
 
@@ -608,10 +675,12 @@ describe("a collection's own edits (Story 5.11a)", () => {
     const blank = typeIn(" \u00a0\n ");
     fireEvent.focusOut(blank.typing);
     await act(async () => {});
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
     expect(actions.setText).not.toHaveBeenCalled();
     expect(node(blank.page.pageKey, blank.el.elementId).textContent).toContain(blank.el.text!.slice(0, 5));
     const words = typeIn("Due\u00a0parole \n");
     fireEvent.focusOut(words.typing);
+    await pressSave(userEvent.setup());
     await waitFor(() => expect(actions.setText).toHaveBeenCalledWith(expect.objectContaining({ text: "Due parole" })));
   });
 
@@ -623,6 +692,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     render(view(GROUPS, 7, undefined, saved));
     fireEvent.doubleClick(node(page.pageKey, el.elementId));
     fireEvent.focusOut(node(page.pageKey, el.elementId));
+    await pressSave(userEvent.setup());
     await waitFor(() => expect(actions.setText).toHaveBeenCalledWith(expect.objectContaining({ elementId: el.elementId, text: "Mia" })));
     expect(canvas().querySelector(`[data-text-mark="${el.elementId}"]`)?.textContent).toContain(edits.edited);
   });
@@ -642,6 +712,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     typing.textContent = "I nostri progetti";
     fireEvent.input(typing);
     fireEvent.focusOut(typing);
+    await pressSave(userEvent.setup());
     await waitFor(() =>
       expect(actions.setText).toHaveBeenCalledWith({
         collectionId: "c1",
@@ -662,14 +733,13 @@ describe("a collection's own edits (Story 5.11a)", () => {
     actions.setPageHidden.mockResolvedValue(edited());
     renderView();
     await openRun(user, copy.pages.brandIntro);
-    await user.click(within(pagine()).getByRole("button", { name: fill(edits.pageMenu, { name: BRAND_INTRO.name }) }));
-    await user.click(screen.getByRole("menuitem", { name: edits.hidePage }));
+    await user.click(hideButton(BRAND_INTRO.name));
+    await pressSave(user);
     expect(actions.setPageHidden).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, part: { kind: "brand", id: BRAND_PART_ID }, formatId: F, pageKey: BRAND_INTRO_KEY, hidden: true });
     expect(canvas().querySelector('[data-canvas-group="brand_intro"]')).toBeNull();
     expect(canvas().querySelector('[data-canvas-group="brand_outro"]')).toBeTruthy();
     await openRun(user, copy.pages.brandOutro);
-    await user.click(within(pagine()).getByRole("button", { name: fill(edits.pageMenu, { name: BRAND_OUTRO.name }) }));
-    await user.click(screen.getByRole("menuitem", { name: edits.hidePage }));
+    await user.click(hideButton(BRAND_OUTRO.name));
     expect(screen.getByRole("status").textContent).toBe(edits.lastPage);
     expect(actions.setPageHidden).toHaveBeenCalledTimes(1);
   });
@@ -708,6 +778,324 @@ describe("a collection's own edits (Story 5.11a)", () => {
     const shown = [...canvas().querySelectorAll('[data-canvas-page^="case:a1|"]')].map((el) => el.getAttribute("data-canvas-page")!.split("|")[1]);
     const expected = [...all].reverse().filter((k) => run.entries.some((e) => e.pageKey === k) && k !== run.entries[0]!.pageKey);
     expect(shown).toEqual(expected);
+  });
+});
+
+describe("unsaved changes and Salva (owner 2026-12-01)", () => {
+  const F = "presentazione_16_9";
+  const edited = (version: number) => ({ ok: true as const, value: { collectionId: "c1", version } });
+  const back = () => screen.getByRole("link", { name: copy.back });
+  const dialog = () => screen.getByRole("dialog");
+  /** An unsaved move: Beta's group up. */
+  const moveBeta = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
+    await user.click(screen.getByRole("menuitem", { name: copy.pages.moveUp }));
+  };
+  /** Three edited texts in two formats (MAC's title among them). */
+  const threeTexts = (): ViewEdits => {
+    const a1 = collectionSegments(GROUPS, F).find((s) => s.key === "case:a1")!.entries[0]!;
+    const a1Carosello = collectionSegments(GROUPS, "carosello_1_1").find((s) => s.key === "case:a1")!.entries[0]!;
+    const all = (els: readonly DocumentElement[]): DocumentElement[] => els.flatMap((el) => [el, ...(el.type === "text_group" || el.type === "row" ? all(el.items) : [])]);
+    const first = (page: Page) =>
+      all(page.blocks.flatMap((b) => b.elements)).find((el) => el.type === "text" && el.text !== undefined && el.text !== "" && el.binding === undefined && el.bindings === undefined)!.elementId;
+    return {
+      ...NO_EDITS,
+      texts: [
+        { partKey: "case:a1", formatId: F, pageKey: a1.pageKey, elementId: first(a1.page), text: "Uno", originalChanged: false },
+        { partKey: "case:a1", formatId: "carosello_1_1", pageKey: a1Carosello.pageKey, elementId: first(a1Carosello.page), text: "Due", originalChanged: false },
+        { partKey: BRAND_PART_KEY, formatId: F, pageKey: BRAND_INTRO_KEY, elementId: BRAND_TITLE_ELEMENT_ID, text: "Tre", originalChanged: true },
+      ],
+    };
+  };
+
+  it("Ripristina tutti i testi asks, then shows every original as an unsaved change; Salva writes each restore", async () => {
+    const user = userEvent.setup();
+    actions.restoreText.mockResolvedValueOnce(edited(8)).mockResolvedValueOnce(edited(9)).mockResolvedValueOnce(edited(10));
+    const saved = threeTexts();
+    render(view(GROUPS, 7, undefined, saved));
+    expect(document.querySelectorAll("[data-text-mark]").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: copy.resetTexts.button }));
+    expect(dialog().textContent).toContain(copy.resetTexts.title);
+    expect(dialog().textContent).toContain(copy.resetTexts.description);
+    // Annulla: nothing changes.
+    await user.click(within(dialog()).getByRole("button", { name: copy.resetTexts.cancel }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    await user.click(screen.getByRole("button", { name: copy.resetTexts.button }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.resetTexts.confirm }));
+    expect(document.querySelector("[data-text-mark]")).toBeNull();
+    expect(document.querySelector(`[data-canvas-page="brand_intro|${BRAND_INTRO_KEY}"] [data-element-id="${BRAND_TITLE_ELEMENT_ID}"]`)?.textContent).toBe("Our projects");
+    // Nothing differs from its original any more: the button goes.
+    expect(screen.queryByRole("button", { name: copy.resetTexts.button })).toBeNull();
+    expect(actions.restoreText).not.toHaveBeenCalled();
+    await pressSave(user);
+    expect(actions.restoreText.mock.calls.map(([input]) => [input.formatId, input.pageKey, input.elementId, input.expectedVersion])).toEqual(
+      saved.texts.map((t, i) => [t.formatId, t.pageKey, t.elementId, 7 + i]),
+    );
+    expect(actions.restoreText.mock.calls[2]![0].part).toEqual({ kind: "brand", id: BRAND_PART_ID });
+  });
+
+  it("shows no Ripristina tutti i testi while no text is edited", () => {
+    renderView();
+    expect(screen.queryByRole("button", { name: copy.resetTexts.button })).toBeNull();
+  });
+
+  it("asks before leaving by the back arrow: Annulla stays, confirming leaves without writing", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await moveBeta(user);
+    await user.click(back());
+    expect(dialog().textContent).toContain(copy.save.leaveTitle);
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.cancel }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    expect(groupOrder()).toEqual(["client-b", "client-a"]);
+    await user.click(back());
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.leave }));
+    expect(push).toHaveBeenCalledExactlyOnceWith(back().getAttribute("href"));
+    expect(calls()).toBe(0);
+  });
+
+  it("lets the browser ask on a reload only while something is unsaved", async () => {
+    const user = userEvent.setup();
+    renderView();
+    const unload = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false);
+    await moveBeta(user);
+    expect(unload()).toBe(true);
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"]));
+    await pressSave(user);
+    expect(unload()).toBe(false);
+  });
+
+  it("asks before Aggiungi with unsaved changes: Salva e continua saves, then adds", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    actions.addItems.mockResolvedValue(write(["b1", "b2", "a1", "a2"], 9));
+    renderView();
+    await moveBeta(user);
+    await user.click(within(pagine()).getByRole("button", { name: copy.add.button }));
+    await user.click(within(dialog()).getByRole("checkbox", { name: fill(copy.add.pick, { name: "Caso B2" }) }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.add.confirm }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    expect(actions.addItems).not.toHaveBeenCalled();
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.saveAndContinue }));
+    await waitFor(() => expect(actions.addItems).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 8, caseIds: ["b2"] }));
+    expect(actions.moveGroup).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, clientId: "client-b", to: 0 });
+    expect(actions.moveGroup.mock.invocationCallOrder[0]).toBeLessThan(actions.addItems.mock.invocationCallOrder[0]!);
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("adds nothing when the Salva before Aggiungi fails", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue({ ok: false, status: 409, error: { code: "STALE_COLLECTION", message: "m" } });
+    renderView();
+    await moveBeta(user);
+    await user.click(within(pagine()).getByRole("button", { name: copy.add.button }));
+    await user.click(within(dialog()).getByRole("checkbox", { name: fill(copy.add.pick, { name: "Caso B2" }) }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.add.confirm }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.saveAndContinue }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("status").textContent).toBe(dict.collections.stale);
+    expect(refresh).toHaveBeenCalled();
+    expect(actions.addItems).not.toHaveBeenCalled();
+  });
+
+  it("asks before removing a case: Annulla removes nothing and keeps the changes", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await moveBeta(user);
+    await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Caso A2" }) }));
+    await user.click(screen.getByRole("menuitem", { name: copy.pages.remove }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.remove.confirm }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls()).toBe(0);
+    expect(groupOrder()).toEqual(["client-b", "client-a"]);
+    expect(screen.getByText(copy.save.unsaved)).toBeTruthy();
+  });
+
+  it("asks before Salva tag, then saves the changes and the tags in order", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    actions.retag.mockResolvedValue({ ok: true, value: { version: 9, tags: { businessLines: ["branding"], industries: ["moda"] } } });
+    renderView();
+    await moveBeta(user);
+    await user.click(screen.getByRole("button", { name: copy.tags.edit }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.tags.save }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.saveAndContinue }));
+    await waitFor(() => expect(actions.retag).toHaveBeenCalledWith(expect.objectContaining({ expectedVersion: 8 })));
+  });
+
+  it("asks before Esporta: Annulla opens no export, Salva e continua saves, then opens it", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    renderView();
+    await moveBeta(user);
+    const esporta = screen.getByRole("button", { name: fill(dict.download.collectionLabel, { name: "Pitch moda" }) });
+    await user.click(esporta);
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(actions.moveGroup).not.toHaveBeenCalled();
+    await user.click(esporta);
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.saveAndContinue }));
+    await waitFor(() => expect(dialog().textContent).toContain(fill(dict.download.collectionTitle, { name: "Pitch moda" })));
+    expect(actions.moveGroup).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a text open for typing as unsaved: Salva active, the note shown, the browser asks on a reload", async () => {
+    renderView();
+    const a1 = collectionSegments(GROUPS, F).find((s) => s.key === "case:a1")!.entries[0]!.page;
+    const all = (els: readonly DocumentElement[]): DocumentElement[] => els.flatMap((el) => [el, ...(el.type === "text_group" || el.type === "row" ? all(el.items) : [])]);
+    const el = all(a1.blocks.flatMap((b) => b.elements)).find((x) => x.type === "text" && x.text !== undefined && x.text !== "" && x.binding === undefined && x.bindings === undefined)!;
+    const node = () => document.querySelector<HTMLElement>(`[data-canvas-page="${a1.pageKey}"] [data-element-id="${el.elementId}"]`)!;
+    fireEvent.doubleClick(node());
+    node().textContent = "Parole nuove";
+    fireEvent.input(node());
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(saveButton().getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByText(copy.save.unsaved)).toBeTruthy();
+  });
+
+  it("asks before the browser's Back: Annulla stays (its entry comes back), confirming goes back without writing", async () => {
+    const user = userEvent.setup();
+    const pushState = vi.spyOn(window.history, "pushState");
+    const historyBack = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    try {
+      renderView();
+      expect(pushState).not.toHaveBeenCalled();
+      await moveBeta(user);
+      expect(pushState).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      expect(dialog().textContent).toContain(copy.save.leaveTitle);
+      await user.click(within(dialog()).getByRole("button", { name: copy.save.cancel }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(pushState).toHaveBeenCalledTimes(2);
+      expect(groupOrder()).toEqual(["client-b", "client-a"]);
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      await user.click(within(dialog()).getByRole("button", { name: copy.save.leave }));
+      expect(historyBack).toHaveBeenCalledTimes(1);
+      expect(push).not.toHaveBeenCalled();
+      expect(calls()).toBe(0);
+    } finally {
+      pushState.mockRestore();
+      historyBack.mockRestore();
+    }
+  });
+
+  it("says a failure again once the page, read again with a new version, comes back", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    actions.moveItem.mockResolvedValue({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
+    const { rerender } = renderView();
+    await moveBeta(user);
+    await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Caso A1" }) }));
+    await user.click(screen.getByRole("menuitem", { name: copy.pages.moveDown }));
+    await pressSave(user);
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    // The re-read hands the page version 8: it remounts.
+    rerender(view(GROUPS, 8));
+    expect(screen.getByRole("status").textContent).toBe(copy.orderFailed);
+  });
+
+  it("brings Aggiungi casi back with its cases picked when the question is answered Annulla", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await moveBeta(user);
+    await user.click(within(pagine()).getByRole("button", { name: copy.add.button }));
+    await user.click(within(dialog()).getByRole("checkbox", { name: fill(copy.add.pick, { name: "Caso B2" }) }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.add.confirm }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.cancel }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.add.title));
+    expect((within(dialog()).getByRole("checkbox", { name: fill(copy.add.pick, { name: "Caso B2" }) }) as HTMLInputElement).checked).toBe(true);
+    expect(calls()).toBe(0);
+  });
+
+  it("brings Modifica tag back with the tags as edited when the question is answered Annulla", async () => {
+    const user = userEvent.setup();
+    renderView();
+    await moveBeta(user);
+    await user.click(screen.getByRole("button", { name: copy.tags.edit }));
+    await user.click(within(dialog()).getByRole("button", { name: "Video" }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.tags.save }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.cancel }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.tags.title));
+    expect(within(dialog()).getByRole("button", { name: "Video" }).getAttribute("aria-pressed")).toBe("true");
+    expect(calls()).toBe(0);
+  });
+
+  it("removes after Salva e continua: the move with version 7, then the removal with 8, then a re-read", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    actions.removeItems.mockResolvedValue(write(["b1", "a1"], 9));
+    renderView();
+    await moveBeta(user);
+    await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Caso A2" }) }));
+    await user.click(screen.getByRole("menuitem", { name: copy.pages.remove }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.remove.confirm }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.saveAndContinue }));
+    await waitFor(() => expect(actions.removeItems).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 8, caseIds: ["a2"] }));
+    expect(actions.moveGroup).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, clientId: "client-b", to: 0 });
+    expect(actions.moveGroup.mock.invocationCallOrder[0]).toBeLessThan(actions.removeItems.mock.invocationCallOrder[0]!);
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("brings Aggiungi casi back with the refusal when the add fails after Salva e continua", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    actions.addItems.mockResolvedValue({ ok: false, status: 409, error: { code: "COLLECTION_FULL", message: "m" } });
+    renderView();
+    await moveBeta(user);
+    await user.click(within(pagine()).getByRole("button", { name: copy.add.button }));
+    await user.click(within(dialog()).getByRole("checkbox", { name: fill(copy.add.pick, { name: "Caso B2" }) }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.add.confirm }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.saveAndContinue }));
+    await waitFor(() => expect(within(dialog()).getByRole("alert").textContent).toBe(copy.add.full));
+    expect(dialog().textContent).toContain(copy.add.title);
+  });
+
+  it("says the tags weren't saved when the retag fails after Salva e continua", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    actions.retag.mockResolvedValue({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
+    renderView();
+    await moveBeta(user);
+    await user.click(screen.getByRole("button", { name: copy.tags.edit }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.tags.save }));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
+    await user.click(within(dialog()).getByRole("button", { name: copy.save.saveAndContinue }));
+    await waitFor(() => expect(actions.retag).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(copy.tags.failed));
+  });
+
+  it("asks nothing before Aggiungi with nothing unsaved", async () => {
+    const user = userEvent.setup();
+    actions.addItems.mockResolvedValue(write(["a1", "a2", "b1", "b2"]));
+    renderView();
+    await user.click(within(pagine()).getByRole("button", { name: copy.add.button }));
+    await user.click(within(dialog()).getByRole("checkbox", { name: fill(copy.add.pick, { name: "Caso B2" }) }));
+    await user.click(within(dialog()).getByRole("button", { name: copy.add.confirm }));
+    await waitFor(() => expect(actions.addItems).toHaveBeenCalled());
+    expect([...document.querySelectorAll("dialog[open]")].some((d) => d.textContent?.includes(copy.save.askTitle))).toBe(false);
   });
 });
 

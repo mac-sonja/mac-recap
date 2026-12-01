@@ -1085,9 +1085,12 @@ export const it = {
       /** `{max}` characters, the document's text limit. */
       textTooLong: "Al massimo {max} caratteri. Il testo non è stato salvato.",
       notEditable: "Questo testo arriva dalla scheda del cliente o della case: qui non si modifica.",
-      /** A page's menu in Pagine: a hidden page leaves the canvas and the file, and stays here, faded. */
-      hidePage: "Nascondi",
-      restorePage: "Mostra",
+      /**
+       * A page row's eye button in Pagine; `{name}` the page. A hidden page leaves the canvas and
+       * the file, and stays here, faded.
+       */
+      hidePage: "Nascondi {name}",
+      restorePage: "Mostra {name}",
       hiddenRow: "Nascosta in questa raccolta",
       lastPage: "Una parte tiene almeno una pagina.",
       hideFailed: "Pagina non nascosta. Riprova.",
@@ -1096,10 +1099,28 @@ export const it = {
       pagesOf: "Pagine di {name}",
       /** A page row: its place `{n}` and its `{name}`. */
       pageRow: "{n} · {name}",
-      /** A page row's menu; `{name}` the page. */
-      pageMenu: "Azioni per la pagina {name}",
-      pageDragHint: "Trascina per spostare la pagina nella sua parte, oppure usa il menu.",
-      otherPart: "Una pagina resta nella sua parte.",
+    },
+    /** The page's changes wait for **Salva** (owner 2026-12-01). */
+    save: {
+      button: "Salva",
+      /** Next to Salva while something is unsaved. */
+      unsaved: "Modifiche non salvate",
+      saved: "Modifiche salvate.",
+      /** Before an action that reads the page again (Aggiungi, Rimuovi, Salva tag, Esporta). */
+      askTitle: "Hai modifiche non salvate. Salvarle prima di continuare?",
+      saveAndContinue: "Salva e continua",
+      cancel: "Annulla",
+      /** Leaving the page (the back arrow, a link). */
+      leaveTitle: "Hai modifiche non salvate. Uscire senza salvarle?",
+      leave: "Esci senza salvare",
+    },
+    /** **Ripristina tutti i testi**: every text back to its original, as an unsaved change. */
+    resetTexts: {
+      button: "Ripristina tutti i testi",
+      title: "Ripristinare tutti i testi?",
+      description: "Tutti i testi tornano a quelli originali, in ogni formato. Diventa effettivo quando premi Salva.",
+      cancel: "Annulla",
+      confirm: "Ripristina",
     },
     add: {
       button: "Aggiungi casi",
