@@ -141,6 +141,20 @@ export function createSupabaseCollectionRepository(
       );
     },
 
+    duplicate(id, name, actorId) {
+      return write(
+        "duplicate",
+        client().rpc("duplicate_collection", { p_collection_id: id, p_name: name, p_actor_id: actorId }),
+        { collectionId: id, actorId },
+        (data) => {
+          const value = data as { id?: unknown; version?: unknown; postCopied?: unknown } | null;
+          return value !== null && typeof value.id === "string" && typeof value.version === "number" && typeof value.postCopied === "boolean"
+            ? { id: value.id, version: value.version, postCopied: value.postCopied }
+            : null;
+        },
+      );
+    },
+
     setItems(id, expectedVersion, caseIds, actorId, event) {
       return write(
         "items save",

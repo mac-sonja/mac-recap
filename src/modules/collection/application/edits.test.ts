@@ -86,6 +86,7 @@ function setup({
     list: vi.fn(),
     find: vi.fn(async () => ok(collection)),
     create: vi.fn(),
+    duplicate: vi.fn(),
     setItems: vi.fn(),
     rename: vi.fn(),
     setTags: vi.fn(),

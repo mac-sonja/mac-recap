@@ -10,6 +10,7 @@ const refresh = vi.fn();
 const push = vi.fn();
 const renameCollection = vi.fn<(input: unknown) => Promise<ActionResult<{ collectionId: string; version: number; name: string }>>>();
 const deleteCollection = vi.fn<(input: unknown) => Promise<ActionResult<void>>>();
+const duplicateCollection = vi.fn<(input: unknown) => Promise<ActionResult<{ collectionId: string; version: number; postCopied: boolean }>>>();
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -22,6 +23,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 vi.mock("../actions", () => ({
   renameCollection: (input: unknown) => renameCollection(input),
   deleteCollection: (input: unknown) => deleteCollection(input),
+  duplicateCollection: (input: unknown) => duplicateCollection(input),
   createCollection: vi.fn(),
 }));
 
@@ -53,6 +55,7 @@ beforeEach(() => {
   push.mockReset();
   renameCollection.mockReset();
   deleteCollection.mockReset();
+  duplicateCollection.mockReset();
 });
 afterEach(cleanup);
 
@@ -200,5 +203,41 @@ describe("the Raccolte list (Story 5.10a)", () => {
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.delete.confirm }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(deleteCollection).toHaveBeenCalledWith({ collectionId: "c2" });
+  });
+
+  it("duplicates after confirming, then opens the copy's editor; Annulla copies nothing", async () => {
+    const user = userEvent.setup();
+    duplicateCollection.mockResolvedValue({ ok: true, value: { collectionId: "c9", version: 1, postCopied: true } });
+    render(table());
+    const first = document.querySelector('[data-collection-id="c1"]') as HTMLElement;
+    const button = within(first).getByRole("button", { name: fill(copy.duplicate.label, { name: "Pitch moda" }) });
+    // Left of Rinomina.
+    expect(button.nextElementSibling?.getAttribute("aria-label")).toBe(fill(copy.rename.label, { name: "Pitch moda" }));
+    await user.click(button);
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(fill(copy.duplicate.title, { name: "Pitch moda" }));
+    // The click on the row's button opens no collection.
+    expect(push).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: copy.duplicate.cancel }));
+    expect(duplicateCollection).not.toHaveBeenCalled();
+    await user.click(button);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.duplicate.confirm }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c9"));
+    expect(duplicateCollection).toHaveBeenCalledWith({ collectionId: "c1" });
+  });
+
+  it("keeps the dialog open with the error when the copy fails, and says so when the collection is gone", async () => {
+    const user = userEvent.setup();
+    duplicateCollection.mockResolvedValueOnce({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
+    duplicateCollection.mockResolvedValueOnce({ ok: false, status: 404, error: { code: "COLLECTION_NOT_FOUND", message: "m" } });
+    render(table());
+    await user.click(screen.getByRole("button", { name: fill(copy.duplicate.label, { name: "Pitch food" }) }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: copy.duplicate.confirm }));
+    await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe(copy.duplicate.failed));
+    await user.click(within(dialog).getByRole("button", { name: copy.duplicate.confirm }));
+    await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe(copy.duplicate.gone));
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(push).not.toHaveBeenCalled();
   });
 });

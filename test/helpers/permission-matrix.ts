@@ -118,7 +118,7 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
   // Story 5.10a: collections, for every role (`manage collections`).
   "src/app/(tool)/collections/actions.ts": {
     label: "collections",
-    actions: { createCollection: EVERYONE, renameCollection: EVERYONE, deleteCollection: EVERYONE },
+    actions: { createCollection: EVERYONE, renameCollection: EVERYONE, deleteCollection: EVERYONE, duplicateCollection: EVERYONE },
   },
   // Story 5.10a: one collection's page; 5.11a: its own text edits, hidden pages and page
   // orders; 5.10b: its export; its summary post's Rigenera (owner, 2026-12-01). Every role, admin included.

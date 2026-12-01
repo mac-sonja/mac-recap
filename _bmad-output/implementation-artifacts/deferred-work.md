@@ -385,3 +385,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-raccolta-summary-post.md`
   summary: Test that createCollection still returns the created collection when asking for its summary post fails right after the create.
   evidence: The branch exists in src/modules/collection/index.ts, but createCollection is wired straight to the Supabase repository with no seam to inject a failure after a successful write.
+- source_spec: `_bmad-output/implementation-artifacts/spec-raccolta-duplica.md`
+  summary: Test that duplicateCollection still returns the copy when asking for its summary post fails right after the copy.
+  evidence: Review gap (medium): changing the branch to return the failure passes every test; needs the same DB failure seam as createCollection's post request.

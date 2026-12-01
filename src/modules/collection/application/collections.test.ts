@@ -8,6 +8,7 @@ import { makeCollectionUseCases } from "./collections";
 
 const actor: Actor = { id: "00000000-0000-4000-8000-0000000000a1", email: "a@menatcode.it", displayName: "A", role: "account_sales_social" };
 const COLLECTION = "c0000000-0000-4000-8000-000000000001";
+const COPY = "c0000000-0000-4000-8000-000000000002";
 const CLIENT_A = "a0000000-0000-4000-8000-00000000000a";
 const CLIENT_B = "b0000000-0000-4000-8000-00000000000b";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -40,6 +41,7 @@ function setup(collection: StoredCollection | null = stored([A1, A2, B1]), cases
     list: vi.fn(async () => ok(collection === null ? [] : [collection])),
     find: vi.fn(async () => ok(collection)),
     create: vi.fn(async () => ok({ id: COLLECTION, version: 1 })),
+    duplicate: vi.fn<CollectionRepository["duplicate"]>(async () => ok({ id: COPY, version: 1, postCopied: true })),
     setItems: vi.fn(async (_id: string, expected: number): Promise<Result<number>> => ok(expected + 1)),
     rename: vi.fn(async (_id: string, expected: number) => ok(expected + 1)),
     setTags: vi.fn(async (_id: string, expected: number) => ok(expected + 1)),
@@ -225,5 +227,38 @@ describe("recordExported (Story 5.10b)", () => {
       error: { code: "INVALID_INPUT", details: { fields: ["collectionId", "format"] } },
     });
     expect(repo.recordExported).not.toHaveBeenCalled();
+  });
+});
+
+describe("duplicate (Duplica, owner 2026-12-01)", () => {
+  it("copies the collection under \"{name} (copia)\", reading the source and writing nothing to it", async () => {
+    const { repo, useCases } = setup();
+    expect(await useCases.duplicate(actor, { collectionId: COLLECTION.toUpperCase() })).toEqual({ ok: true, value: { collectionId: COPY, version: 1, postCopied: true } });
+    expect(repo.duplicate).toHaveBeenCalledWith(COLLECTION, "Pitch moda (copia)", actor.id);
+    for (const write of [repo.setItems, repo.rename, repo.setTags, repo.softDelete, repo.create]) expect(write).not.toHaveBeenCalled();
+  });
+
+  it("cuts a long name so the copy's fits 120 characters", async () => {
+    const { repo, useCases } = setup({ ...stored([A1]), name: "x".repeat(118) });
+    await useCases.duplicate(actor, { collectionId: COLLECTION });
+    const name = repo.duplicate.mock.calls[0]?.[1] ?? "";
+    expect(name).toBe(`${"x".repeat(112)} (copia)`);
+    expect([...name].length).toBe(120);
+  });
+
+  it("is COLLECTION_NOT_FOUND for an unknown or deleted source, and passes the database's through", async () => {
+    const gone = setup(null);
+    expect(await gone.useCases.duplicate(actor, { collectionId: COLLECTION })).toMatchObject({ ok: false, error: { code: "COLLECTION_NOT_FOUND" } });
+    expect(gone.repo.duplicate).not.toHaveBeenCalled();
+    const raced = setup();
+    raced.repo.duplicate.mockResolvedValueOnce(err({ code: "COLLECTION_NOT_FOUND", message: "m" }));
+    expect(await raced.useCases.duplicate(actor, { collectionId: COLLECTION })).toMatchObject({ ok: false, error: { code: "COLLECTION_NOT_FOUND" } });
+  });
+
+  it("refuses a malformed input, writing nothing", async () => {
+    const { repo, useCases } = setup();
+    expect(await useCases.duplicate(actor, { collectionId: "nope" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", details: { fields: ["collectionId"] } } });
+    expect(await useCases.duplicate(actor, { collectionId: COLLECTION, name: "X" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(repo.duplicate).not.toHaveBeenCalled();
   });
 });

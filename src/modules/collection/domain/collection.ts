@@ -83,6 +83,22 @@ export const retagCollectionInputSchema = z.strictObject({
 
 export const deleteCollectionInputSchema = z.strictObject({ collectionId: id() });
 
+/** `duplicateCollection`'s input (**Duplica**): the collection to copy. */
+export const duplicateCollectionInputSchema = z.strictObject({ collectionId: id() });
+
+/** What a copy's name adds to the original's. */
+export const COPY_SUFFIX = " (copia)";
+
+/**
+ * A copy's name (**Duplica**): "{name} (copia)". When that is over `COLLECTION_NAME_MAX`
+ * characters, the original name is cut (and trimmed) so the whole fits.
+ */
+export function copyName(name: string): string {
+  const room = COLLECTION_NAME_MAX - charCount(COPY_SUFFIX);
+  const kept = [...name.trim()].slice(0, room).join("").trimEnd();
+  return `${kept}${COPY_SUFFIX}`;
+}
+
 export const changeItemsInputSchema = z.strictObject({
   collectionId: id(),
   expectedVersion: version(),

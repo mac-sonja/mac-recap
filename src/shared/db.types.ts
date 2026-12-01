@@ -1022,6 +1022,9 @@ isOneToOne: false
 "duplicate_case_study":
 { Args: { "p_actor_id": string,"p_assets": Json,"p_case_id": string,"p_new_case_id": string }; Returns: string
                            },
+"duplicate_collection":
+{ Args: { "p_actor_id": string,"p_collection_id": string,"p_name": string }; Returns: Json
+                           },
 "fail_collection_post":
 { Args: { "p_actor_id": string,"p_collection_id": string,"p_error_code": string,"p_request_id": string }; Returns: undefined
                            },

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Layers, Pencil, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Layers, Pencil, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
@@ -13,7 +13,7 @@ import { normalizeForSearch } from "@/app/(tool)/case-studies/_components/filter
 import type { BusinessLine, ClientSector } from "@/modules/case-study";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
-import { deleteCollection, renameCollection } from "../actions";
+import { deleteCollection, duplicateCollection, renameCollection } from "../actions";
 import { nameError, NameField, type TagOptions } from "./collection-fields";
 import { CreateCollectionDialog } from "./create-collection-dialog";
 import type { CreateCandidate } from "./create-steps";
@@ -116,8 +116,9 @@ const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
  * debounced; `/` focuses it unless focus is in a text field). Columns Raccolta, Tag, Case, Creata
  * da, the actions (no header text) and Aggiornata last, each sortable; default Aggiornata, newest
  * first. A click anywhere on a row opens the collection (as Case history: not on its links and
- * buttons, not with a modifier, not while selecting text). The actions are **Rinomina** (1–120
- * characters) and **Elimina** (after a confirmation; a soft delete). With no collection, the
+ * buttons, not with a modifier, not while selecting text). The actions are **Duplica** (after a
+ * confirmation; an exact copy, whose editor then opens), **Rinomina** (1–120 characters) and
+ * **Elimina** (after a confirmation; a soft delete). With no collection, the
  * empty card's action opens the same dialog.
  */
 export function CollectionsTable({ rows, options, candidates }: CollectionsTableProps) {
@@ -133,6 +134,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const renaming = renamingId === null ? null : (rows.find((r) => r.id === renamingId) ?? null);
   const [deleting, setDeleting] = useState<CollectionRow | null>(null);
+  const [duplicating, setDuplicating] = useState<CollectionRow | null>(null);
   const sectors = options.sectors;
 
   useEffect(() => {
@@ -253,7 +255,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
             <thead className="border-b border-border">
               <tr>
                 {COLUMNS.filter(({ key }) => key !== "updated").map(sortHeader)}
-                {/* Rinomina and Elimina: the buttons speak for themselves, so the header stays empty (as on Case history). */}
+                {/* Duplica, Rinomina and Elimina: the buttons speak for themselves, so the header stays empty (as on Case history). */}
                 <th scope="col" className={TH}>
                   <span className="sr-only">{copy.table.columns.actions}</span>
                 </th>
@@ -295,6 +297,15 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
+                          aria-label={fill(copy.duplicate.label, { name: row.name })}
+                          title={copy.duplicate.button}
+                          onClick={() => setDuplicating(row)}
+                          className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-foreground active:scale-[0.97]"
+                        >
+                          <Copy aria-hidden="true" className="size-4" />
+                        </button>
+                        <button
+                          type="button"
                           aria-label={fill(copy.rename.label, { name: row.name })}
                           title={copy.rename.button}
                           onClick={() => setRenamingId(row.id)}
@@ -326,6 +337,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
 
       <RenameDialog key={renamingId ?? "none"} row={renaming} onClose={() => setRenamingId(null)} onDone={() => router.refresh()} />
       <DeleteDialog row={deleting} onClose={() => setDeleting(null)} onDone={() => router.refresh()} />
+      <DuplicateDialog row={duplicating} onClose={() => setDuplicating(null)} onDone={(id) => router.push(collectionHref(id))} />
       {dialog}
     </div>
   );
@@ -438,6 +450,60 @@ function DeleteDialog({ row, onClose, onDone }: { row: CollectionRow | null; onC
             {copy.cancel}
           </button>
           <button type="button" aria-disabled={pending || undefined} onClick={() => void confirm()} className={DANGER_ACTION}>
+            {copy.confirm}
+          </button>
+        </>
+      }
+    >
+      <p role="alert" className="font-body text-sm text-danger empty:hidden">
+        {failure ?? ""}
+      </p>
+    </Dialog>
+  );
+}
+
+/**
+ * **Duplica**, after a confirmation (owner, 2026-12-01): an exact copy, "{name} (copia)". On
+ * success the copy's editor opens; on failure the dialog stays open with the error.
+ */
+function DuplicateDialog({ row, onClose, onDone }: { row: CollectionRow | null; onClose: () => void; onDone: (collectionId: string) => void }) {
+  const copy = it.collections.duplicate;
+  const [failure, setFailure] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const close = () => {
+    if (pending) return;
+    setFailure(null);
+    onClose();
+  };
+  const confirm = async () => {
+    if (row === null || pending) return;
+    setPending(true);
+    setFailure(null);
+    try {
+      const result = await duplicateCollection({ collectionId: row.id });
+      if (result.ok) {
+        // Stays pending while the copy's editor loads: no second copy from a second click.
+        onDone(result.value.collectionId);
+        return;
+      }
+      setPending(false);
+      setFailure(result.error.code === "COLLECTION_NOT_FOUND" ? copy.gone : copy.failed);
+    } catch {
+      setPending(false);
+      setFailure(copy.failed);
+    }
+  };
+  return (
+    <Dialog
+      open={row !== null}
+      onClose={close}
+      title={fill(copy.title, { name: row?.name ?? "" })}
+      actions={
+        <>
+          <button type="button" onClick={close} className={SECONDARY_ACTION}>
+            {copy.cancel}
+          </button>
+          <button type="button" data-autofocus aria-disabled={pending || undefined} onClick={() => void confirm()} className={cn(PRIMARY_ACTION, "aria-disabled:opacity-60")}>
             {copy.confirm}
           </button>
         </>
