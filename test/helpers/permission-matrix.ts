@@ -30,6 +30,7 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
       createCaseStudy: OWNERS,
       updateCaseStudyDetails: OWNERS,
       deleteCaseStudy: OWNERS,
+      duplicateCaseStudy: OWNERS,
       presignAssetUpload: OWNERS,
       confirmAssetUpload: OWNERS,
       listAssets: OWNERS,

@@ -24,7 +24,6 @@ export interface CaseStudyRow {
    * The case's public link, when it has one: the Link column shows an icon that opens it
    * in a new tab. Shareable links come with Story 5.5; until then no row sets it.
    */
-  publicUrl?: string | null;
   /** When a Da approvare case entered that status (its latest `generation_succeeded`); null otherwise. */
   inReviewSince?: string | null;
 }

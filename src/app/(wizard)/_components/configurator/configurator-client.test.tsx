@@ -402,15 +402,11 @@ describe("Configurator in client mode (Story 4.11a)", () => {
       expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ clientIntroId: INTRO_ID, revisionId: REVISION_ID, expectedVersion: 4 }));
     });
 
-    it("Aggiorna asks in the intro's words, then updates the copy by clientIntroId and stays on the page", async () => {
+    it("Salva le modifiche updates the intro's copy by clientIntroId at once and stays on the page", async () => {
       const { onUpdateApproved, onApprove } = approved();
       addPage();
       await tick();
       fireEvent.click(updateButton()!);
-      expect(dialog()!.textContent).toContain(u.updateTitle);
-      expect(dialog()!.textContent).toContain(dict.configurator.clientMode.updateDescription);
-      expect(dialog()!.textContent).not.toContain(u.updateDescription);
-      fireEvent.click(button(u.updateConfirm, dialog()!));
       await tick();
       expect(onUpdateApproved).toHaveBeenCalledExactlyOnceWith({
         clientIntroId: INTRO_ID,
@@ -435,7 +431,6 @@ describe("Configurator in client mode (Story 4.11a)", () => {
       addPage();
       await tick();
       fireEvent.click(updateButton()!);
-      fireEvent.click(button(u.updateConfirm, dialog()!));
       await tick();
       expect(updateButton()).toBeNull();
       addPage();
@@ -450,7 +445,6 @@ describe("Configurator in client mode (Story 4.11a)", () => {
       approved({ fork: false, onUpdateApproved: async () => ({ ok: false, status: 409, error: { code: "STALE_HEAD", message: "m" } }) });
       await tick();
       fireEvent.click(updateButton()!);
-      fireEvent.click(button(u.updateConfirm, dialog()!));
       await tick();
       expect(status().textContent).toBe(dict.configurator.clientMode.stale);
       expect(refresh).toHaveBeenCalled();

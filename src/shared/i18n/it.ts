@@ -105,12 +105,9 @@ export const it = {
         status: "Stato",
         businessLine: "Servizi",
         updated: "Aggiornata",
-        links: "Link",
-        /** Read by screen readers only: the column of Scarica and Modifica. */
+        /** Read by screen readers only: the column of Duplica, Scarica and Modifica. */
         actions: "Azioni",
       },
-      /** The Link column's icon, read by screen readers; `{name}` is the case name. */
-      openLink: "Apri il link di {name} in un’altra scheda",
       /** An Approvato row's link to the configurator (Story 5.2, with `edit`). */
       edit: "Modifica",
       /** Its accessible name; `{name}` is the case name. */
@@ -148,6 +145,20 @@ export const it = {
     narrowScreen: "Questa pagina dà il meglio su uno schermo più grande.",
     /** Read by screen readers while the table loads. */
     loading: "Un attimo…",
+    /** Duplica on an Approvato row (owner 2026-11-30): a copy icon left of Scarica, then a confirmation popup. */
+    duplicate: {
+      /** The row's copy icon, read by screen readers and shown on hover; `{name}` is the case name. */
+      button: "Duplica {name}",
+      title: "Duplicare {name}?",
+      description: "Creiamo «Copia di {name}», già approvata, con le stesse pagine e una copia dei file. L’originale non cambia.",
+      confirm: "Duplica",
+      working: "Duplicazione…",
+      cancel: "Annulla",
+      /** Above the table once the copy exists; `{name}` and `{code}` are the copy's. */
+      done: "Copia creata: {name} ({code}).",
+      notApproved: "Questa case non è più approvata: ricarichiamo la lista.",
+      failed: "Non siamo riusciti a duplicare la case. Riprova.",
+    },
     /**
      * Deleting a case: a draft from its row or the opened draft (Story 4.1, owner
      * 2026-10-22), an approved case from its page (Story 5.2, owner 2026-10-28). The person
@@ -693,6 +704,9 @@ export const it = {
     /** The failure toast on a collection's Esporta: names the collection. */
     failedCollection: "L’esportazione della raccolta {name} non è finita.",
     caseTitle: "Scarica {name}",
+    /** Owner 2026-11-30: Esporta in an approved case's configurator; read by screen readers, and the dialog's title. */
+    caseExportLabel: "Esporta la case {name}",
+    caseExportTitle: "Esporta {name}",
     /** Story 5.4: one format is its own file, two or more come as one ZIP. */
     caseDescription: "Scegli uno o più formati.",
     /** Read by screen readers: names the list of formats. */
@@ -1178,25 +1192,22 @@ export const it = {
     },
     /**
      * Story 4.9: an Approvato case is edited on a copy; the changes go online only with
-     * **Aggiorna la versione approvata**, or are dropped with **Scarta le modifiche**.
+     * **Salva le modifiche** (was *Aggiorna la versione approvata*, owner 2026-11-30), or are dropped with **Scarta le modifiche**.
      */
     approvedEdit: {
       /** Under the top bar of an approved case or client intro (Story 4.11b). */
-      banner: "Approvata. Le modifiche vanno online quando aggiorni la versione approvata.",
-      update: "Aggiorna la versione approvata",
+      banner: "Approvata. Le modifiche vanno online quando le salvi.",
+      update: "Salva le modifiche",
       discard: "Scarta le modifiche",
-      updateTitle: "Aggiornare la versione approvata?",
-      updateDescription: "Le modifiche vanno online: la pagina della case, la libreria e gli export mostrano la nuova versione.",
-      updateConfirm: "Aggiorna",
       discardTitle: "Scartare le modifiche?",
       discardDescription: "Torni alla versione approvata.",
       discardConfirm: "Scarta",
       cancel: "Annulla",
       /** A pending save didn't go through, so nothing was updated. */
-      notSaved: "Non abbiamo salvato le ultime modifiche, quindi non abbiamo aggiornato. Riprova tra poco.",
+      notSaved: "Non abbiamo salvato le ultime modifiche, quindi non sono online. Riprova tra poco.",
       /** After the update: the copy is now what people see. */
-      updated: "Versione approvata aggiornata. Ora è online.",
-      updateFailed: "Non siamo riusciti ad aggiornare. Riprova.",
+      updated: "Modifiche salvate. Ora sono online.",
+      updateFailed: "Non siamo riusciti a salvare le modifiche. Riprova.",
       discardFailed: "Non siamo riusciti a scartare le modifiche. Riprova.",
     },
     /** A block whose text no longer fits (Story 4.3a). */
@@ -1287,8 +1298,6 @@ export const it = {
     clientMode: {
       /** Approva's dialog. */
       approvalDescription: "Una volta approvata, l’introduzione si può usare nei materiali del cliente.",
-      /** Story 4.11b: Aggiorna la versione approvata's dialog, on an approved intro. */
-      updateDescription: "Le modifiche vanno online: i materiali del cliente mostrano la nuova versione.",
       /** Someone changed the intro meanwhile (save or approval): the page reloads. */
       stale: "L’introduzione è cambiata nel frattempo: la ricarichiamo.",
       /** A result row the page shows but the client doesn't have. */

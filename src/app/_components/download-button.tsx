@@ -65,6 +65,8 @@ export interface DownloadButtonProps {
   note?: string;
   /** The word on the pill and on the dialog's confirm button: **Scarica**, or **Esporta** on a collection (Story 5.10b). */
   actionLabel?: string;
+  /** `action`: as tall as the primary button beside it (a case's page header); `row` (default): a table row's pill. */
+  size?: "row" | "action";
 }
 
 type Phase =
@@ -110,6 +112,7 @@ export function DownloadButton({
   currentFormat,
   note,
   actionLabel = it.download.action,
+  size = "row",
 }: DownloadButtonProps) {
   const [open, setOpen] = useState(false);
   const [ticked, setTicked] = useState<ExportFormatId[]>(() => defaultTicked(currentFormat));
@@ -217,7 +220,7 @@ export function DownloadButton({
           setTicked(defaultTicked(currentFormat));
           setOpen(true);
         }}
-        className={cn(ROW_PILL, PRESSABLE, "aria-busy:text-foreground-muted")}
+        className={cn(ROW_PILL, PRESSABLE, size === "action" && "h-9 px-4 text-sm", "aria-busy:text-foreground-muted")}
       >
         {busy ? (
           <>

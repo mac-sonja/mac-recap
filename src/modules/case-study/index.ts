@@ -81,6 +81,7 @@ import {
 } from "@/modules/case-study/application/request-client-logo-upload";
 import { makeTransition } from "@/modules/case-study/application/transition";
 import { makeDeleteCaseStudy } from "@/modules/case-study/application/delete-case-study";
+import { makeDuplicateCaseStudy } from "@/modules/case-study/application/duplicate-case-study";
 import { makeUpdateCaseFields } from "@/modules/case-study/application/update-case-fields";
 import { makeUpdateCaseStudyDetails } from "@/modules/case-study/application/update-case-study-details";
 import { makeUpdateClient } from "@/modules/case-study/application/update-client";
@@ -269,6 +270,17 @@ export function updateCaseFields(actor: Actor, input: unknown): Promise<Result<C
  */
 export function deleteCaseStudy(actor: Actor, input: unknown): Promise<Result<void>> {
   return makeDeleteCaseStudy(createSupabaseCaseStudyRepository())(actor, input);
+}
+
+/**
+ * Duplica (owner 2026-11-30): `{ caseId, newCaseId, files }` → "Copia di {name}", Approvato,
+ * its own number and code, a copy of the details and of the approved revision pointing at
+ * `files` (copied in storage first by material's `copyCaseFiles`), one `case_created` event;
+ * one transaction. Call only after `authorize(actor, 'create case')`. `INVALID_INPUT`,
+ * `NOT_FOUND`, `CASE_NOT_DUPLICABLE`, `CLIENT_NOT_FOUND`, `ASSET_NOT_FOUND`; nothing is written on any error.
+ */
+export function duplicateCaseStudy(actor: Actor, input: unknown): Promise<Result<CaseStudy>> {
+  return makeDuplicateCaseStudy(createSupabaseCaseStudyRepository())(actor, input);
 }
 
 /** One case study by id; unknown, malformed or soft-deleted ids are `NOT_FOUND`. */

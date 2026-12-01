@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, FolderOpen, Link2, Pencil, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, FolderOpen, Pencil, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
@@ -9,6 +9,7 @@ import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-sty
 import { DownloadButton } from "@/app/_components/download-button";
 import { StatusBadge } from "@/app/_components/status-badge";
 import { caseDownload } from "./case-download";
+import { DuplicateCaseButton } from "./duplicate-case-button";
 import { caseHref, configuratorHref } from "@/app/_lib/routes";
 import { CASE_STATUSES, GENERATING_REFRESH_MS } from "@/shared/case-status";
 import { fill, it } from "@/shared/i18n/it";
@@ -183,6 +184,8 @@ export function CaseStudiesTable({
   const [status, setStatusState] = useState<StatusFilter>(initialStatus);
   /** Said politely in the status region when a click lands on an In elaborazione row. */
   const [rowNote, setRowNote] = useState<string | null>(null);
+  /** Duplica (owner 2026-11-30): the copy just made, for the confirmation line above the table. */
+  const [duplicated, setDuplicated] = useState<{ code: string; name: string } | null>(null);
 
   // While a row is In elaborazione the list asks the server again every few seconds, and stops once none is.
   const anyGenerating = rows.some((row) => row.status === "generating");
@@ -334,6 +337,13 @@ export function CaseStudiesTable({
         </div>
       </div>
 
+      {/* Duplica's confirmation (owner 2026-11-30), as the Approva one on this page. */}
+      {duplicated !== null && (
+        <p aria-live="polite" className="rounded-xl bg-surface-raised px-4 py-3 font-label text-[13.5px] font-medium text-foreground-strong shadow-card">
+          {fill(it.caseStudies.duplicate.done, duplicated)}
+        </p>
+      )}
+
       {/* Always mounted, so screen readers announce the no-results message when it appears. */}
       <div role="status" className="font-body text-[15px] text-foreground empty:hidden">
         {visible.length === 0 ? noResults : anyGenerating ? rowNote : null}
@@ -352,10 +362,7 @@ export function CaseStudiesTable({
             <thead className="border-b border-border">
               <tr>
                 {COLUMNS.filter(({ key }) => key !== "updated").map(sortHeader)}
-                <th scope="col" className={TH}>
-                  {it.caseStudies.table.columns.links}
-                </th>
-                {/* Scarica and Modifica: the buttons speak for themselves, so the header stays empty (owner, 2026-10-21). */}
+                {/* Duplica, Scarica and Modifica: the buttons speak for themselves, so the header stays empty (owner, 2026-10-21). */}
                 <th scope="col" className={TH}>
                   <span className="sr-only">{it.caseStudies.table.columns.actions}</span>
                 </th>
@@ -393,22 +400,10 @@ export function CaseStudiesTable({
                       <StatusBadge status={row.status} />
                     </td>
                     <td className="px-4 py-2">
-                      {row.publicUrl != null && (
-                        <a
-                          href={row.publicUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={fill(it.caseStudies.table.openLink, { name: row.name })}
-                          title={fill(it.caseStudies.table.openLink, { name: row.name })}
-                          className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground-strong"
-                        >
-                          <Link2 aria-hidden="true" className="size-4" />
-                        </a>
-                      )}
-                    </td>
-                    <td className="px-4 py-2">
                       {row.status === "approved" && (
                         <div className="flex items-center gap-2">
+                          {/* Owner 2026-11-30: Duplica, left of Scarica, with `create case`. */}
+                          {canCreate && <DuplicateCaseButton caseId={row.id} name={row.name} onDuplicated={setDuplicated} />}
                           <DownloadButton
                             label={fill(it.download.caseLabel, { name: row.name })}
                             title={fill(it.download.caseTitle, { name: row.name })}

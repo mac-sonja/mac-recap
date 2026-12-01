@@ -999,6 +999,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"duplicate_case_study":
+{ Args: { "p_actor_id": string,"p_assets": Json,"p_case_id": string,"p_new_case_id": string }; Returns: string
+                           },
 "fork_head":
 { Args: { "p_actor_id": string,"p_case_id": string,"p_expected_head_version": number }; Returns: Json
                            },

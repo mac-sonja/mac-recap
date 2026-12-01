@@ -206,6 +206,11 @@ function fakeRepository() {
       const after = transitions.filter((t) => t.event !== "generation_succeeded" || Date.parse(t.at) > Date.parse(since));
       return ok(selectReadyDrafts(after, rows, actorId));
     }),
+    // Duplica: the SQL function is covered by test/db; the use case only validates and forwards.
+    duplicate: vi.fn<CaseStudyRepository["duplicate"]>(async (caseId) => {
+      const row = cases.get(caseId);
+      return row ? ok(row as never) : err({ code: "NOT_FOUND", message: "m" });
+    }),
   } satisfies CaseStudyRepository;
 
   return { repo, cases, events, clients };

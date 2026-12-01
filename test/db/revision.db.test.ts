@@ -1182,3 +1182,69 @@ describe("editing an approved case (Story 4.9)", () => {
     expect(await forkHead(actor, { caseId: UNKNOWN_ID, expectedHeadVersion: 0 })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
   });
 });
+
+describe("duplicate_case_study (Duplica, owner 2026-11-30)", () => {
+  const duplicateSql = "select public.duplicate_case_study($1, $2, $3, $4) as id";
+  const CREATE_ASSET = "select (public.create_asset($1, $2, 'image', 'f.png', 'image/png', 10, $3, $4)).id";
+
+  /** An approved case whose approved revision names one of its files. */
+  async function approvedWithFile() {
+    const created = await createCase();
+    const assetId = randomUUID();
+    await pool.query(CREATE_ASSET, [assetId, created.id, `cases/${created.id}/assets/${assetId}/original.png`, TEST_ACTOR_ID]);
+    const revision = await createRevision(created.id, 0, { ...v2(), note: assetId });
+    const { transition } = await loadCaseStudy();
+    const actor = await signedInActor();
+    for (const event of ["generate", "generation_succeeded"] as const) {
+      const moved = await transition(created.id, event, actor);
+      if (!moved.ok) throw new Error(`setup transition ${event} failed: ${moved.error.code}`);
+    }
+    const { head_version } = await caseRow(created.id);
+    await pool.query("select * from public.approve_revision($1, $2, $3, $4, $5)", [created.id, revision.id, 0, head_version, TEST_ACTOR_ID]);
+    return { source: created, assetId };
+  }
+
+  it("is security definer with an empty search_path, executable by service_role only", async () => {
+    const { rows } = await pool.query(
+      `select p.prosecdef, p.proconfig, has_function_privilege('service_role', p.oid, 'execute') as service,
+              has_function_privilege('authenticated', p.oid, 'execute') as authenticated
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname = 'duplicate_case_study'`,
+    );
+    expect(rows).toEqual([{ prosecdef: true, proconfig: ["search_path=\"\""], service: true, authenticated: false }]);
+  });
+
+  it("copies an approved case as Copia di …, approved, with its own code, its files and its pages pointing at them", async () => {
+    const { source, assetId } = await approvedWithFile();
+    const newId = randomUUID();
+    const to = randomUUID();
+    const s3Key = `cases/${newId}/assets/${to}/original.png`;
+    const { rows } = await pool.query(duplicateSql, [source.id, newId, JSON.stringify([{ from: assetId, to, s3Key, renditions: [] }]), TEST_ACTOR_ID]);
+    expect(rows[0].id).toBe(newId);
+
+    const copy = (await pool.query("select * from public.case_study where id = $1", [newId])).rows[0];
+    expect(copy).toMatchObject({ name: "Copia di Revisions", status: "approved", client_id: source.client.id, year: source.year, head_version: 1 });
+    expect(copy.code).not.toBe(source.code);
+    expect(copy.approved_revision_id).toBe(copy.head_revision_id);
+    const revision = (await pool.query("select status, doc from public.revision where id = $1", [copy.approved_revision_id])).rows[0];
+    expect(revision.status).toBe("approved");
+    expect(revision.doc.note).toBe(to);
+    expect((await pool.query("select s3_key from public.asset where id = $1 and case_id = $2", [to, newId])).rows).toEqual([{ s3_key: s3Key }]);
+    const created = (await pool.query("select type, data from public.case_event where case_id = $1", [newId])).rows;
+    expect(created).toEqual([{ type: "case_created", data: expect.objectContaining({ duplicatedFrom: source.id, duplicatedFromCode: source.code }) }]);
+    // The source is untouched.
+    expect((await pool.query("select status, name from public.case_study where id = $1", [source.id])).rows[0]).toEqual({ status: "approved", name: "Revisions" });
+  });
+
+  it("refuses a case that isn't approved, and a file off the copy's prefix, writing nothing", async () => {
+    const draft = await createCase();
+    const newId = randomUUID();
+    await expect(pool.query(duplicateSql, [draft.id, newId, "[]", TEST_ACTOR_ID])).rejects.toMatchObject({ message: "CASE_NOT_DUPLICABLE" });
+    const { source, assetId } = await approvedWithFile();
+    const to = randomUUID();
+    await expect(
+      pool.query(duplicateSql, [source.id, newId, JSON.stringify([{ from: assetId, to, s3Key: `cases/${source.id}/assets/${to}/original.png`, renditions: [] }]), TEST_ACTOR_ID]),
+    ).rejects.toMatchObject({ message: "ASSET_NOT_FOUND" });
+    expect((await pool.query("select id from public.case_study where id = $1", [newId])).rows).toEqual([]);
+  });
+});

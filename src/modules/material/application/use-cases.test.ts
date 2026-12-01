@@ -119,6 +119,7 @@ function world({ live = 0, removed = 0 }: { live?: number; removed?: number } = 
     presignKeys: vi.fn<ObjectStorage["presignKeys"]>(async (keys, ttl) => ok(keys.map((key) => `https://storage.example/${key}?ttl=${ttl}`))),
     download: vi.fn<ObjectStorage["download"]>(async () => ok(null)),
     upload: vi.fn<ObjectStorage["upload"]>(async () => ok(undefined)),
+    copy: vi.fn<ObjectStorage["copy"]>(async () => ok(undefined)),
   } satisfies ObjectStorage;
 
   /** Rendition rows by `${assetId}/${specHash}`. */

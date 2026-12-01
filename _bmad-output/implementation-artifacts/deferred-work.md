@@ -376,3 +376,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-raccolta-create-flow-and-list.md`
   summary: Add a Libreria page-level test that the cases handed to LibrarySelection cover every approved case (not only the filtered or current page), so ticks from page 1 survive creating from page 2.
   evidence: library-selection.test.tsx passes its own fixture and library/page.test.tsx only checks checkbox markup; the code uses the full approved list today, so nothing is broken yet.
+- source_spec: none
+  summary: Case history table — remove the Link column; add a copy icon to the left of Scarica on each case row that duplicates the case after a confirmation popup.
+  evidence: Split from the 2026-11-30 request "configurator Export + Salva le modifiche"; owner chose to ship the Export/save piece first and the table change separately.

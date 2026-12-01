@@ -66,6 +66,14 @@ export interface CaseStudyRepository {
    */
   softDelete(caseId: string, status: DeletableStatus, actorId: string): Promise<Result<void>>;
   /**
+   * Duplica (owner 2026-11-30): copies approved case `caseId` as `newCaseId` ("Copia di
+   * {name}", Approvato, next number and code) with its details, the copied files `files` and
+   * its approved revision remapped to them, in one transaction (`duplicate_case_study`).
+   * `err NOT_FOUND`, `CASE_NOT_DUPLICABLE`, `CLIENT_NOT_FOUND`, `ASSET_NOT_FOUND`, otherwise
+   * `err CASE_STUDY_WRITE_FAILED`; nothing is written on any `err`.
+   */
+  duplicate(caseId: string, newCaseId: string, files: readonly DuplicatedFile[], actorId: string): Promise<Result<CaseStudy>>;
+  /**
    * Story 3.8: the cases Da approvare, not deleted, with a `generation_succeeded`
    * transition strictly after `since` that follows their latest `generate`, made by
    * `actorId` (the worker writes `generation_succeeded` as the system actor, so "mine"
@@ -82,4 +90,12 @@ export interface StatusChange {
   from: CaseStatus;
   to: CaseStatus;
   actorId: string;
+}
+
+/** One file already copied in storage for a duplicate: its source id, new id and new keys. */
+export interface DuplicatedFile {
+  from: string;
+  to: string;
+  s3Key: string;
+  renditions: { specHash: string; path: string }[];
 }

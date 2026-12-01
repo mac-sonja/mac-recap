@@ -65,7 +65,7 @@ describe("NFR1 guardrail: only the upload flow writes an original", () => {
   /** Supabase Storage calls that put bytes into a bucket, or let a browser do it. */
   const WRITES = new Set(["upload", "update", "move", "copy", "createSignedUploadUrl", "uploadToSignedUrl"]);
 
-  it("every Storage write in src is one of these five, in the storage adapters", () => {
+  it("every Storage write in src is one of these six, in the storage adapters", () => {
     const found = sources().flatMap((rel) =>
       [...read(rel).matchAll(/bucket\(\)\s*\.\s*(\w+)\s*\(|storage\s*\.\s*from\([^)]*\)\s*\.\s*(\w+)\s*\(/g)]
         .map((m) => m[1] ?? m[2])
@@ -82,6 +82,9 @@ describe("NFR1 guardrail: only the upload flow writes an original", () => {
         "src/modules/material/adapters/supabase/object-storage.ts › createSignedUploadUrl",
         // Rendition copies only (refused for any other key, below).
         "src/modules/material/adapters/supabase/object-storage.ts › upload",
+        // Duplica (owner 2026-11-30): a copy of an already uploaded case file (original or rendition)
+        // under the duplicate's own case; never new bytes, and refused for any non-case key.
+        "src/modules/material/adapters/supabase/object-storage.ts › copy",
         // Exported files, in the rendering bucket: never an original.
         "src/modules/rendering/adapters/supabase/export-storage.ts › upload",
       ].sort(),

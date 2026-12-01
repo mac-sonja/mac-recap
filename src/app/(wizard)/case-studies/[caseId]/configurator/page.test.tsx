@@ -466,6 +466,20 @@ describe("ConfiguratorPage", () => {
     expect(html).not.toContain(`>${dict.configurator.approve}</button>`);
   });
 
+  it("shows Esporta on an approved case with no pending copy, never on a Da approvare one (owner 2026-11-30)", async () => {
+    const esporta = `aria-label="Esporta la case ${inReview.name}"`;
+    expect(await render()).not.toContain(esporta);
+    get.mockResolvedValue(ok({ ...inReview, status: "approved", approvedRevisionId: revision.id }));
+    getEditableRevision.mockResolvedValue(ok({ ...revision, status: "approved" }));
+    const html = await render();
+    expect(html).toContain(esporta);
+    expect(html).not.toContain('hidden="" class="contents"');
+    // A case approved before Story 4.8 has no approved revision to export.
+    get.mockResolvedValue(ok({ ...inReview, status: "approved", approvedRevisionId: null }));
+    getEditableRevision.mockResolvedValue(ok(revision));
+    expect(await render()).not.toContain(esporta);
+  });
+
   it("reopens an approved case with its pending copy: the copy's edits, Aggiorna and Scarta (Story 4.9)", async () => {
     const COPY = "dddddddd-0000-4000-8000-000000000002";
     get.mockResolvedValue(ok({ ...inReview, status: "approved", approvedRevisionId: revision.id, headRevisionId: COPY }));
@@ -478,6 +492,8 @@ describe("ConfiguratorPage", () => {
     expect(html).toContain(dict.configurator.approvedEdit.banner);
     expect(html).toContain(dict.configurator.approvedEdit.update);
     expect(html).toContain(dict.configurator.approvedEdit.discard);
+    // Owner 2026-11-30: Esporta hides (kept mounted) until the copy is saved or discarded.
+    expect(html).toMatch(/<div hidden="" class="contents">.*aria-label="Esporta la case /s);
   });
 
   it("keeps an approved case with no approved revision (from before Story 4.8) read-only, with no pending copy", async () => {
