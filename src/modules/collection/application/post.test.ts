@@ -47,6 +47,7 @@ function setup({ post = null as StoredCollectionPost | null, enqueue = vi.fn(asy
     list: vi.fn(),
     find: vi.fn(async () => ok(stored)),
     create: vi.fn(),
+    duplicate: vi.fn(),
     setItems: vi.fn(),
     rename: vi.fn(),
     setTags: vi.fn(),

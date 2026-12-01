@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addItems,
   collectionNameSchema,
+  COLLECTION_NAME_MAX,
+  copyName,
   createCollectionInputSchema,
   groupsOf,
   moveGroup,
@@ -80,5 +82,26 @@ describe("collection input", () => {
     expect(createCollectionInputSchema.safeParse({ ...base, caseIds: [] }).success).toBe(false);
     expect(createCollectionInputSchema.safeParse({ ...base, caseIds: [id, id] }).success).toBe(false);
     expect(createCollectionInputSchema.safeParse({ ...base, industries: ["Moda!"] }).success).toBe(false);
+  });
+});
+
+describe("copyName (Duplica, owner 2026-12-01)", () => {
+  it("adds \" (copia)\" to the name", () => {
+    expect(copyName("Moda 2026")).toBe("Moda 2026 (copia)");
+  });
+
+  it("cuts the original name, trimmed, so the whole fits", () => {
+    const long = `${"a".repeat(110)} ${"b".repeat(7)}`; // 118 characters
+    const name = copyName(long);
+    expect([...name].length).toBeLessThanOrEqual(COLLECTION_NAME_MAX);
+    expect(name).toBe(`${"a".repeat(110)} b (copia)`);
+    // The 112 characters kept end with a space: trimmed away.
+    expect(copyName(`${"a".repeat(111)} xyz`)).toBe(`${"a".repeat(111)} (copia)`);
+    expect(collectionNameSchema.safeParse(copyName("é".repeat(200))).success).toBe(true);
+  });
+
+  it("counts characters as the database does (code points)", () => {
+    const emoji = "🎨".repeat(118);
+    expect([...copyName(emoji)].length).toBe(COLLECTION_NAME_MAX);
   });
 });

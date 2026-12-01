@@ -20,6 +20,13 @@ export interface CollectionRepository {
    */
   create(input: { name: string; tags: CollectionTags; caseIds: readonly string[] }, actorId: string): Promise<Result<{ id: string; version: number }>>;
   /**
+   * **Duplica**: copies live collection `id` as a new one named `name` (its tags, its non-deleted
+   * cases in order, its edits and, when ready, its post), at version 1. The source is only read.
+   * `postCopied` false: the copy has no post yet. `err COLLECTION_NOT_FOUND` (unknown or deleted)
+   * / `INVALID_INPUT`; nothing is written on any `err`.
+   */
+  duplicate(id: string, name: string, actorId: string): Promise<Result<{ id: string; version: number; postCopied: boolean }>>;
+  /**
    * Replaces the cases (in order) if the version is still `expectedVersion`; returns the new
    * version. `err COLLECTION_NOT_FOUND` / `STALE_COLLECTION` / `INVALID_INPUT` / `CASE_NOT_COLLECTABLE`.
    */

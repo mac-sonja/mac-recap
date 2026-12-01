@@ -665,3 +665,192 @@ describe("the collection's summary post (owner, 2026-12-01)", () => {
     expect(grants.rows[0]).toEqual({ req: false, save: false, insert: false });
   });
 });
+
+describe("Duplica: an exact copy of a collection (owner, 2026-12-01)", () => {
+  const F = "presentazione_16_9";
+  const HASH = "0".repeat(64);
+  const rows = async (sql: string, id: string) => (await pool.query(sql, [id])).rows;
+  /** Every row a collection owns, but for its id and the actor: what a copy must match and a source must keep. */
+  async function snapshot(id: string) {
+    return {
+      collection: await rows("select name, version, deleted_at, updated_at from public.collection where id = $1", id),
+      items: await rows("select case_id, position from public.collection_item where collection_id = $1 order by position", id),
+      tags: await rows("select kind, key from public.collection_tag where collection_id = $1 order by kind, key", id),
+      texts: await rows(
+        "select part_kind, part_id, format, page_key, element_id, text, original_hash, updated_by from public.collection_text_edit where collection_id = $1 order by part_kind, page_key",
+        id,
+      ),
+      hidden: await rows("select part_kind, part_id, format, page_key from public.collection_hidden_page where collection_id = $1 order by part_kind, part_id, page_key", id),
+      orders: await rows("select part_kind, part_id, format, page_keys from public.collection_page_order where collection_id = $1 order by part_kind, part_id", id),
+      post: await rows(
+        "select status, request_id, doc, case_ids, business_lines, industries, model, prompt_version, requested_at, written_at from public.collection_post where collection_id = $1",
+        id,
+      ),
+      events: await rows("select type, version, data from public.collection_event where collection_id = $1 order by at, version", id),
+    };
+  }
+  const postJobs = async (id: string) => (await pool.query("select payload from public.job where subject_id = $1 and kind = 'generate'", [id])).rows;
+
+  it("copies the name, tags, cases in order (a deleted one left out), every edit and a ready post, at version 1, never touching the source", async () => {
+    const { randomUUID } = await import("node:crypto");
+    const { buildCollectionPostDocument } = await import("@/modules/generation");
+    const a = await createTestClient(pool, TEST_ACTOR_ID);
+    const b = await createTestClient(pool, TEST_ACTOR_ID);
+    const a1 = await caseOf(a.id, "A1");
+    const b1 = await caseOf(b.id, "B1");
+    const a2 = await caseOf(a.id, "A2");
+    const b3 = await caseOf(b.id, "B3");
+    // Client C's only case is deleted later: C leaves the copy, with its intro's edits.
+    const c = await createTestClient(pool, TEST_ACTOR_ID);
+    const c1 = await caseOf(c.id, "C1");
+    const made = await created([a1, b1, a2, b3, c1], "Moda 2026");
+    const id = made.collectionId;
+    const m = await collection();
+    const at = async () => (await pool.query("select version from public.collection where id = $1", [id])).rows[0].version as number;
+
+    const el = () => randomUUID();
+    const text = async (kind: string, part: string, format: string, words: string) =>
+      pool.query("select public.set_collection_text_edit($1, $2, $3, $4, $5, 'cover', $6, $7, $8, $9)", [id, await at(), kind, part, format, el(), words, HASH, TEST_ACTOR_ID]);
+    const hide = async (kind: string, part: string, format: string) =>
+      pool.query("select public.set_collection_page_hidden($1, $2, $3, $4, $5, 'intro', true, $6)", [id, await at(), kind, part, format, TEST_ACTOR_ID]);
+    const order = async (kind: string, part: string, format: string, keys: string[]) =>
+      pool.query("select public.set_collection_page_order($1, $2, $3, $4, $5, $6, $7)", [id, await at(), kind, part, format, keys, TEST_ACTOR_ID]);
+    // Kept: A1's text, A's intro page, MAC's order.
+    await text("case", a1, F, "Parole di A1");
+    await hide("client_intro", a.id, F);
+    await order("brand", BRAND_PART_ID, F, [BRAND_OUTRO_KEY, BRAND_INTRO_KEY]);
+    // Left behind: B3's (deleted) text and page; C's intro text, page and order (C keeps no case).
+    await text("case", b3, F, "Parole di B3");
+    await hide("case", b3, F);
+    await text("client_intro", c.id, F, "Parole di C");
+    await hide("client_intro", c.id, F);
+    await order("client_intro", c.id, F, ["outro", "intro"]);
+    // The post, written and then edited as a `summary` part: a text, a hidden page, an order.
+    const requestId = (await pool.query("select request_id from public.collection_post where collection_id = $1", [id])).rows[0].request_id as string;
+    const doc = buildCollectionPostDocument({
+      texts: { title: "Titolo", subtitle: "Sotto", themes: [{ label: "Branding", head: "H1", body: "B1" }, { label: "Moda", head: "H2", body: "B2" }] },
+      images: [],
+      newId: randomUUID,
+    });
+    expect(await m.saveCollectionPost(await actor(), { collectionId: id, requestId, doc, caseIds: [a1, a2, b1, b3, c1], tags, model: "m", promptVersion: "collection-post.v1" })).toMatchObject({
+      ok: true,
+    });
+    await text("summary", id, "carosello_1_1", "Mio titolo");
+    await hide("summary", id, "carosello_1_1");
+    await order("summary", id, "carosello_1_1", doc.formats.carosello_1_1!.pages.map((p) => p.pageKey).reverse());
+    await pool.query("update public.case_study set deleted_at = now() where id = any ($1)", [[b3, c1]]);
+    const before = await snapshot(id);
+    const gone = [b3, c.id];
+    for (const rowsOf of [before.texts, before.hidden, before.orders]) expect(rowsOf.some((r) => gone.includes(r.part_id))).toBe(true);
+    for (const rowsOf of [before.texts, before.hidden, before.orders]) expect(rowsOf.some((r) => r.part_kind === "summary")).toBe(true);
+
+    const copied = await m.duplicateCollection(await actor(), { collectionId: id });
+    if (!copied.ok) throw new Error(copied.error.code);
+    expect(copied.value).toMatchObject({ version: 1, postCopied: true });
+    const copyId = copied.value.collectionId;
+    expect(copyId).not.toBe(id);
+
+    // The source is unchanged.
+    expect(await snapshot(id)).toEqual(before);
+
+    const copy = await snapshot(copyId);
+    expect(copy.collection).toMatchObject([{ name: "Moda 2026 (copia)", version: 1, deleted_at: null }]);
+    expect(copy.items).toEqual([
+      { case_id: a1, position: 0 },
+      { case_id: a2, position: 1 },
+      { case_id: b1, position: 2 },
+    ]);
+    expect(copy.tags).toEqual(before.tags);
+    // B3's and C's edits stay behind; the post's take the copy's id; the actor wrote the texts.
+    const expected = <R extends { part_kind: string; part_id: string }>(list: R[]) =>
+      list.filter((r) => !gone.includes(r.part_id)).map((r) => (r.part_kind === "summary" ? { ...r, part_id: copyId } : r));
+    const sorted = <R extends { part_kind: string; part_id: string }>(list: R[]) =>
+      [...list].sort((x, y) => `${x.part_kind}${x.part_id}`.localeCompare(`${y.part_kind}${y.part_id}`));
+    expect(sorted(copy.texts)).toEqual(sorted(expected(before.texts).map((r) => ({ ...r, updated_by: TEST_ACTOR_ID }))));
+    expect(copy.texts.map((r) => r.text).sort()).toEqual(["Mio titolo", "Parole di A1"]);
+    expect(sorted(copy.hidden)).toEqual(sorted(expected(before.hidden)));
+    expect(copy.hidden.map((r) => r.part_kind).sort()).toEqual(["client_intro", "summary"]);
+    expect(sorted(copy.orders)).toEqual(sorted(expected(before.orders)));
+    expect(copy.orders.map((r) => r.part_kind).sort()).toEqual(["brand", "summary"]);
+    for (const rowsOf of [copy.texts, copy.hidden, copy.orders]) {
+      expect(rowsOf.filter((r) => r.part_kind === "summary").map((r) => r.part_id)).toEqual([copyId]);
+    }
+    // The post as it is, under its own request id: ready, not stale.
+    const { request_id: sourceRequest, ...sourcePost } = before.post[0];
+    const { request_id: copyRequest, ...copyPost } = copy.post[0];
+    expect(copyPost).toEqual(sourcePost);
+    expect(copyRequest).not.toBe(sourceRequest);
+    expect(await m.getCollectionPost(copyId)).toMatchObject({ ok: true, value: { status: "ready", source: { caseIds: [a1, a2, b1, b3, c1], tags } } });
+    // One creation event, naming the source; no post request, no job, no export history.
+    expect(copy.events).toEqual([
+      { type: "collection_created", version: 1, data: { name: "Moda 2026 (copia)", ...tags, caseIds: [a1, a2, b1], duplicatedFrom: id } },
+    ]);
+    expect(await postJobs(copyId)).toEqual([]);
+    const detail = await m.getCollection(copyId);
+    expect(detail.ok && detail.value.items.map((i) => i.case.id)).toEqual([a1, a2, b1]);
+  });
+
+  it("asks for the copy's own post when the source's isn't ready, and cuts a long name to fit", async () => {
+    const a = await createTestClient(pool, TEST_ACTOR_ID);
+    const long = "x".repeat(118);
+    const made = await created([await caseOf(a.id, "A1")], long);
+    // Still generating: the creation's request.
+    const m = await collection();
+    const copied = await m.duplicateCollection(await actor(), { collectionId: made.collectionId });
+    if (!copied.ok) throw new Error(copied.error.code);
+    expect(copied.value).toMatchObject({ version: 1, postCopied: false });
+    const copy = await snapshot(copied.value.collectionId);
+    expect(copy.collection[0]).toMatchObject({ name: `${"x".repeat(112)} (copia)`, version: 1 });
+    expect(copy.post[0]).toMatchObject({ status: "generating", doc: null });
+    expect(await postJobs(copied.value.collectionId)).toEqual([{ payload: { subject: "collection_post", requestId: copy.post[0].request_id } }]);
+    expect(copy.events.map((e) => e.type)).toEqual(["collection_created", "collection_post_requested"]);
+
+    // A failed post is not copied either, nor its edits (seeded straight into the source's tables:
+    // the writers take a summary part only with a ready post). Straight at the writer, so no
+    // request for the copy's post clears them afterwards.
+    const src = made.collectionId;
+    await pool.query("update public.collection_post set status = 'failed', error_code = 'LLM_REFUSAL' where collection_id = $1", [src]);
+    await pool.query(
+      "insert into public.collection_text_edit (collection_id, part_kind, part_id, format, page_key, element_id, text, original_hash, updated_by) values ($1, 'summary', $1, 'carosello_1_1', 'intro', gen_random_uuid(), 'Vecchio', $2, $3)",
+      [src, "0".repeat(64), TEST_ACTOR_ID],
+    );
+    await pool.query("insert into public.collection_hidden_page (collection_id, part_kind, part_id, format, page_key) values ($1, 'summary', $1, 'carosello_1_1', 'intro')", [src]);
+    await pool.query("insert into public.collection_page_order (collection_id, part_kind, part_id, format, page_keys) values ($1, 'summary', $1, 'carosello_1_1', $2)", [src, ["closing", "intro"]]);
+    const fromFailed = await pool.query("select public.duplicate_collection($1, 'Da fallito', $2) as r", [src, TEST_ACTOR_ID]);
+    expect(fromFailed.rows[0].r).toMatchObject({ version: 1, postCopied: false });
+    const failedCopy = fromFailed.rows[0].r.id as string;
+    expect(await rows("select 1 from public.collection_post where collection_id = $1", failedCopy)).toEqual([]);
+    for (const table of ["collection_text_edit", "collection_hidden_page", "collection_page_order"]) {
+      expect(await rows(`select 1 from public.${table} where collection_id = $1 and part_kind = 'summary'`, failedCopy), table).toEqual([]);
+      expect((await rows(`select 1 from public.${table} where collection_id = $1 and part_kind = 'summary'`, src)).length, table).toBe(1);
+    }
+  });
+
+  it("writes nothing for a deleted, unknown or malformed source, or a bad name", async () => {
+    const a = await createTestClient(pool, TEST_ACTOR_ID);
+    const made = await created([await caseOf(a.id, "A1")], "Sparita");
+    const m = await collection();
+    expect(await m.deleteCollection(await actor(), { collectionId: made.collectionId })).toMatchObject({ ok: true });
+    // Copies of a source, by the creation event naming it.
+    const copiesOf = async (source: string) =>
+      (await pool.query("select count(*)::int as n from public.collection_event where type = 'collection_created' and data ->> 'duplicatedFrom' = $1", [source])).rows[0].n as number;
+    expect(await m.duplicateCollection(await actor(), { collectionId: made.collectionId })).toMatchObject({ ok: false, error: { code: "COLLECTION_NOT_FOUND" } });
+    expect(await m.duplicateCollection(await actor(), { collectionId: "11111111-1111-4111-8111-111111111111" })).toMatchObject({ ok: false, error: { code: "COLLECTION_NOT_FOUND" } });
+    expect(await m.duplicateCollection(await actor(), { collectionId: "nope" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    // Straight at the writer: the source deleted meanwhile, and names the module never sends.
+    await expect(pool.query("select public.duplicate_collection($1, 'Sparita (copia)', $2)", [made.collectionId, TEST_ACTOR_ID])).rejects.toMatchObject({ message: "COLLECTION_NOT_FOUND" });
+    const live = await created([await caseOf(a.id, "A2")], "Viva");
+    for (const name of [" Spazi ", "", "y".repeat(121)]) {
+      await expect(pool.query("select public.duplicate_collection($1, $2, $3)", [live.collectionId, name, TEST_ACTOR_ID])).rejects.toMatchObject({ message: "INVALID_INPUT" });
+    }
+    expect(await copiesOf(made.collectionId)).toBe(0);
+    expect(await copiesOf(live.collectionId)).toBe(0);
+  });
+
+  it("is executable by the service role only", async () => {
+    const grants = await pool.query(
+      "select has_function_privilege('authenticated', 'public.duplicate_collection(uuid, text, uuid)', 'execute') as auth, has_function_privilege('anon', 'public.duplicate_collection(uuid, text, uuid)', 'execute') as anon, has_function_privilege('service_role', 'public.duplicate_collection(uuid, text, uuid)', 'execute') as service",
+    );
+    expect(grants.rows[0]).toEqual({ auth: false, anon: false, service: true });
+  });
+});

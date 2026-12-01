@@ -5,8 +5,10 @@ import {
   changeItemsInputSchema,
   COLLECTION_EVENTS,
   COLLECTION_ITEMS_MAX,
+  copyName,
   createCollectionInputSchema,
   deleteCollectionInputSchema,
+  duplicateCollectionInputSchema,
   moveGroup,
   moveGroupInputSchema,
   moveItem,
@@ -59,6 +61,14 @@ export interface CollectionSummary {
 export interface CollectionItem {
   case: ListedCaseStudy;
   revision: CaseStudyRevision | null;
+}
+
+/** What **Duplica** returns: the copy, and whether the source's ready post came along. */
+export interface CollectionDuplicate {
+  collectionId: string;
+  version: number;
+  /** False: the copy has no post yet (the source's wasn't ready), so one is asked for. */
+  postCopied: boolean;
 }
 
 /** A collection opened: its cases in order (each client's together), a deleted case left out. */
@@ -145,6 +155,24 @@ export function makeCollectionUseCases({ collections, listCases, liveRevision, b
       const created = await collections.create({ name: parsed.value.name, tags: { businessLines: lines.value, industries: parsed.value.industries }, caseIds }, actor.id);
       if (!created.ok) return created;
       return ok({ collectionId: created.value.id, version: created.value.version, caseIds });
+    },
+
+    /**
+     * **Duplica**: input `{ collectionId }`. An exact copy named "{name} (copia)" (the name cut to
+     * fit 120 characters): the same tags, cases (a deleted one left out) in the same order, the
+     * collection's own edits and, when ready, its post. It starts at version 1; the source is
+     * only read. `INVALID_INPUT`, `COLLECTION_NOT_FOUND` (unknown or deleted, also meanwhile).
+     */
+    async duplicate(actor: Actor, input: unknown): Promise<Result<CollectionDuplicate>> {
+      const parsed = parseInput(duplicateCollectionInputSchema, input);
+      if (!parsed.ok) return parsed;
+      const { collectionId } = parsed.value;
+      const found = await collections.find(collectionId);
+      if (!found.ok) return found;
+      if (found.value === null) return err(notFound(collectionId));
+      const copied = await collections.duplicate(collectionId, copyName(found.value.name), actor.id);
+      if (!copied.ok) return copied;
+      return ok({ collectionId: copied.value.id, version: copied.value.version, postCopied: copied.value.postCopied });
     },
 
     /** Every live collection, newest update first, each with its number of cases still there. */

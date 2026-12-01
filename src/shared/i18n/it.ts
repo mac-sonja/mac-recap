@@ -950,6 +950,16 @@ export const it = {
       cancel: "Annulla",
       failed: "Non siamo riusciti a rinominarla. Riprova.",
     },
+    /** **Duplica**: an exact copy, "{name} (copia)", after a confirmation; `{name}` is the collection. */
+    duplicate: {
+      button: "Duplica",
+      label: "Duplica {name}",
+      title: "Duplicare «{name}»?",
+      confirm: "Duplica",
+      cancel: "Annulla",
+      failed: "Non siamo riusciti a duplicarla. Riprova.",
+      gone: "La raccolta non esiste più.",
+    },
     delete: {
       button: "Elimina",
       label: "Elimina {name}",

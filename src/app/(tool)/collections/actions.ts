@@ -49,3 +49,18 @@ export async function deleteCollection(input: unknown): Promise<ActionResult<voi
   const deleted = await collection.deleteCollection(actor.value, input);
   return deleted.ok ? { ok: true, value: undefined } : failure(deleted.error);
 }
+
+/**
+ * **Duplica** on the Raccolte list, after its confirmation (owner, 2026-12-01): input
+ * `{ collectionId }`, an exact copy "{name} (copia)". Returns `{ collectionId, version,
+ * postCopied }`. 403 `FORBIDDEN`; 400 `INVALID_INPUT`; 404 `COLLECTION_NOT_FOUND`. Nothing is
+ * written on any error.
+ */
+export async function duplicateCollection(input: unknown): Promise<ActionResult<collection.CollectionDuplicate>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "manage collections");
+  if (!decision.ok) return failure(decision.error);
+  const copied = await collection.duplicateCollection(actor.value, input);
+  return copied.ok ? { ok: true, value: copied.value } : failure(copied.error);
+}

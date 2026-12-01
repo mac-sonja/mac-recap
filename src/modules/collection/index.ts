@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { Actor } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import { createSupabaseCollectionRepository } from "@/modules/collection/adapters/supabase/collection-repository";
-import { makeCollectionUseCases, type CollectionDetail, type CollectionSummary } from "@/modules/collection/application/collections";
+import { makeCollectionUseCases, type CollectionDetail, type CollectionDuplicate, type CollectionSummary } from "@/modules/collection/application/collections";
 import { makeCollectionEditUseCases, type CollectionEdits, type CollectionEditWrite } from "@/modules/collection/application/edits";
 import { makeCollectionPostUseCases, type CollectionPost, type CollectionPostRequestWrite } from "@/modules/collection/application/post";
 import type { CollectionPostSource } from "@/modules/generation";
@@ -26,7 +26,7 @@ export {
   groupsOf,
 } from "@/modules/collection/domain/collection";
 export type { CollectionTagKind, CollectionTags, CollectionWrite, ItemGroup } from "@/modules/collection/domain/collection";
-export type { CollectionDetail, CollectionItem, CollectionSummary } from "@/modules/collection/application/collections";
+export type { CollectionDetail, CollectionDuplicate, CollectionItem, CollectionSummary } from "@/modules/collection/application/collections";
 export { COLLECTION_PART_KINDS, COLLECTION_TEXT_MAX } from "@/modules/collection/domain/edits";
 export type { CollectionPart, CollectionPartKind, StoredHiddenPage, StoredPageOrder } from "@/modules/collection/domain/edits";
 export type { CollectionEdits, CollectionEditWrite, CollectionTextEdit } from "@/modules/collection/application/edits";
@@ -90,6 +90,26 @@ export async function createCollection(actor: Actor, input: unknown): Promise<Re
     log.error(`collection post not requested: ${requested.error.code}`, { collectionId: created.value.collectionId });
   }
   return created;
+}
+
+/**
+ * **Duplica** on the Raccolte list (owner, 2026-12-01): input `{ collectionId }`. An exact copy
+ * named "{name} (copia)" (the name cut so the whole fits 120 characters), with the same tags,
+ * cases in the same order (a deleted case left out), the collection's own edits and, when ready,
+ * its summary post, at version 1 with one `collection_created` event (`duplicatedFrom`). The
+ * source is only read. When its post wasn't copied (not ready, or none), the copy's own post is
+ * asked for, as on creation: a request that fails is logged and the copy stays. Returns
+ * `{ collectionId, version, postCopied }`. Call only after `authorize(actor, 'manage
+ * collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND`; nothing is written on any error.
+ */
+export async function duplicateCollection(actor: Actor, input: unknown): Promise<Result<CollectionDuplicate>> {
+  const copied = await collectionUseCases().duplicate(actor, input);
+  if (!copied.ok || copied.value.postCopied) return copied;
+  const requested = await collectionPostUseCases().request(actor, copied.value.collectionId, copied.value.version);
+  if (!requested.ok) {
+    log.error(`collection post not requested: ${requested.error.code}`, { collectionId: copied.value.collectionId });
+  }
+  return copied;
 }
 
 /**
