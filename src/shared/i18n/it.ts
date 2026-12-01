@@ -454,6 +454,16 @@ export const it = {
     /** Read by screen readers while the table loads. */
     loading: "Un attimo…",
     add: "Aggiungi cliente",
+    /** Picking clients for a new collection: every approved case of each one. */
+    select: {
+      /** A card's tick box, read by screen readers; `{name}` is the client. */
+      card: "Seleziona {name}",
+      /** The bar over the cards; `{n}` is how many clients are ticked. */
+      count: "{n} clienti selezionati",
+      countOne: "1 cliente selezionato",
+      create: "Crea raccolta",
+      clear: "Annulla selezione",
+    },
     edit: "Modifica",
     errors: {
       nameRequired: "Scrivi il nome del cliente.",
@@ -899,8 +909,14 @@ export const it = {
   collections: {
     title: "Raccolte",
     lead: "Le case history che hai messo insieme per un pitch, anche di clienti diversi.",
-    empty: "Ancora nessuna raccolta. Scegli le case nella Libreria e mettile insieme.",
-    emptyAction: "Vai alla Libreria",
+    empty: "Ancora nessuna raccolta. Scegli i tag e ti mostriamo le case che li hanno.",
+    emptyAction: "Crea la prima",
+    /** The toolbar's call to action, left of the search. */
+    add: "Crea raccolta",
+    search: {
+      label: "Cerca nelle raccolte",
+      placeholder: "Cerca per nome, tag o autore",
+    },
     table: {
       caption: "Elenco delle raccolte",
       columns: {
@@ -916,15 +932,10 @@ export const it = {
     caseCount: "{n} case",
     /** Who created it, when the person is no longer known. */
     unknownCreator: "—",
-    filters: {
-      label: "Filtra le raccolte",
-      businessLine: "Servizio",
-      industry: "Settore",
-      clear: "Azzera filtri",
-    },
-    noResults: "Nessuna raccolta con questi filtri.",
-    /** A row's actions; `{name}` is the collection. */
-    open: "Apri",
+    /** `{query}` is the search text. */
+    noResults: "Nessuna raccolta per “{query}”.",
+    clearSearch: "Azzera ricerca",
+    /** A row's name link, read by screen readers; `{name}` is the collection. */
     openLabel: "Apri {name}",
     rename: {
       button: "Rinomina",
@@ -960,8 +971,27 @@ export const it = {
     },
     create: {
       title: "Nuova raccolta",
-      /** `{n}` is how many cases are picked. */
-      description: "{n} case, raggruppate per cliente.",
+      /** Step 1 from picked cases (Libreria, Clienti); `{n}` is how many cases. */
+      description: "{n} case, raggruppate per cliente. Dai un nome e scegli i tag.",
+      /** Step 1 from Raccolte: the tags pick the cases. */
+      descriptionTags: "Dai un nome e scegli i tag: poi ti mostriamo le case che li hanno.",
+      /** Step 2. */
+      descriptionCases: "Togli le case che non vuoi. Le case di un cliente restano insieme.",
+      /** `{n}` is the step, out of 2. */
+      step: "Passo {n} di 2",
+      next: "Avanti",
+      back: "Indietro",
+      /** A case's tick box in step 2, read by screen readers; `{name}` is the case. */
+      pick: "Includi {name}",
+      /** A client's cases in step 2, read by screen readers; `{client}` is the client. */
+      group: "Case di {client}",
+      /** How many cases are ticked in step 2. */
+      count: "{n} selezionate",
+      countOne: "1 selezionata",
+      /** Step 2 from tags, when no approved case has them. */
+      noMatch: "Nessuna case approvata ha questi tag. Torna indietro e scegline altri.",
+      /** Step 2 from picked clients, when none of them has an approved case. */
+      noCases: "Questi clienti non hanno case approvate. Torna indietro o scegli altri clienti.",
       save: "Crea",
       cancel: "Annulla",
       notCollectable: "Una delle case non è più approvata. Ricarica la pagina e riprova.",

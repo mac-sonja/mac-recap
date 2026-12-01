@@ -138,7 +138,7 @@ function StatusSegments({
 /** Input types that do not take typed text: `/` there still focuses search. */
 const NON_TEXT_INPUTS = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
 
-function isTextField(el: Element | null): boolean {
+export function isTextField(el: Element | null): boolean {
   if (el === null) return false;
   if (el.tagName === "TEXTAREA" || el.tagName === "SELECT") return true;
   if (el.tagName === "INPUT") return !NON_TEXT_INPUTS.has((el as HTMLInputElement).type);

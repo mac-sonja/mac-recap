@@ -5,6 +5,7 @@ import * as material from "@/modules/material";
 import type { RenderAsset } from "@/modules/rendering";
 import { log } from "@/shared/log";
 import { ok, type Result } from "@/shared/result";
+import { approvedCandidates } from "@/app/(tool)/collections/_lib/candidates";
 import { boundValuesOf, clientBoundValuesOf, clientRenderAssetsOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
 import type { CollectionCandidate, CollectionCase, CollectionGroup, PartPages, ViewEdits } from "./_components/collection-file";
 
@@ -110,23 +111,10 @@ export async function collectionGroupsOf(
  * failed industry read offers them without it (logged).
  */
 export async function candidatesOf(detail: CollectionDetail): Promise<Result<CollectionCandidate[]>> {
-  const [approved, industries] = await Promise.all([caseStudy.list({ status: "approved" }), caseStudy.listClientIndustries()]);
+  const approved = await approvedCandidates();
   if (!approved.ok) return approved;
-  if (!industries.ok) log.warn(`collection candidates without industries: ${industries.error.code}`);
   const inside = new Set(detail.items.map((i) => i.case.id.toLowerCase()));
-  return ok(
-    approved.value
-      .filter((c) => c.status === "approved" && !inside.has(c.id.toLowerCase()))
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        code: c.code,
-        clientName: c.client.name,
-        clientCode: c.client.code,
-        businessLines: c.businessLines,
-        industry: industries.ok ? (industries.value[c.client.id] ?? null) : null,
-      })),
-  );
+  return ok(approved.value.filter((c) => !inside.has(c.id.toLowerCase())));
 }
 
 /**
