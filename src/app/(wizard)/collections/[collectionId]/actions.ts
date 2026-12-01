@@ -160,7 +160,10 @@ export async function regenerateCollectionPost(input: unknown): Promise<ActionRe
  * returns `{ status: "pending", jobId }`. Web requests never render. Every role (`manage
  * collections`, owner 2026-11-10: admin included). 403 `FORBIDDEN`; 400 `INVALID_INPUT`,
  * `FORMAT_NOT_EXPORTABLE`, `FORMAT_NOT_IN_REVISION`; 404 `COLLECTION_NOT_FOUND`; 409
- * `NOT_APPROVED` (no available case). Nothing is enqueued on any error.
+ * `NOT_APPROVED` (no available case), `POST_NOT_READY` (Carosello alone while the summary post
+ * is generating, failed or missing). Carosello draws the summary post with the collection's edits
+ * (owner, 2026-12-01); asked for with another format while the post isn't ready, it is left out
+ * and the ticket says so (`leftOut: ["carosello_1_1"]`). Nothing is enqueued on any error.
  */
 export async function requestCollectionExport(input: unknown): Promise<ActionResult<ExportTicket>> {
   const actor = await getActor();

@@ -4,9 +4,9 @@
 import { vi } from "vitest";
 import type { Actor } from "@/modules/access";
 import type { CaseClientInfo, CaseStudy, CaseStudyRevision } from "@/modules/case-study";
-import { caseHistoryV2, clientIntroV2, type CaseStudyDocument } from "@/modules/generation";
+import { buildCollectionPostDocument, caseHistoryV2, clientIntroV2, type CaseStudyDocument } from "@/modules/generation";
 import type { DetailsForm } from "@/modules/material";
-import type { CollectionEntry, CollectionSourceDeps, PackSourceDeps } from "@/modules/rendering/application/export-source";
+import type { CollectionEntry, CollectionPostRead, CollectionSourceDeps, PackSourceDeps } from "@/modules/rendering/application/export-source";
 import { NO_COLLECTION_EDITS, type CollectionEditSet } from "@/modules/rendering/collection-edits";
 import { FORMAT_IDS } from "@/modules/rendering/domain/formats";
 import { CLIENT_TEMPLATE } from "@/modules/rendering/templates";
@@ -21,6 +21,33 @@ export const LOGO_ID = "ffffffff-0000-4000-8000-000000000001";
 /** The reference document's two images: a case file here, and a client file. */
 export const CASE_IMAGE = "aaaaaaaa-0000-4000-8000-000000000001";
 export const CLIENT_IMAGE = "aaaaaaaa-0000-4000-8000-000000000002";
+
+/**
+ * A collection's ready summary post (owner, 2026-12-01): cover, three themes and Chiusura in
+ * Carosello, with `images` (default the case's image) and written at `writtenAt`.
+ */
+export function collectionPostDoc(images: readonly string[] = [CASE_IMAGE]): CaseStudyDocument {
+  let n = 0;
+  return buildCollectionPostDocument({
+    texts: {
+      title: "Moda e branding",
+      subtitle: "Tre progetti",
+      themes: [1, 2, 3].map((i) => ({ label: `Tema ${i}`, head: `Titolo ${i}`, body: `Testo ${i}` })),
+    },
+    images,
+    newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`,
+  });
+}
+
+export const POST_WRITTEN_AT = "2026-12-01T09:00:00Z";
+
+export const collectionPost = (over: Partial<CollectionPostRead> = {}): CollectionPostRead => ({
+  status: "ready",
+  doc: collectionPostDoc(),
+  caseIds: [CASE_ID],
+  writtenAt: POST_WRITTEN_AT,
+  ...over,
+});
 
 export const ACTOR: Actor = {
   id: "00000000-0000-4000-8000-0000000000e1",
@@ -107,6 +134,8 @@ export function sourceDeps(over: Partial<PackSourceDeps & CollectionSourceDeps> 
     getCollection: vi.fn(async () => ok({ id: COLLECTION_ID, name: "Pitch moda", items: [{ caseId: CASE_ID, clientId: CLIENT_ID }] as readonly CollectionEntry[] })),
     /** Story 5.11b: no collection edits. */
     getCollectionEdits: vi.fn(async () => ok<CollectionEditSet>(NO_COLLECTION_EDITS)),
+    /** Owner, 2026-12-01: the collection's summary post, ready. */
+    getCollectionPost: vi.fn(async () => ok<CollectionPostRead | null>(collectionPost())),
     ...over,
   } satisfies PackSourceDeps & CollectionSourceDeps;
 }

@@ -5,6 +5,7 @@ import {
   bundleHashOf,
   bundleHashOfDrawings,
   notApproved,
+  postNotReady,
   readCollectionSources,
   readExportSources,
   readPackParts,
@@ -50,10 +51,17 @@ export const EXPORT_URL_TTL_SECONDS = 10 * 60;
  * `fileName`), the job is still `pending`, or it `failed` (attempts used up, or the
  * content changed while it waited: asking again starts a new one).
  */
-export type ExportTicket =
+export type ExportTicket = (
   | { status: "ready"; exportId: string; url: string; fileName: string }
   | { status: "pending"; jobId: string }
-  | { status: "failed" };
+  | { status: "failed" }
+) & {
+  /**
+   * The formats asked for that the file leaves out (owner, 2026-12-01: a collection's Carosello
+   * while its summary post isn't ready, asked for with another format). Absent: none.
+   */
+  leftOut?: ExportFormatId[];
+};
 
 /** A job as the status read sees it (`jobs.getJobsFor`, no payload). */
 interface JobView {
@@ -448,6 +456,11 @@ async function deliverCollection(
  * (`manage collections`). Errors: `INVALID_INPUT`, `FORMAT_NOT_EXPORTABLE` (Video),
  * `COLLECTION_NOT_FOUND`, `NOT_APPROVED` (no available case), `FORMAT_NOT_IN_REVISION`,
  * `EXPORT_TOO_LARGE` (more parts than an export holds), the reads'.
+ *
+ * Owner, 2026-12-01: Carosello draws the collection's summary post with its edits. While the post
+ * is generating, failed or missing, Carosello alone is `POST_NOT_READY`; asked for with other
+ * formats, it is left out (the file and hash are the others' only, one remaining format its own
+ * file) and the ticket says so (`leftOut: ["carosello_1_1"]`).
  */
 export function makeRequestCollection(deps: RequestCollectionDeps) {
   return async function requestCollection(actor: Actor, input: unknown): Promise<Result<ExportTicket>> {
@@ -457,9 +470,13 @@ export function makeRequestCollection(deps: RequestCollectionDeps) {
     const formats = formatsOf(parsed.data);
     if (!formats.ok) return formats;
 
-    const read = await readCollectionSources(deps, collectionId.toLowerCase(), formats.value);
+    // Owner, 2026-12-01: Carosello draws the summary post. While it isn't ready, Carosello alone is
+    // refused (`POST_NOT_READY`); with other formats it is left out and the file is theirs only.
+    const read = await readCollectionSources(deps, collectionId.toLowerCase(), formats.value, { leaveOutUnreadyPost: true });
     if (!read.ok) return read;
-    const { collection, parts, drawings } = read.value;
+    const { collection, parts, drawings, leftOut } = read.value;
+    if (drawings.length === 0) return postNotReady(collection.id);
+    const noted = (ticket: ExportTicket): ExportTicket => (leftOut.length > 0 ? { ...ticket, leftOut: [...leftOut] } : ticket);
     if (parts.length > EXPORT_MAX_PARTS) {
       return err({ code: EXPORT_TOO_LARGE, message: "This collection holds more parts than one file can.", details: { collectionId: collection.id } });
     }
@@ -468,7 +485,10 @@ export function makeRequestCollection(deps: RequestCollectionDeps) {
 
     const existing = await deps.exports.findByHash(hash);
     if (!existing.ok) return existing;
-    if (existing.value !== null) return deliverCollection(deps, actor, collection, existing.value);
+    if (existing.value !== null) {
+      const delivered = await deliverCollection(deps, actor, collection, existing.value);
+      return delivered.ok ? ok(noted(delivered.value)) : delivered;
+    }
 
     const subject = { kind: "collection" as const, id: collection.id };
     const payload: ExportPayload =
@@ -477,7 +497,7 @@ export function makeRequestCollection(deps: RequestCollectionDeps) {
         : { subject, parts: [...parts], format: drawings[0].format, requestedBy: actor.id };
     const job = await deps.enqueue({ kind: "export", subjectId: collection.id, inputHash: hash, payload });
     if (!job.ok) return job;
-    return ok({ status: "pending", jobId: job.value.id });
+    return ok(noted({ status: "pending", jobId: job.value.id }));
   };
 }
 

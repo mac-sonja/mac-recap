@@ -282,3 +282,38 @@ describe("DownloadButton (Story 5.3)", () => {
     expect(clicked).toEqual([]);
   });
 });
+
+describe("DownloadButton (owner, 2026-12-01: a note on what was left out)", () => {
+  const NOTE = dict.download.collectionCaroselloLeftOut;
+
+  it("keeps the dialog open with the note while the file is made, then downloads it", async () => {
+    const onPoll = vi.fn(async (): Promise<DownloadPoll> => ({ kind: "ready", ...FILE }));
+    setup(async () => ({ kind: "pending", ticket: "job-1", note: NOTE }), onPoll);
+    await choose(CAROSELLO);
+    expect(dialog().open).toBe(true);
+    expect(screen.getByText(NOTE).getAttribute("role")).toBe("status");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DOWNLOAD_POLL_MS);
+    });
+    expect(clicked).toEqual([{ href: FILE.url, download: FILE.fileName }]);
+    // Opened again: no old note.
+    fireEvent.click(screen.getByRole("button", { name: dict.download.cancel, hidden: true }));
+    fireEvent.click(trigger());
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it("downloads a ready file at once and still says what was left out", async () => {
+    setup(async () => ({ kind: "ready", ...FILE, note: NOTE }));
+    await choose(CAROSELLO);
+    expect(clicked).toEqual([{ href: FILE.url, download: FILE.fileName }]);
+    expect(dialog().open).toBe(true);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
+
+  it("closes the dialog as before when there is no note", async () => {
+    setup(async () => ({ kind: "ready", ...FILE }));
+    await choose();
+    expect(dialog().open).toBe(false);
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});

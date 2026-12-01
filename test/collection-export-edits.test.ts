@@ -22,6 +22,7 @@ import {
   PACK_CASES,
   packCaseRevision,
   revision,
+  collectionPostDoc,
 } from "@/modules/rendering/application/export.fixtures";
 import { makeCollectionStatus, makeRequestCollection } from "@/modules/rendering/application/request-export";
 import { NO_COLLECTION_EDITS, type CollectionEditSet } from "@/modules/rendering/collection-edits";
@@ -174,7 +175,7 @@ describe("collection export with the collection's edits (Story 5.11b)", () => {
     expect(plain.value.drawings[0]!.pageCount).toBe(9);
   });
 
-  it("applies the edits in their own format only: Carosello unchanged", async () => {
+  it("applies the edits in their own format only: Carosello (the summary post) unchanged", async () => {
     const r = rig();
     const read = await readCollectionSources(r.all, COLLECTION_ID, [C]);
     if (!read.ok) throw new Error(read.error.code);
@@ -281,7 +282,45 @@ describe("the collection page and its export show the same pages (Story 5.11b)",
     return [page.pageKey.slice(page.pageKey.indexOf("|") + 1), words];
   };
 
-  it.each([P, C])("in %s: the same pages, in the same order, with the same words", async (format) => {
+  /** The summary post as the page reads it, and its edits in Carosello: theme-1's head in the collection's words, theme-2 hidden, theme-3 first. */
+  const postDoc = collectionPostDoc();
+  const SUMMARY = `summary:${COLLECTION_ID}`;
+  const headId = (() => {
+    const theme1 = postDoc.formats[C].pages.find((p) => p.pageKey === "theme-1")!;
+    const walk = (elements: readonly DocumentElement[]): string | undefined => {
+      for (const el of elements) {
+        if (el.type === "text" && el.text === "Titolo 1") return el.elementId;
+        if (el.type === "text_group" || el.type === "row") {
+          const found = walk(el.items);
+          if (found !== undefined) return found;
+        }
+      }
+      return undefined;
+    };
+    return walk(theme1.blocks.flatMap((b) => b.elements))!;
+  })();
+  const POST_EDITS: CollectionEditSet = {
+    texts: [...BOTH.texts, { partKey: SUMMARY, formatId: C, pageKey: "theme-1", elementId: headId, text: "Il nostro branding" }],
+    hidden: [...BOTH.hidden, { partKey: SUMMARY, formatId: C, pageKey: "theme-2" }],
+    orders: [...BOTH.orders, { partKey: SUMMARY, formatId: C, pageKeys: ["theme-3"] }],
+  };
+  const postView: ViewEdits = { ...POST_EDITS, texts: POST_EDITS.texts.map((t) => ({ ...t, originalChanged: false })) };
+
+  it("in carosello_1_1: the summary post's pages, in the same order, with the same words (owner, 2026-12-01)", async () => {
+    const onPage = collectionSegments(groups, C, postView, { partKey: SUMMARY, part: partPages(postDoc) }).flatMap((s) => s.pages.map(shape));
+
+    const read = await readCollectionSources(rig(POST_EDITS).all, COLLECTION_ID, [C]);
+    if (!read.ok) throw new Error(read.error.code);
+    const [drawing] = read.value.drawings;
+    const inFile = drawing!.summary!.pages.map(shape);
+
+    expect(inFile).toEqual(onPage);
+    expect(drawing!.pageCount).toBe(onPage.length);
+    expect(inFile.map(([key]) => key)).toEqual(["theme-3", "intro", "theme-1", "closing"]);
+    expect(JSON.stringify(inFile)).toContain("Il nostro branding");
+  });
+
+  it.each([P])("in %s: the same pages, in the same order, with the same words", async (format) => {
     const onPage = collectionSegments(groups, format, view).flatMap((s) => s.pages.map(shape));
 
     const read = await readCollectionSources(rig(BOTH).all, COLLECTION_ID, [format]);
@@ -298,11 +337,11 @@ describe("the collection page and its export show the same pages (Story 5.11b)",
     expect(drawing!.pageCount).toBe(onPage.length);
     // The edits took effect: the text, the order, the hidden pages (the client intro's too).
     expect(JSON.stringify(inFile)).toContain("Titolo della raccolta");
-    // MAC's pages open and close Presentazione (and only it); MAC's outro hidden, only its intro.
+    // MAC's pages open and close Presentazione; MAC's outro hidden, only its intro.
     const own = inFile.filter(([key]) => !String(key).startsWith("mac-brand-"));
     expect(own.at(-1)![0]).toBe("intro");
     expect(own[0]![0]).not.toBe("intro");
-    expect(inFile.length - own.length).toBe(format === P ? 1 : 0);
-    if (format === P) expect(inFile[0]).toEqual([BRAND_INTRO_KEY, [`${BRAND_TITLE_ELEMENT_ID}=I nostri progetti`]]);
+    expect(inFile.length - own.length).toBe(1);
+    expect(inFile[0]).toEqual([BRAND_INTRO_KEY, [`${BRAND_TITLE_ELEMENT_ID}=I nostri progetti`]]);
   });
 });

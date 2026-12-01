@@ -31,3 +31,16 @@ export async function readCollectionEdits(collectionId: string): ReturnType<Coll
     orders: pageOrders.map((o) => ({ partKey: keyOf(o.part), formatId: o.formatId, pageKeys: [...o.pageKeys] })),
   });
 }
+
+/**
+ * A collection's summary post as its Carosello export draws it (owner, 2026-12-01), through the
+ * collection module's index only: its status, document, the case ids it was written from and
+ * when; null when it has none. `COLLECTION_NOT_FOUND` for a malformed id.
+ */
+export async function readCollectionPost(collectionId: string): ReturnType<CollectionSourceDeps["getCollectionPost"]> {
+  const found = await collection.getCollectionPost(collectionId);
+  if (!found.ok) return found;
+  if (found.value === null) return ok(null);
+  const { status, doc, source, writtenAt } = found.value;
+  return ok({ status, doc, caseIds: [...source.caseIds], writtenAt });
+}

@@ -43,10 +43,20 @@ describe("collectionDownload (Story 5.10b)", () => {
     ["NOT_APPROVED", dict.download.collectionNotApproved],
     ["FORMAT_NOT_IN_REVISION", dict.download.collectionFormatMissing],
     ["EXPORT_TOO_LARGE", dict.download.collectionTooLarge],
+    ["POST_NOT_READY", "Il post della raccolta non è ancora pronto."],
     ["FORBIDDEN", fill(dict.download.failedCollection, { name: "Pitch moda" })],
     ["COLLECTION_NOT_FOUND", fill(dict.download.failedCollection, { name: "Pitch moda" })],
   ])("turns %s into the dialog's line", async (code, message) => {
     requestCollectionExport.mockResolvedValue(refused(code));
     expect(await collectionDownload(COLLECTION_ID, "Pitch moda").onDownload(["presentazione_16_9"])).toEqual({ kind: "refused", message });
+  });
+
+  it("notes Carosello left out of a file with other formats, its post not ready yet (owner, 2026-12-01)", async () => {
+    const note = "Carosello non incluso: il post della raccolta non è ancora pronto.";
+    expect(dict.download.collectionCaroselloLeftOut).toBe(note);
+    requestCollectionExport.mockResolvedValue({ ok: true, value: { status: "pending", jobId: "job-1", leftOut: ["carosello_1_1"] } });
+    expect(await collectionDownload(COLLECTION_ID, "Pitch moda").onDownload(["presentazione_16_9", "carosello_1_1"])).toEqual({ kind: "pending", ticket: "job-1", note });
+    requestCollectionExport.mockResolvedValue({ ok: true, value: { status: "ready", exportId: "e", url: "u", fileName: "f.pdf", leftOut: ["carosello_1_1"] } });
+    expect(await collectionDownload(COLLECTION_ID, "Pitch moda").onDownload(["presentazione_16_9", "carosello_1_1"])).toEqual({ kind: "ready", url: "u", fileName: "f.pdf", note });
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { DocumentElement, Page } from "@/modules/generation";
 import {
   ACTOR,
   CLIENT_ID,
@@ -9,11 +10,15 @@ import {
   INTRO_ID,
   INTRO_REVISION_ID,
   OTHER_CLIENT_ID,
-  packCaseRevision,
   revision,
+  CASE_ID,
+  CLIENT_IMAGE,
+  collectionPost,
+  collectionPostDoc,
   type CollectionCase,
 } from "@/modules/rendering/application/export.fixtures";
 import { bundleHashOfDrawings, readCollectionSources, readExportSource, readPackSources } from "@/modules/rendering/application/export-source";
+import { freeTextIn, type CollectionEditSet } from "@/modules/rendering/collection-edits";
 import { makeCollectionStatus, makeRequestCollection, type RequestCollectionDeps } from "@/modules/rendering/application/request-export";
 import type { ExportFormatId, ExportPart, ExportRecord } from "@/modules/rendering/domain/export";
 import { err, ok } from "@/shared/result";
@@ -60,6 +65,26 @@ const record = (hash: string, parts: ExportPart[], over: Partial<ExportRecord> =
   createdAt: "2026-11-10T10:00:00Z",
   ...over,
 });
+
+/** The id of the free text of `page` that reads `text` (inside groups and rows too). */
+function textElementId(page: Page, text: string): string {
+  const walk = (elements: readonly DocumentElement[]): string | undefined => {
+    for (const el of elements) {
+      if (el.type === "text" && el.text === text) return el.elementId;
+      if (el.type === "text_group" || el.type === "row") {
+        const found = walk(el.items);
+        if (found !== undefined) return found;
+      }
+    }
+    return undefined;
+  };
+  const found = walk(page.blocks.flatMap((b) => b.elements));
+  if (found === undefined) throw new Error(`no text ${text}`);
+  return found;
+}
+
+/** The collection's Presentazione hash at baseline 9eff76d, before Carosello drew the summary post: it must not change. */
+const PRESENTAZIONE_HASH = "89bcb441367570cec81f7a120aaf356cbb08b92d3714c060eddd72fa189d429d";
 
 const presentazione = () => revision().doc.formats.presentazione_16_9.pages;
 /** MAC's intro and outro, around every Presentazione file. */
@@ -109,11 +134,87 @@ describe("a collection's file (Story 5.10b)", () => {
     expect((await collectionNow(gone)).parts).toEqual([casePart("B"), casePart("X")]);
   });
 
-  it("drops A's and B's own Carosello Chiusura and keeps their client's closing once; X keeps its own", async () => {
-    const file = await collectionNow(deps(), ["carosello_1_1"]);
-    const own = packCaseRevision("A").doc.formats.carosello_1_1.pages;
-    const keep = own.filter((p) => p.role !== "intro" && p.pageKey !== "closing").length;
-    expect(file.drawings[0].pageCount).toBe(1 + 2 * keep + 1 + revision().doc.formats.carosello_1_1.pages.length);
+  it("draws Carosello from the summary post, not the cases' pages: cover, themes, Chiusura, its source cases' images", async () => {
+    const d = deps();
+    const file = await collectionNow(d, ["carosello_1_1"]);
+    const [drawing] = file.drawings;
+    expect(d.getCollectionPost).toHaveBeenCalledExactlyOnceWith(COLLECTION_ID);
+    expect(drawing.parts).toEqual([]);
+    expect(drawing.summary?.pages.map((p) => p.pageKey)).toEqual(["intro", "theme-1", "theme-2", "theme-3", "closing"]);
+    expect(drawing.summary?.template).toBe("mac-collection@1");
+    expect(drawing.summary?.caseIds).toEqual([CASE_ID]);
+    expect(drawing.pageCount).toBe(5);
+    expect(drawing.name).toBe("Pitch moda");
+    // Presentazione alone never reads the post.
+    const only = deps();
+    await collectionNow(only);
+    expect(only.getCollectionPost).not.toHaveBeenCalled();
+  });
+
+  it("lays the collection's summary edits over the post as the editor does: words, hidden pages, order; never all hidden", async () => {
+    const part = `summary:${COLLECTION_ID}`;
+    const theme1 = collectionPostDoc().formats.carosello_1_1.pages.find((p) => p.pageKey === "theme-1")!;
+    const headId = textElementId(theme1, "Titolo 1");
+    expect(freeTextIn(theme1, headId)).toBe("Titolo 1");
+    const edits: CollectionEditSet = {
+      texts: [{ partKey: part, formatId: "carosello_1_1", pageKey: "theme-1", elementId: headId, text: "Il nostro branding" }],
+      hidden: [{ partKey: part, formatId: "carosello_1_1", pageKey: "theme-2" }],
+      orders: [],
+    };
+    const base = await collectionNow(deps(), ["carosello_1_1"]);
+    const d = deps({}, { getCollectionEdits: vi.fn(async () => ok(edits)) });
+    const file = await collectionNow(d, ["carosello_1_1"]);
+    const [drawing] = file.drawings;
+    expect(drawing.summary?.pages.map((p) => p.pageKey)).toEqual(["intro", "theme-1", "theme-3", "closing"]);
+    expect(freeTextIn(drawing.summary!.pages[1], headId)).toBe("Il nostro branding");
+    expect(drawing.pageCount).toBe(4);
+    expect(drawing.contentHash).not.toBe(base.drawings[0].contentHash);
+    // The same words as the original take no effect: the same file.
+    const same = deps({}, { getCollectionEdits: vi.fn(async () => ok({ ...edits, texts: [{ ...edits.texts[0], text: "Titolo 1" }], hidden: [] })) });
+    expect((await collectionNow(same, ["carosello_1_1"])).drawings[0].contentHash).toBe(base.drawings[0].contentHash);
+    // Every page hidden: none is.
+    const keys = ["intro", "theme-1", "theme-2", "theme-3", "closing"];
+    const all = deps({}, {
+      getCollectionEdits: vi.fn(async () => ok({ texts: [], orders: [], hidden: keys.map((pageKey) => ({ partKey: part, formatId: "carosello_1_1", pageKey })) })),
+    });
+    const whole = (await collectionNow(all, ["carosello_1_1"])).drawings[0];
+    expect(whole.pageCount).toBe(5);
+    expect(whole.contentHash).toBe(base.drawings[0].contentHash);
+    // A saved order is followed.
+    const ordered = deps({}, {
+      getCollectionEdits: vi.fn(async () => ok({ texts: [], hidden: [], orders: [{ partKey: part, formatId: "carosello_1_1", pageKeys: ["intro", "theme-3", "theme-1"] }] })),
+    });
+    const reordered = (await collectionNow(ordered, ["carosello_1_1"])).drawings[0];
+    expect(reordered.summary?.pages.map((p) => p.pageKey)).toEqual(["intro", "theme-3", "theme-1", "theme-2", "closing"]);
+    expect(reordered.contentHash).not.toBe(base.drawings[0].contentHash);
+  });
+
+  it("gives Carosello a new hash for a regenerated post (written again, another document, other cases)", async () => {
+    const base = (await collectionNow(deps(), ["carosello_1_1"])).drawings[0].contentHash;
+    expect((await collectionNow(deps(), ["carosello_1_1"])).drawings[0].contentHash).toBe(base);
+    const postOf = (over: Parameters<typeof collectionPost>[0]) => deps({}, { getCollectionPost: vi.fn(async () => ok(collectionPost(over))) });
+    expect((await collectionNow(postOf({ writtenAt: "2026-12-02T09:00:00Z" }), ["carosello_1_1"])).drawings[0].contentHash).not.toBe(base);
+    expect((await collectionNow(postOf({ doc: collectionPostDoc([CLIENT_IMAGE]) }), ["carosello_1_1"])).drawings[0].contentHash).not.toBe(base);
+    expect((await collectionNow(postOf({ caseIds: [CASE_ID, collectionCaseId("X")] }), ["carosello_1_1"])).drawings[0].contentHash).not.toBe(base);
+    expect((await collectionNow(deps({ name: "Pitch lusso" }), ["carosello_1_1"])).drawings[0].contentHash).not.toBe(base);
+  });
+
+  it.each([
+    ["generating", collectionPost({ status: "generating", doc: null, writtenAt: null })],
+    ["failed", collectionPost({ status: "failed" })],
+    ["missing", null],
+  ] as const)("refuses Carosello while the post is %s (POST_NOT_READY); Presentazione is the same file", async (_, post) => {
+    const d = deps({}, { getCollectionPost: vi.fn(async () => ok(post)) });
+    const read = await readCollectionSources(d, COLLECTION_ID, ["carosello_1_1"]);
+    expect(read).toMatchObject({ ok: false, error: { code: "POST_NOT_READY" } });
+    expect((await collectionNow(d)).drawings[0].contentHash).toBe((await collectionNow(deps())).drawings[0].contentHash);
+    const skipped = await readCollectionSources(d, COLLECTION_ID, ["presentazione_16_9", "carosello_1_1"], { skipMissingFormats: true });
+    expect(skipped.ok && skipped.value.drawings.map((dr) => dr.format)).toEqual(["presentazione_16_9"]);
+    expect(skipped.ok && skipped.value.leftOut).toEqual(["carosello_1_1"]);
+  });
+
+  it("keeps the Presentazione hash of before the summary post (export.collection.v2, same inputs)", async () => {
+    expect((await collectionNow(deps())).drawings[0].contentHash).toBe(PRESENTAZIONE_HASH);
   });
 
   it("hashes apart from a case's own export and a client pack, and anew after a reorder, a rename or a newer approved version", async () => {
@@ -177,6 +278,72 @@ describe("requestCollection (Story 5.10b)", () => {
         inputHash: bundleHashOfDrawings(file.drawings),
         payload: expect.objectContaining({ format: "bundle", formats: ["carosello_1_1", "presentazione_16_9"] }),
       }),
+    );
+  });
+
+  it.each([
+    ["generating", collectionPost({ status: "generating", doc: null, writtenAt: null })],
+    ["failed", collectionPost({ status: "failed" })],
+    ["missing", null],
+  ] as const)("post %s: refuses Carosello alone (POST_NOT_READY); with Presentazione, its own file and Carosello left out", async (_, post) => {
+    const d = deps({}, { getCollectionPost: vi.fn(async () => ok(post)) });
+    expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["carosello_1_1"] })).toMatchObject({
+      ok: false,
+      error: { code: "POST_NOT_READY" },
+    });
+    expect(d.enqueue).not.toHaveBeenCalled();
+    expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9", "carosello_1_1"] })).toEqual(
+      ok({ status: "pending", jobId: JOB_ID, leftOut: ["carosello_1_1"] }),
+    );
+    const file = await collectionNow(d);
+    expect(d.enqueue).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ inputHash: file.drawings[0].contentHash, payload: expect.objectContaining({ format: "presentazione_16_9" }) }),
+    );
+    // Stored already: handed out at once, still saying Carosello was left out.
+    vi.mocked(d.exports.findByHash).mockResolvedValue(ok(record(file.drawings[0].contentHash, [...file.parts])));
+    expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9", "carosello_1_1"] })).toMatchObject({
+      ok: true,
+      value: { status: "ready", fileName: "Pitch moda – Presentazione.pdf", leftOut: ["carosello_1_1"] },
+    });
+  });
+
+  it("treats a failed post read as not ready when Carosello comes with Presentazione: its file, Carosello left out", async () => {
+    const d = deps({}, { getCollectionPost: vi.fn(async () => err({ code: "COLLECTION_POST_READ_FAILED", message: "db" })) });
+    expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9", "carosello_1_1"] })).toEqual(
+      ok({ status: "pending", jobId: JOB_ID, leftOut: ["carosello_1_1"] }),
+    );
+    const file = await collectionNow(d);
+    expect(d.enqueue).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ inputHash: file.drawings[0].contentHash, payload: expect.objectContaining({ format: "presentazione_16_9" }) }),
+    );
+    // Carosello alone: refused as not ready. A read that may not leave out (the job's) passes the error on.
+    expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["carosello_1_1"] })).toMatchObject({
+      ok: false,
+      error: { code: "POST_NOT_READY" },
+    });
+    expect(await readCollectionSources(d, COLLECTION_ID, ["carosello_1_1"])).toMatchObject({ ok: false, error: { code: "COLLECTION_POST_READ_FAILED" } });
+  });
+
+  it("leaves out Carosello when the ready post has no Carosello pages, asked for with Presentazione; alone it is refused", async () => {
+    const empty = collectionPostDoc();
+    const doc = { ...empty, formats: { ...empty.formats, carosello_1_1: { pages: [] } } } as typeof empty;
+    const d = deps({}, { getCollectionPost: vi.fn(async () => ok(collectionPost({ doc }))) });
+    expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9", "carosello_1_1"] })).toEqual(
+      ok({ status: "pending", jobId: JOB_ID, leftOut: ["carosello_1_1"] }),
+    );
+    expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["carosello_1_1"] })).toMatchObject({
+      ok: false,
+      error: { code: "POST_NOT_READY" },
+    });
+    expect(d.enqueue).toHaveBeenCalledOnce();
+  });
+
+  it("asks for Carosello alone from the ready post, with no leftOut", async () => {
+    const d = deps();
+    expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["carosello_1_1"] })).toEqual(ok({ status: "pending", jobId: JOB_ID }));
+    const file = await collectionNow(d, ["carosello_1_1"]);
+    expect(d.enqueue).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ inputHash: file.drawings[0].contentHash, payload: expect.objectContaining({ format: "carosello_1_1" }) }),
     );
   });
 
@@ -319,18 +486,23 @@ describe("collectionStatus (Story 5.10b)", () => {
     expect(await makeCollectionStatus(d)(ACTOR, { collectionId: COLLECTION_ID, jobId: JOB_ID })).toMatchObject({ ok: true, value: { status: "ready", fileName: "Pitch moda.zip" } });
     expect(d.getCollection).toHaveBeenCalledOnce();
 
-    // X has no Carosello now: the stored Presentazione is still handed out, the bundle is stale.
-    const live = vi.mocked(d.getLiveRevision).getMockImplementation()!;
-    vi.mocked(d.getLiveRevision).mockImplementation(async (subject) => {
-      const found = await live(subject);
-      if (subject.id !== collectionCaseId("X") || !found.ok || found.value === null) return found;
-      return ok({ ...found.value, doc: { ...found.value.doc, formats: { ...found.value.doc.formats, carosello_1_1: { pages: [] } } } } as typeof found.value);
-    });
+    // The post is being written again: the stored Presentazione is still handed out, the bundle is stale.
+    vi.mocked(d.getCollectionPost).mockResolvedValue(ok(collectionPost({ status: "generating", doc: null, writtenAt: null })));
     expect(await makeCollectionStatus(d)(ACTOR, { collectionId: COLLECTION_ID, jobId: JOB_ID })).toMatchObject({ ok: false, error: { code: "EXPORT_STALE" } });
     const single = file.drawings.find((dr) => dr.format === "presentazione_16_9")!.contentHash;
     vi.mocked(d.getJobsFor).mockResolvedValue(ok([{ id: JOB_ID, kind: "export", status: "succeeded", inputHash: single }]));
     vi.mocked(d.exports.findByHash).mockResolvedValue(ok(record(single, [...file.parts])));
     expect(await makeCollectionStatus(d)(ACTOR, { collectionId: COLLECTION_ID, jobId: JOB_ID })).toMatchObject({ ok: true, value: { status: "ready" } });
+  });
+
+  it("hands out a finished Presentazione file when the post can't be read", async () => {
+    const d = deps({}, { getCollectionPost: vi.fn(async () => err({ code: "COLLECTION_POST_READ_FAILED", message: "db" })) });
+    const hash = (await collectionNow(d)).drawings[0].contentHash;
+    const file = await collectionNow(d);
+    vi.mocked(d.getJobsFor).mockResolvedValue(ok([{ id: JOB_ID, kind: "export", status: "succeeded", inputHash: hash }]));
+    vi.mocked(d.exports.findByHash).mockResolvedValue(ok(record(hash, [...file.parts])));
+    expect(await makeCollectionStatus(d)(ACTOR, { collectionId: COLLECTION_ID, jobId: JOB_ID })).toMatchObject({ ok: true, value: { status: "ready" } });
+    expect(d.getCollectionPost).toHaveBeenCalled();
   });
 
   it("names files Raccolta when nothing of the collection's name is safe", async () => {

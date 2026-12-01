@@ -62,6 +62,7 @@ export {
 // Story 5.11b: a collection's edits laid over its parts, one rule set for its page and its export.
 export {
   applyCollectionEdits,
+  applySummaryEdits,
   BRAND_PART_KEY,
   collectionPartKey,
   freeTextIn,
@@ -74,6 +75,7 @@ export {
 } from "@/modules/rendering/collection-edits";
 export type {
   AppliedCollectionEdits,
+  AppliedSummaryEdits,
   ApplyCollectionEditsOptions,
   CollectionEditSet,
   CollectionHiddenPageRef,

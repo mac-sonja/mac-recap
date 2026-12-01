@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CaseStudyDocument, Page } from "@/modules/generation";
 import {
   applyCollectionEdits,
+  applySummaryEdits,
   BRAND_INTRO,
   BRAND_INTRO_KEY,
   BRAND_OUTRO,
@@ -252,5 +253,65 @@ describe("applyCollectionEdits, MAC's pages (Presentazione)", () => {
     const applied = applyCollectionEdits([casePart("a")], C, edits({ texts: [title("X", C)], hidden: [{ partKey: BRAND_PART_KEY, formatId: C, pageKey: BRAND_INTRO_KEY }] }));
     expect(keys(applied.file)).toEqual(["a-intro", "a-1", "a-2", "a-end"]);
     expect(applied.effective).toEqual([]);
+  });
+});
+
+describe("applySummaryEdits (owner, 2026-12-01: the summary post in the editor and the Carosello export)", () => {
+  const KEY = "summary:C0C0";
+  const pages = [page("intro", "intro"), page("theme-1", "body"), page("theme-2", "body"), page("closing", "outro")];
+  const edits = (over: Partial<CollectionEditSet>): CollectionEditSet => ({ ...NO_COLLECTION_EDITS, ...over });
+
+  it("leaves an untouched post as it is: the same page objects, nothing takes effect", () => {
+    const applied = applySummaryEdits(pages, KEY, C, NO_COLLECTION_EDITS);
+    expect(applied.shown).toEqual(pages);
+    applied.shown.forEach((p, i) => expect(p).toBe(pages[i]));
+    expect(applied.effective).toBeNull();
+  });
+
+  it("orders, words and hides as the collection says, in its own format and part only (part ids in any case)", () => {
+    const applied = applySummaryEdits(
+      pages,
+      KEY,
+      C,
+      edits({
+        texts: [
+          { partKey: "summary:c0c0", formatId: C, pageKey: "theme-1", elementId: "title", text: "Il nostro branding" },
+          { partKey: KEY, formatId: C, pageKey: "theme-1", elementId: "name", text: "campo" },
+          { partKey: KEY, formatId: P, pageKey: "intro", elementId: "title", text: "altro formato" },
+          { partKey: "case:x", formatId: C, pageKey: "intro", elementId: "title", text: "altra parte" },
+        ],
+        hidden: [{ partKey: KEY, formatId: C, pageKey: "theme-2" }],
+        orders: [{ partKey: KEY, formatId: C, pageKeys: ["theme-1", "gone"] }],
+      }),
+    );
+    expect(applied.pages.map((p) => p.pageKey)).toEqual(["theme-1", "intro", "theme-2", "closing"]);
+    expect(applied.shown.map((p) => p.pageKey)).toEqual(["theme-1", "intro", "closing"]);
+    expect([...applied.hidden]).toEqual(["theme-2"]);
+    expect(freeTextIn(applied.shown[0]!, "title")).toBe("Il nostro branding");
+    expect(freeTextIn(applied.shown[1]!, "title")).toBe("Titolo intro");
+    expect(freeTextIn(pages[1]!, "title")).toBe("Titolo theme-1");
+    expect(applied.effective).toEqual({
+      partKey: "summary:c0c0",
+      texts: [["theme-1", "title", "Il nostro branding"]],
+      hidden: ["theme-2"],
+      order: ["theme-1", "intro", "closing"],
+    });
+  });
+
+  it("never hides every page, and an edit equal to the original takes no effect", () => {
+    const all = applySummaryEdits(pages, KEY, C, edits({ hidden: pages.map((p) => ({ partKey: KEY, formatId: C, pageKey: p.pageKey })) }));
+    expect(all.shown.map((p) => p.pageKey)).toEqual(["intro", "theme-1", "theme-2", "closing"]);
+    expect(all.hidden.size).toBe(0);
+    expect(all.effective).toBeNull();
+    const same = applySummaryEdits(pages, KEY, C, edits({ texts: [{ partKey: KEY, formatId: C, pageKey: "intro", elementId: "title", text: "Titolo intro" }] }));
+    expect(same.effective).toBeNull();
+    // Words on a hidden page don't count either.
+    const onHidden = applySummaryEdits(
+      pages,
+      KEY,
+      C,
+      edits({ texts: [{ partKey: KEY, formatId: C, pageKey: "theme-2", elementId: "title", text: "X" }], hidden: [{ partKey: KEY, formatId: C, pageKey: "theme-2" }] }),
+    );
+    expect(onHidden.effective).toEqual({ partKey: "summary:c0c0", texts: [], hidden: ["theme-2"], order: null });
   });
 });

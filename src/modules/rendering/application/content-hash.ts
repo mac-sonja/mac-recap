@@ -3,9 +3,11 @@ import type { EffectivePartEdits } from "@/modules/rendering/collection-edits";
 import {
   bundleHashInput,
   collectionHashInput,
+  collectionPostHashInput,
   contentHashInput,
   packHashInput,
   type ExportCollection,
+  type ExportCollectionPost,
   type ExportFormatId,
   type ExportPartContent,
   type PackClient,
@@ -52,4 +54,19 @@ export function collectionHash(
   edits: readonly EffectivePartEdits[] = [],
 ): string {
   return sha256(collectionHashInput(collection, parts, format, edits));
+}
+
+/**
+ * A collection's Carosello content hash (owner, 2026-12-01): the sha256 of
+ * `collectionPostHashInput`, the collection, its summary post (written time, document, source
+ * cases), the format and the post's edits that take effect. A regenerated or edited post gives
+ * another one.
+ */
+export function collectionPostHash(
+  collection: ExportCollection,
+  post: ExportCollectionPost,
+  format: ExportFormatId,
+  edits: EffectivePartEdits | null,
+): string {
+  return sha256(collectionPostHashInput(collection, post, format, edits));
 }

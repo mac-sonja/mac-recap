@@ -30,10 +30,14 @@ export const DOWNLOAD_POLL_MS = 2000;
 /** How long a file may stay pending before the wait counts as not finished (the toast with **Riprova**). */
 export const DOWNLOAD_GIVE_UP_MS = 5 * 60 * 1000;
 
-/** What **Scarica** in the dialog gets back at once: the file, a ticket to poll, or why not (shown in the dialog). */
+/**
+ * What **Scarica** in the dialog gets back at once: the file, a ticket to poll, or why not (shown
+ * in the dialog). A file or ticket may come with a `note` (a collection's Carosello left out): the
+ * dialog then stays open and shows it while the file is made.
+ */
 export type DownloadStart =
-  | { kind: "ready"; url: string; fileName: string }
-  | { kind: "pending"; ticket: string }
+  | { kind: "ready"; url: string; fileName: string; note?: string }
+  | { kind: "pending"; ticket: string; note?: string }
   | { kind: "refused"; message: string };
 
 /** A poll's answer: the file, still working, or it didn't finish (the toast with **Riprova**). */
@@ -124,11 +128,13 @@ export function DownloadButton({
   const [ticked, setTicked] = useState<ExportFormatId[]>(() => defaultTicked(currentFormat));
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [startNote, setStartNote] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const refusalId = useId();
+  const startNoteId = useId();
   const noteId = useId();
   const hasNote = note !== undefined && note !== "";
-  const describedBy = [hasNote ? noteId : null, refusal === null ? null : refusalId].filter((id) => id !== null).join(" ");
+  const describedBy = [hasNote ? noteId : null, refusal === null ? null : refusalId, startNote === null ? null : startNoteId].filter((id) => id !== null).join(" ");
 
   const mounted = useRef(true);
   useEffect(() => {
@@ -154,6 +160,7 @@ export function DownloadButton({
     inFlight.current = true;
     setPhase({ kind: "starting" });
     setRefusal(null);
+    setStartNote(null);
     setAnnouncement("");
     let started: DownloadStart;
     try {
@@ -170,7 +177,9 @@ export function DownloadButton({
       setOpen(true);
       return;
     }
-    setOpen(false);
+    // A note (something asked for is left out) keeps the dialog open to say so; the file goes ahead.
+    if (started.note !== undefined && started.note !== "") setStartNote(started.note);
+    else setOpen(false);
     if (started.kind === "ready") {
       saveFile(started.url, started.fileName);
       setPhase({ kind: "idle" });
@@ -224,6 +233,7 @@ export function DownloadButton({
           if (busy) return;
           const show = () => {
             setRefusal(null);
+            setStartNote(null);
             setTicked(defaultTicked(currentFormat));
             setOpen(true);
           };
@@ -300,6 +310,7 @@ export function DownloadButton({
                   const on = event.currentTarget.checked;
                   setTicked((current) => (on ? inOrder([...current, id]) : current.filter((f) => f !== id)));
                   setRefusal(null);
+                  setStartNote(null);
                 }}
                 className="size-4 shrink-0 accent-foreground-strong"
               />
@@ -320,6 +331,11 @@ export function DownloadButton({
         {hasNote && (
           <p id={noteId} className="mt-3 font-label text-sm text-foreground-muted">
             {note}
+          </p>
+        )}
+        {startNote !== null && (
+          <p id={startNoteId} role="status" className="mt-3 font-label text-sm text-foreground-strong">
+            {startNote}
           </p>
         )}
         {refusal !== null && (

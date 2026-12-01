@@ -2,13 +2,14 @@ import type { CaseClientInfo, CaseStudy, CaseStudyRevision } from "@/modules/cas
 import type { CaseStudyDocument, Page } from "@/modules/generation";
 import type { DetailsForm } from "@/modules/material";
 import { brandPageCount } from "@/modules/rendering/brand/pages";
-import { applyCollectionEdits, type CollectionEditSet } from "@/modules/rendering/collection-edits";
+import { applyCollectionEdits, applySummaryEdits, type CollectionEditSet } from "@/modules/rendering/collection-edits";
 import { composeParts, type ComposePart } from "@/modules/rendering/compose";
-import { bundleHash, collectionHash, contentHash, packHash } from "@/modules/rendering/application/content-hash";
+import { bundleHash, collectionHash, collectionPostHash, contentHash, packHash } from "@/modules/rendering/application/content-hash";
 import {
   bundleEntryName,
   collectionFileName,
   NOT_APPROVED,
+  POST_NOT_READY,
   type ExportCollection,
   type ExportFormatId,
   type ExportPart,
@@ -18,6 +19,7 @@ import {
 } from "@/modules/rendering/domain/export";
 import { formatNotInRevision, requireFormat } from "@/modules/rendering/domain/formats";
 import type { BoundValues } from "@/modules/rendering/templates/types";
+import { log } from "@/shared/log";
 import { err, ok, type Result } from "@/shared/result";
 
 /** The reads an export starts from, through the case-study and material modules' index (wired in `server.ts` and `worker.ts`). */
@@ -178,6 +180,13 @@ export interface ExportDrawing {
   name: string;
   /** The first part's client (a case's or a pack's only one); each part draws its own client's logo and files. */
   client: { id: string; logoId: string | null };
+  /**
+   * A collection's Carosello (owner, 2026-12-01): its summary post's pages, with the collection's
+   * edits laid over and its hidden pages left out, drawn by the post's template with no bound
+   * values instead of `parts` (then empty). Its images are the files of `caseIds`, the cases the
+   * post was written from.
+   */
+  summary?: { template: string; pages: readonly Page[]; caseIds: readonly string[] };
 }
 
 /** A case's source as a drawing: its one part, all its pages. */
@@ -391,7 +400,33 @@ export interface CollectionSourceDeps extends ExportSourceDeps {
    * texts, hidden pages and page orders, keyed `case:{caseId}` / `client_intro:{clientId}`.
    */
   getCollectionEdits(collectionId: string): Promise<Result<CollectionEditSet>>;
+  /**
+   * The collection's summary post (`collection.getCollectionPost`, owner 2026-12-01): its status,
+   * document, the case ids it was written from and when; null when it has none.
+   */
+  getCollectionPost(collectionId: string): Promise<Result<CollectionPostRead | null>>;
 }
+
+/** A collection's summary post as an export reads it. */
+export interface CollectionPostRead {
+  status: "generating" | "ready" | "failed";
+  /** Its document (kind `collection_post`); null until one is written, or when it can't be read. */
+  doc: CaseStudyDocument | null;
+  /** The cases it was written from (any order): its images are theirs. */
+  caseIds: readonly string[];
+  /** When it was written (ISO); null until it is. */
+  writtenAt: string | null;
+}
+
+/** The formats a collection draws from its summary post instead of its cases' pages (owner, 2026-12-01; Video doesn't export). */
+export const SUMMARY_EXPORT_FORMATS: readonly ExportFormatId[] = ["carosello_1_1"];
+const isSummaryFormat = (format: ExportFormatId) => SUMMARY_EXPORT_FORMATS.includes(format);
+
+/** The collection's summary post part key, as its edits are keyed: `summary:{collectionId}`. */
+export const summaryPartKeyOf = (collectionId: string) => `summary:${collectionId.toLowerCase()}`;
+
+export const postNotReady = (collectionId: string) =>
+  err({ code: POST_NOT_READY, message: "The collection's post is not ready yet.", details: { collectionId } });
 
 export const collectionNotApproved = (collectionId: string) =>
   err({ code: NOT_APPROVED, message: "This collection has no approved case to export.", details: { collectionId } });
@@ -481,6 +516,8 @@ export async function readCollectionParts(deps: CollectionSourceDeps, collection
 export interface CollectionSource extends CollectionParts {
   /** One per format, in the order given (a skipped format left out). */
   drawings: ExportDrawing[];
+  /** The summary formats left out because the post isn't ready (`leaveOutUnreadyPost`, `skipMissingFormats`). */
+  leftOut: ExportFormatId[];
 }
 
 /**
@@ -493,16 +530,49 @@ export interface CollectionSource extends CollectionParts {
  * approved revision and bound values. Errors: as `readCollectionParts`, and
  * `FORMAT_NOT_IN_REVISION` when any part has no pages in a format (with `skipMissingFormats`
  * that format is left out of `drawings` instead), the other reads'.
+ *
+ * Owner, 2026-12-01: Carosello (`SUMMARY_EXPORT_FORMATS`) draws the collection's summary post
+ * instead (its cover, themes and Chiusura), with the collection's `summary` edits laid over by
+ * the editor's rule (`applySummaryEdits`); its hash is `collectionPostHash`. While the post isn't
+ * ready (generating, failed or missing) it is `POST_NOT_READY`; with `skipMissingFormats` or
+ * `leaveOutUnreadyPost` it is left out instead (`leftOut`). Presentazione is unchanged.
  */
 export async function readCollectionSources(
   deps: CollectionSourceDeps,
   collectionId: string,
   formats: readonly ExportFormatId[],
-  options: { skipMissingFormats?: boolean } = {},
+  options: { skipMissingFormats?: boolean; leaveOutUnreadyPost?: boolean } = {},
 ): Promise<Result<CollectionSource>> {
   const read = await readCollectionParts(deps, collectionId);
   if (!read.ok) return read;
   const parts = read.value;
+
+  // The summary post, read only when a format draws it.
+  let post: (CollectionPostRead & { doc: CaseStudyDocument }) | null = null;
+  const leftOut: ExportFormatId[] = [];
+  if (formats.some(isSummaryFormat)) {
+    const found = await deps.getCollectionPost(parts.collection.id);
+    const mayLeaveOut = options.skipMissingFormats === true || options.leaveOutUnreadyPost === true;
+    // A failed post read, when leaving out is allowed, counts as not ready: the other formats go on.
+    if (!found.ok && !mayLeaveOut) return found;
+    if (!found.ok) log.warn(`collection post not read: ${found.error.code}`, { collectionId: parts.collection.id });
+    const ready = found.ok && found.value !== null && found.value.status === "ready" && found.value.doc !== null;
+    if (ready) post = found.value as CollectionPostRead & { doc: CaseStudyDocument };
+    else if (mayLeaveOut) leftOut.push(...formats.filter(isSummaryFormat));
+    else return postNotReady(parts.collection.id);
+  }
+  const summaryPages = (format: ExportFormatId): readonly Page[] => {
+    if (post === null) return [];
+    const formatsOfPost = post.doc.formats as Record<string, { pages: readonly Page[] } | undefined>;
+    return Object.hasOwn(formatsOfPost, format) ? (formatsOfPost[format]?.pages ?? []) : [];
+  };
+  // A ready post with no pages in a format is a format it can't draw.
+  for (const format of formats.filter(isSummaryFormat)) {
+    if (post === null || summaryPages(format).length > 0) continue;
+    if (options.skipMissingFormats === true || options.leaveOutUnreadyPost === true) leftOut.push(format);
+    else return err(formatNotInRevision(format));
+  }
+  const asked = formats.filter((format) => !leftOut.includes(format));
 
   // With `skipMissingFormats` (the status read), a format some part has no pages in is left out
   // instead of failing the read: every format's hash comes from this one read.
@@ -511,25 +581,47 @@ export async function readCollectionSources(
     const entry = requireFormat(revision, format);
     return entry.ok && entry.value.pages.length > 0;
   };
-  const drawn = options.skipMissingFormats === true ? formats.filter((format) => revisions.every((r) => hasPages(r, format))) : formats;
+  const drawn =
+    options.skipMissingFormats === true ? asked.filter((format) => isSummaryFormat(format) || revisions.every((r) => hasPages(r, format))) : asked;
+  // The formats drawn from the cases' pages; a summary format draws the post.
+  const caseFormats = drawn.filter((format) => !isSummaryFormat(format));
 
   const perGroup: ExportSource[][][] = [];
   for (const group of parts.groups) {
     const cases: ExportSource[][] = [];
     for (const { caseStudy, revision } of group.cases) {
-      const sources = await sourcesOf(deps, caseStudy, revision, drawn);
+      const sources = await sourcesOf(deps, caseStudy, revision, caseFormats);
       if (!sources.ok) return sources;
       cases.push(sources.value);
     }
     if (group.intro !== null) {
-      for (const format of drawn) {
+      for (const format of caseFormats) {
         if (!hasPages(group.intro.revision, format)) return err(formatNotInRevision(format));
       }
     }
     perGroup.push(cases);
   }
 
-  const drawings = drawn.map((format, f): ExportDrawing => {
+  const first = parts.groups[0].cases[0];
+  const firstClient = { id: first.caseStudy.client.id, logoId: null };
+  const summaryDrawing = (format: ExportFormatId, ready: CollectionPostRead & { doc: CaseStudyDocument }): ExportDrawing => {
+    const applied = applySummaryEdits(summaryPages(format), summaryPartKeyOf(parts.collection.id), format, parts.edits);
+    return {
+      format,
+      parts: [],
+      pack: false,
+      summary: { template: ready.doc.template, pages: applied.shown, caseIds: [...ready.caseIds] },
+      pageCount: applied.shown.length,
+      contentHash: collectionPostHash(parts.collection, { writtenAt: ready.writtenAt, doc: ready.doc, caseIds: ready.caseIds }, format, applied.effective),
+      code: "",
+      name: collectionFileName(parts.collection.name),
+      client: firstClient,
+    };
+  };
+
+  const drawings = drawn.map((format): ExportDrawing => {
+    if (isSummaryFormat(format)) return summaryDrawing(format, post!);
+    const f = caseFormats.indexOf(format);
     const drawParts = parts.groups.flatMap((group, g): DrawPart[] => {
       const cases = perGroup[g].map((sources): DrawPart => {
         const source = sources[f];
@@ -577,5 +669,5 @@ export async function readCollectionSources(
       client: { id: first.clientId, logoId: first.content.client.logoId },
     };
   });
-  return ok({ ...parts, drawings });
+  return ok({ ...parts, drawings, leftOut });
 }
