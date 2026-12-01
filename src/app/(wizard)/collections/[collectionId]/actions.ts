@@ -137,6 +137,21 @@ export async function setCollectionPageOrder(input: unknown): Promise<ActionResu
 }
 
 /**
+ * **Rigenera post**, **Riprova** and **Scrivi il post** (owner, 2026-12-01): a new summary post
+ * for Video and Carosello, written in the background from the collection's cases and tags; its
+ * text edits are dropped. Input `{ collectionId, expectedVersion }`. Every role. 403 `FORBIDDEN`;
+ * 400 `INVALID_INPUT`; 404 `COLLECTION_NOT_FOUND`; 409 `STALE_COLLECTION`.
+ */
+export async function regenerateCollectionPost(input: unknown): Promise<ActionResult<collection.CollectionPostRequestWrite>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "manage collections");
+  if (!decision.ok) return failure(decision.error);
+  const done = await collection.requestCollectionPost(actor.value, input);
+  return done.ok ? { ok: true, value: done.value } : failure(done.error);
+}
+
+/**
  * **Esporta** on a collection (Story 5.10b): input `{ collectionId, formats }`. Builds the
  * collection's file from live approved revisions, per client group in its order (a client's
  * approved intro and closing wrap its cases only with 2 or more of them; a "Non disponibile" case

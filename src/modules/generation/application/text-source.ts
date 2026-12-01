@@ -1,4 +1,6 @@
 import { clientIntroTestTexts, type ClientDraftTexts } from "@/modules/generation/application/client-intro-draft";
+import { collectionPostTestTexts, type CollectionPostSource } from "@/modules/generation/application/collection-post-draft";
+import type { CollectionPostTexts } from "@/modules/generation/ports/collection-post-writer";
 import { sameInEveryFormat, testDraftTexts, type FormatDraftTexts, type TestDraftForm } from "@/modules/generation/application/test-draft";
 import { ok, type Result } from "@/shared/result";
 
@@ -85,4 +87,17 @@ export const clientTestTextSource: ClientTextSource = {
       texts: clientIntroTestTexts({ description: client.description, context: client.brief.context }),
       meta: { model: null, fellBack: false, promptVersion: null },
     }),
+};
+
+/**
+ * The seam between a collection post's generate job and whatever writes its texts (owner,
+ * 2026-12-01): the AI when `ANTHROPIC_API_KEY` is set, else the marked test text.
+ */
+export interface CollectionPostTextSource {
+  texts(input: CollectionPostSource): Promise<Result<{ texts: CollectionPostTexts; meta: TextSourceMeta }, TextSourceError>>;
+}
+
+/** The default collection post text source: test texts marked "[bozza di prova]". No LLM. */
+export const collectionPostTestTextSource: CollectionPostTextSource = {
+  texts: async (source) => ok({ texts: collectionPostTestTexts(source), meta: { model: null, fellBack: false, promptVersion: null } }),
 };

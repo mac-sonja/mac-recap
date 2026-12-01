@@ -5,6 +5,7 @@ import { BRAND_TEMPLATE } from "@/modules/rendering/brand/pages";
 import { isFormatId, type FormatId } from "@/modules/rendering/domain/formats";
 import { macCaseV1 } from "@/modules/rendering/templates/mac-case/v1";
 import { macClientV1 } from "@/modules/rendering/templates/mac-client/v1";
+import { macCollectionV1, MAX_THEMES, TEXT_LIMITS } from "@/modules/rendering/templates/mac-collection/v1";
 import type { DefaultPage, Layout, RenderInput, TemplateContext, TemplateVersion } from "@/modules/rendering/templates/types";
 
 /**
@@ -16,6 +17,7 @@ import type { DefaultPage, Layout, RenderInput, TemplateContext, TemplateVersion
 export const templates: Readonly<Record<string, TemplateVersion>> = Object.freeze({
   [macCaseV1.ref]: macCaseV1,
   [macClientV1.ref]: macClientV1,
+  [macCollectionV1.ref]: macCollectionV1,
 });
 
 /** The template a new case history is built from. */
@@ -23,6 +25,14 @@ export const CASE_TEMPLATE = macCaseV1.ref;
 
 /** The template a new client intro is built from (Story 3.11: a placeholder until mac-client@2). */
 export const CLIENT_TEMPLATE = macClientV1.ref;
+
+/** The template a collection's summary post is built from (owner, 2026-12-01). */
+export const COLLECTION_TEMPLATE = macCollectionV1.ref;
+
+/** The longest each text of a collection's post may be, in characters (`COLLECTION_TEMPLATE`'s boxes). */
+export const COLLECTION_TEXT_LIMITS = TEXT_LIMITS;
+/** A collection's post has at most this many themes. */
+export const COLLECTION_MAX_THEMES = MAX_THEMES;
 
 const templateOf = (ref: string): TemplateVersion | undefined => (Object.hasOwn(templates, ref) ? templates[ref] : undefined);
 
@@ -68,9 +78,10 @@ export function renderFormat(template: string, formatId: FormatId, input: Render
   return found.render(formatId, input);
 }
 
-export { CLIENT_TEMPLATE_TEXT_KEYS, TEMPLATE_TEXT_KEYS } from "@/modules/rendering/templates/types";
+export { CLIENT_TEMPLATE_TEXT_KEYS, COLLECTION_TEMPLATE_TEXT_KEYS, TEMPLATE_TEXT_KEYS } from "@/modules/rendering/templates/types";
 export type {
   ClientTemplateTextKey,
+  CollectionTemplateTextKey,
   BoundResult,
   BoundTestimonial,
   BoundValues,

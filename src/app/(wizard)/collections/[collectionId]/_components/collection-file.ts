@@ -66,10 +66,58 @@ export interface ViewEdits {
 export const NO_EDITS: ViewEdits = { texts: [], hidden: [], orders: [] };
 
 /** The part a part key names, as the actions take it. */
-export function partOfKey(partKey: PartKey): { kind: "case" | "client_intro" | "brand"; id: string } {
+export function partOfKey(partKey: PartKey): { kind: "case" | "client_intro" | "brand" | "summary"; id: string } {
   const at = partKey.indexOf(":");
   const kind = partKey.slice(0, at);
-  return { kind: kind === "client_intro" || kind === "brand" ? kind : "case", id: partKey.slice(at + 1) };
+  return { kind: kind === "client_intro" || kind === "brand" || kind === "summary" ? kind : "case", id: partKey.slice(at + 1) };
+}
+
+/** The collection's summary post as a part: `summary:{collectionId}`. */
+export const summaryPartKey = (collectionId: string): PartKey => `summary:${collectionId.toLowerCase()}`;
+
+/** The formats that show the collection's summary post instead of the cases' pages (owner, 2026-12-01). */
+export const SUMMARY_FORMATS: readonly FormatId[] = ["carosello_1_1", "video_9_16"];
+export const showsSummary = (formatId: FormatId) => SUMMARY_FORMATS.includes(formatId);
+
+/** The collection's summary post as its page reads it. */
+export interface ViewPost {
+  /** `missing`: a collection made before posts, with none yet. */
+  status: "generating" | "ready" | "failed" | "missing";
+  /** Its pages as a part; null until a post is ready. */
+  part: PartPages | null;
+  /** What it was written from: the collection's case ids and tags then; null until one is written. */
+  source: { caseIds: readonly string[]; tags: { businessLines: readonly string[]; industries: readonly string[] } } | null;
+  /** When the current post was asked for (ISO); a post `generating` for longer than `POST_GENERATING_LIMIT_MS` shows as failed. */
+  requestedAt?: string;
+}
+
+/** A post still `generating` this long after it was asked for counts as failed (its job lost): the page stops polling and offers **Riprova**. */
+export const POST_GENERATING_LIMIT_MS = 10 * 60 * 1000;
+
+/** The status the page shows: a `generating` post asked for over `POST_GENERATING_LIMIT_MS` before `now` is `failed`. */
+export function shownPostStatus(post: ViewPost, now: number): ViewPost["status"] {
+  if (post.status !== "generating" || post.requestedAt === undefined) return post.status;
+  const at = Date.parse(post.requestedAt);
+  return Number.isFinite(at) && now - at > POST_GENERATING_LIMIT_MS ? "failed" : "generating";
+}
+
+export const NO_POST: ViewPost = { status: "missing", part: null, source: null };
+
+const sameSet = (a: readonly string[], b: readonly string[]) => {
+  const left = new Set(a.map((x) => x.toLowerCase()));
+  const right = new Set(b.map((x) => x.toLowerCase()));
+  return left.size === right.size && [...left].every((x) => right.has(x));
+};
+
+/** Whether a ready post was written before the collection's cases or tags changed (any order of cases is the same post). */
+export function isPostStale(post: ViewPost, groups: readonly CollectionGroup[], tags: { businessLines: readonly string[]; industries: readonly string[] }): boolean {
+  if (post.status !== "ready" || post.source === null) return false;
+  const caseIds = groups.flatMap((g) => g.cases.map((c) => c.caseId));
+  return (
+    !sameSet(post.source.caseIds, caseIds) ||
+    !sameSet(post.source.tags.businessLines, tags.businessLines) ||
+    !sameSet(post.source.tags.industries, tags.industries)
+  );
 }
 
 /** A document's pages as the canvas draws them: its template, every format's pages, its bound values. */
@@ -121,9 +169,9 @@ export interface SegmentEntry {
 
 /** One run of the collection's pages in a format: MAC's intro or outro, a client's intro or closing, a case, or a case with no pages any more. */
 export interface ViewSegment {
-  /** Unique in the collection: `brand_intro`, `client_intro:{clientId}`, `case:{caseId}`, `client_closing:{clientId}`, `brand_outro`. */
+  /** Unique in the collection: `brand_intro`, `client_intro:{clientId}`, `case:{caseId}`, `client_closing:{clientId}`, `brand_outro`, `summary`. */
   key: string;
-  kind: "brand_intro" | "intro" | "case" | "closing" | "unavailable" | "brand_outro";
+  kind: "brand_intro" | "intro" | "case" | "closing" | "unavailable" | "brand_outro" | "summary";
   /** The client's id; `""` for MAC's pages. */
   clientId: string;
   caseId?: string;
@@ -200,8 +248,18 @@ const docOf = (part: PartPages, kind: "case_history" | "client_intro"): CaseStud
  * whole. Groups are given already grouped by client, so the order stays the collection's. A case
  * with no approved revision gets an empty `unavailable` segment where it sits. In Presentazione
  * MAC's intro opens the file and its outro closes it (part `BRAND_PART_KEY`).
+ *
+ * With `summary` (owner, 2026-12-01), Video and Carosello show the collection's summary post
+ * instead: one `summary` run of its pages with the collection's edits laid over (its order and
+ * words; its hidden pages left out, never all of them), or nothing while no post is ready.
  */
-export function collectionSegments(groups: readonly CollectionGroup[], formatId: FormatId, edits: ViewEdits = NO_EDITS): ViewSegment[] {
+export function collectionSegments(
+  groups: readonly CollectionGroup[],
+  formatId: FormatId,
+  edits: ViewEdits = NO_EDITS,
+  summary?: { partKey: PartKey; part: PartPages | null },
+): ViewSegment[] {
+  if (summary !== undefined && showsSummary(formatId)) return summarySegments(summary.partKey, summary.part, formatId, edits);
   const parts: ComposePart[] = [];
   for (const group of groups) {
     if (group.intro !== null) parts.push({ kind: "client_intro", clientId: group.clientId, doc: docOf(group.intro, "client_intro"), assets: {}, values: group.intro.values });
@@ -261,6 +319,31 @@ export function collectionSegments(groups: readonly CollectionGroup[], formatId:
   return out;
 }
 
+/** The summary post's run in a format (Video, Carosello): its pages in the collection's order and with its words, the hidden ones in its entries only. */
+function summarySegments(partKey: PartKey, part: PartPages | null, formatId: FormatId, edits: ViewEdits): ViewSegment[] {
+  const original = part?.formats[formatId] ?? [];
+  if (part === null || original.length === 0) return [];
+  const key = "summary";
+  const pages = orderedPages(original, partKey, formatId, edits).map((p) => withWords(p, pageTextEdits(edits, partKey, formatId, p.pageKey)));
+  const own = normalisePartKey(partKey);
+  const hiddenKeys = new Set(edits.hidden.filter((h) => h.formatId === formatId && normalisePartKey(h.partKey) === own).map((h) => h.pageKey));
+  // A part never shows no page: when every page is hidden, its hides are ignored.
+  const hidden = pages.every((p) => hiddenKeys.has(p.pageKey)) ? new Set<string>() : hiddenKeys;
+  const entries = pages.map((p) => ({ page: prefixed(p, key), pageKey: p.pageKey, hidden: hidden.has(p.pageKey) }));
+  return [
+    {
+      key,
+      kind: "summary",
+      clientId: "",
+      template: part.template,
+      values: part.values,
+      pages: entries.filter((e) => !e.hidden).map((e) => e.page),
+      partKey,
+      entries,
+    },
+  ];
+}
+
 /**
  * Typed words as the collection keeps them (the module normalises the same way): no-break spaces
  * as plain spaces, no trailing spaces or line breaks.
@@ -299,10 +382,14 @@ export const groupOfCase = (groups: readonly CollectionGroup[], caseId: string) 
 export const matchesTags = (candidate: CollectionCandidate, tags: { businessLines: readonly string[]; industries: readonly string[] }) =>
   candidate.businessLines.some((line) => tags.businessLines.includes(line)) || (candidate.industry !== null && tags.industries.includes(candidate.industry));
 
-/** The original pages of a part, by its key (a case's live revision, its client's intro document, or MAC's pages); undefined when it has none. */
-export function partPagesOf(groups: readonly CollectionGroup[], partKey: PartKey): PartPages | undefined {
+/**
+ * The original pages of a part, by its key (a case's live revision, its client's intro document,
+ * MAC's pages, or the summary post `summary` when given); undefined when it has none.
+ */
+export function partPagesOf(groups: readonly CollectionGroup[], partKey: PartKey, summary?: PartPages | null): PartPages | undefined {
   const { kind, id } = partOfKey(partKey);
   if (kind === "brand") return partKey === BRAND_PART_KEY ? BRAND_PART : undefined;
+  if (kind === "summary") return summary ?? undefined;
   for (const group of groups) {
     if (kind === "client_intro" && group.clientId === id) return group.intro ?? undefined;
     const found = kind === "case" ? group.cases.find((c) => c.caseId === id) : undefined;
@@ -312,8 +399,15 @@ export function partPagesOf(groups: readonly CollectionGroup[], partKey: PartKey
 }
 
 /** A free text's original words: what its part's live approved page says now; null when it isn't there any more. */
-export function originalText(groups: readonly CollectionGroup[], partKey: PartKey, formatId: FormatId, pageKey: string, elementId: string): string | null {
-  const page = partPagesOf(groups, partKey)?.formats[formatId]?.find((p) => p.pageKey === pageKey);
+export function originalText(
+  groups: readonly CollectionGroup[],
+  partKey: PartKey,
+  formatId: FormatId,
+  pageKey: string,
+  elementId: string,
+  summary?: PartPages | null,
+): string | null {
+  const page = partPagesOf(groups, partKey, summary)?.formats[formatId]?.find((p) => p.pageKey === pageKey);
   return page === undefined ? null : freeTextIn(page, elementId);
 }
 

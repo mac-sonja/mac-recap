@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShellActor } from "@/app/_lib/surface";
 import type { CaseClientInfo, CaseStudyRevision, ClientDetail, ListedCaseStudy } from "@/modules/case-study";
 import type { CollectionDetail } from "@/modules/collection";
-import { caseHistoryV2 } from "@/modules/generation";
+import { buildCollectionPostDocument, caseHistoryV2 } from "@/modules/generation";
 import { FORMAT_IDS } from "@/modules/rendering";
 import { err, ok } from "@/shared/result";
 import type { CollectionViewProps } from "./_components/collection-view";
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   requireSurface: vi.fn(),
   getCollection: vi.fn(),
   getCollectionEdits: vi.fn(),
+  getCollectionPost: vi.fn(),
   getClient: vi.fn(),
   getClientIntro: vi.fn(),
   getLiveRevision: vi.fn(),
@@ -42,10 +43,11 @@ vi.mock("./actions", () => ({
   restoreCollectionText: vi.fn(),
   setCollectionPageHidden: vi.fn(),
   setCollectionPageOrder: vi.fn(),
+  regenerateCollectionPost: vi.fn(),
 }));
 vi.mock("@/modules/collection", async () => {
   const actual = await vi.importActual<typeof import("@/modules/collection")>("@/modules/collection");
-  return { groupsOf: actual.groupsOf, getCollection: mocks.getCollection, getCollectionEdits: mocks.getCollectionEdits };
+  return { groupsOf: actual.groupsOf, getCollection: mocks.getCollection, getCollectionEdits: mocks.getCollectionEdits, getCollectionPost: mocks.getCollectionPost };
 });
 vi.mock("@/modules/case-study", async () => {
   const actual = await vi.importActual<typeof import("@/modules/case-study")>("@/modules/case-study");
@@ -111,6 +113,7 @@ beforeEach(() => {
   mocks.getDetailsForm.mockResolvedValue(ok({ context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" }));
   mocks.listAssets.mockResolvedValue(ok([]));
   mocks.getCollectionEdits.mockResolvedValue(ok({ textEdits: [], hiddenPages: [], pageOrders: [] }));
+  mocks.getCollectionPost.mockResolvedValue(ok(null));
 });
 
 describe("CollectionPage (Story 5.10a)", () => {
@@ -196,6 +199,27 @@ describe("CollectionPage (Story 5.10a)", () => {
       orders: [{ partKey: "case:a1", formatId: "carosello_1_1", pageKeys: ["b", "a"] }],
     });
     mocks.getCollectionEdits.mockResolvedValue(err({ code: "COLLECTION_LOOKUP_FAILED", message: "m" }));
+    await expect(CollectionPage({ params: params() })).rejects.toThrow("COLLECTION_LOOKUP_FAILED");
+  });
+
+  it("loads the collection's summary post (owner, 2026-12-01): its pages when ready, its status otherwise", async () => {
+    mocks.getCollection.mockResolvedValue(ok(detail([{ case: listed("a1", CLIENT_A, "a1"), revision: revision() }])));
+    expect((await props()).post).toEqual({ status: "missing", part: null, source: null });
+    let n = 0;
+    const doc = buildCollectionPostDocument({
+      texts: { title: "T", subtitle: "S", themes: [{ label: "Branding", head: "H", body: "B" }, { label: "Moda", head: "H2", body: "B2" }] },
+      images: [],
+      newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`,
+    });
+    const source = { caseIds: ["a1"], tags: { businessLines: ["branding"], industries: ["moda"] } };
+    const base = { model: null, promptVersion: null, errorCode: null, requestedAt: "2026-12-01T10:00:00Z" };
+    mocks.getCollectionPost.mockResolvedValue(ok({ ...base, status: "ready", doc, source, writtenAt: "2026-12-01T10:01:00Z" }));
+    const ready = (await props()).post;
+    expect(ready).toMatchObject({ status: "ready", source });
+    expect(ready.part?.formats.carosello_1_1.map((p) => p.pageKey)).toEqual(["intro", "theme-1", "theme-2", "closing"]);
+    mocks.getCollectionPost.mockResolvedValue(ok({ ...base, status: "generating", doc: null, source: { caseIds: [], tags: { businessLines: [], industries: [] } }, writtenAt: null }));
+    expect((await props()).post).toEqual({ status: "generating", part: null, source: null, requestedAt: "2026-12-01T10:00:00Z" });
+    mocks.getCollectionPost.mockResolvedValue(err({ code: "COLLECTION_LOOKUP_FAILED", message: "m" }));
     await expect(CollectionPage({ params: params() })).rejects.toThrow("COLLECTION_LOOKUP_FAILED");
   });
 });

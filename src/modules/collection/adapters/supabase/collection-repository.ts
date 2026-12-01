@@ -1,5 +1,6 @@
 import type { CollectionTags, StoredCollection } from "@/modules/collection/domain/collection";
 import type { CollectionPartKind, StoredCollectionEdits } from "@/modules/collection/domain/edits";
+import { COLLECTION_POST_STATUSES, type CollectionPostStatus } from "@/modules/collection/domain/post";
 import type { CollectionRepository } from "@/modules/collection/ports/collection-repository";
 import { log } from "@/shared/log";
 import { err, ok, type AppError, type Result } from "@/shared/result";
@@ -14,6 +15,7 @@ const REFUSALS: Readonly<Record<string, Omit<AppError, "details">>> = {
   COLLECTION_NOT_FOUND: { code: "COLLECTION_NOT_FOUND", message: "No collection with this id." },
   STALE_COLLECTION: { code: "STALE_COLLECTION", message: "The collection changed meanwhile." },
   CASE_NOT_COLLECTABLE: { code: "CASE_NOT_COLLECTABLE", message: "Only approved, non-deleted cases can be added to a collection." },
+  STALE_POST: { code: "STALE_POST", message: "A newer post was asked for meanwhile." },
 };
 
 /** The refusal behind a write error, with the failing field when the function named it; null for any other failure. */
@@ -71,7 +73,10 @@ const writeFailed = (what: string, details: { collectionId?: string; actorId?: s
   details,
 });
 
-const partKindOf = (kind: string): CollectionPartKind => (kind === "client_intro" ? "client_intro" : kind === "brand" ? "brand" : "case");
+const partKindOf = (kind: string): CollectionPartKind =>
+  kind === "client_intro" ? "client_intro" : kind === "brand" ? "brand" : kind === "summary" ? "summary" : "case";
+
+const postStatusOf = (status: string): CollectionPostStatus => ((COLLECTION_POST_STATUSES as readonly string[]).includes(status) ? (status as CollectionPostStatus) : "failed");
 
 export function createSupabaseCollectionRepository(
   client: () => ReturnType<typeof createSupabaseAdminClient> = createSupabaseAdminClient,
@@ -285,6 +290,70 @@ export function createSupabaseCollectionRepository(
       const done = await write(
         "export event",
         client().rpc("record_collection_exported", { p_collection_id: id, p_actor_id: actorId, p_export_id: exportId, p_format: format }),
+        { collectionId: id },
+        () => true,
+      );
+      return done.ok ? ok(undefined) : done;
+    },
+
+    async post(id) {
+      const { data, error } = await client()
+        .from("collection_post")
+        .select("status, request_id, doc, case_ids, business_lines, industries, model, prompt_version, error_code, requested_at, written_at")
+        .eq("collection_id", id)
+        .maybeSingle();
+      if (error) {
+        log.error(`collection post lookup failed: ${error.code}`, { collectionId: id });
+        return err({ code: "COLLECTION_LOOKUP_FAILED", message: "Could not read the collection's post.", details: { collectionId: id } });
+      }
+      if (data === null) return ok(null);
+      return ok({
+        status: postStatusOf(data.status),
+        requestId: data.request_id,
+        doc: data.doc,
+        caseIds: data.case_ids,
+        tags: { businessLines: data.business_lines, industries: data.industries },
+        model: data.model,
+        promptVersion: data.prompt_version,
+        errorCode: data.error_code,
+        requestedAt: data.requested_at,
+        writtenAt: data.written_at,
+      });
+    },
+
+    requestPost(id, expectedVersion, requestId, actorId) {
+      return write(
+        "post request",
+        client().rpc("request_collection_post", { p_collection_id: id, p_expected_version: expectedVersion, p_request_id: requestId, p_actor_id: actorId }),
+        { collectionId: id },
+        versionOf,
+      );
+    },
+
+    async savePost(id, input, actorId) {
+      const done = await write(
+        "post save",
+        client().rpc("save_collection_post", {
+          p_collection_id: id,
+          p_request_id: input.requestId,
+          p_doc: input.doc as never,
+          p_case_ids: [...input.caseIds],
+          p_business_lines: [...input.tags.businessLines],
+          p_industries: [...input.tags.industries],
+          p_actor_id: actorId,
+          ...(input.model === null ? {} : { p_model: input.model }),
+          ...(input.promptVersion === null ? {} : { p_prompt_version: input.promptVersion }),
+        }),
+        { collectionId: id },
+        () => true,
+      );
+      return done.ok ? ok(undefined) : done;
+    },
+
+    async failPost(id, requestId, code, actorId) {
+      const done = await write(
+        "post failure",
+        client().rpc("fail_collection_post", { p_collection_id: id, p_request_id: requestId, p_error_code: code, p_actor_id: actorId }),
         { collectionId: id },
         () => true,
       );

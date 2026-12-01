@@ -118,6 +118,8 @@ export type { CaseDocumentInput, DraftText, TestDraftForm, TestDraftInput } from
 export {
   clientIntroGenerateJob,
   clientIntroPayloadSchema,
+  collectionPostGenerateJob,
+  collectionPostPayloadSchema,
   GENERATE_SUBJECTS,
   generateInputHash,
   generatePayloadSchema,
@@ -127,6 +129,8 @@ export {
 export type {
   ClientIntroGenerateJob,
   ClientIntroPayload,
+  CollectionPostGenerateJob,
+  CollectionPostPayload,
   GenerateManifest,
   GeneratePayload,
   GenerateSubject,
@@ -138,8 +142,17 @@ export {
   clientIntroTestTexts,
 } from "@/modules/generation/application/client-intro-draft";
 export type { ClientDraftTexts, ClientIntroDraftClient, ClientIntroDraftInput } from "@/modules/generation/application/client-intro-draft";
-export { clientTestTextSource, testDraftTextSource } from "@/modules/generation/application/text-source";
-export type { ClientTextSource, ClientTextSourceInput, TextSource, TextSourceInput } from "@/modules/generation/application/text-source";
+export { clientTestTextSource, collectionPostTestTextSource, testDraftTextSource } from "@/modules/generation/application/text-source";
+export type { ClientTextSource, ClientTextSourceInput, CollectionPostTextSource, TextSource, TextSourceInput } from "@/modules/generation/application/text-source";
+/** A collection's summary post (owner, 2026-12-01): its document builder, test text and image choice (pure; the handler is in `worker.ts`). */
+export {
+  buildCollectionPostDocument,
+  chooseCollectionPostImages,
+  COLLECTION_POST_IMAGES,
+  collectionPostTestTexts,
+} from "@/modules/generation/application/collection-post-draft";
+export type { CollectionPostSource, CollectionPostSourceCase } from "@/modules/generation/application/collection-post-draft";
+export type { CollectionPostTexts, CollectionPostTheme } from "@/modules/generation/ports/collection-post-writer";
 
 /** The uuid prefix of the ids an upgrade gives the template's pages; a 12-digit counter per format follows. */
 export const UPGRADE_ID_PREFIX = "00000000-0000-4000-8000-";

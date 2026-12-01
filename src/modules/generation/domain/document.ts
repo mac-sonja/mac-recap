@@ -19,7 +19,8 @@ import { err, ok, type AppError, type Result } from "@/shared/result";
  */
 export const CURRENT_SCHEMA_VERSION = 2;
 
-export const DOCUMENT_KINDS = ["case_history", "client_intro"] as const;
+/** A case history, a client's intro document, or a collection's summary post (stored with its collection, never as a revision). */
+export const DOCUMENT_KINDS = ["case_history", "client_intro", "collection_post"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 export const CLAIM_ASPECTS = ["technical", "graphic"] as const;

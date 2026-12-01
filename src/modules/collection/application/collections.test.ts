@@ -50,6 +50,10 @@ function setup(collection: StoredCollection | null = stored([A1, A2, B1]), cases
     deleteTextEdit: vi.fn(async (_id: string, expected: number) => ok(expected + 1)),
     setPageHidden: vi.fn(async (_id: string, expected: number) => ok(expected + 1)),
     setPageOrder: vi.fn(async (_id: string, expected: number) => ok(expected + 1)),
+    post: vi.fn(async () => ok(null)),
+    requestPost: vi.fn(async (_id: string, expected: number) => ok(expected + 1)),
+    savePost: vi.fn(async () => ok(undefined)),
+    failPost: vi.fn(async () => ok(undefined)),
   } satisfies CollectionRepository;
   const liveRevision = vi.fn(async (caseId: string) => ok(caseId === A2 ? null : ({ id: `rev-${caseId}` } as unknown as CaseStudyRevision)));
   const useCases = makeCollectionUseCases({

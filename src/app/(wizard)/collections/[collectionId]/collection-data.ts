@@ -1,13 +1,14 @@
 import * as caseStudy from "@/modules/case-study";
 import type { ClientDetail, ClientSector } from "@/modules/case-study";
-import { groupsOf, type CollectionDetail, type CollectionEdits, type CollectionItem } from "@/modules/collection";
+import { groupsOf, type CollectionDetail, type CollectionEdits, type CollectionItem, type CollectionPost } from "@/modules/collection";
+import { NO_BOUND_VALUES } from "@/modules/rendering";
 import * as material from "@/modules/material";
 import type { RenderAsset } from "@/modules/rendering";
 import { log } from "@/shared/log";
 import { ok, type Result } from "@/shared/result";
 import { approvedCandidates } from "@/app/(tool)/collections/_lib/candidates";
 import { boundValuesOf, clientBoundValuesOf, clientRenderAssetsOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
-import type { CollectionCandidate, CollectionCase, CollectionGroup, PartPages, ViewEdits } from "./_components/collection-file";
+import { NO_POST, type CollectionCandidate, type CollectionCase, type CollectionGroup, type PartPages, type ViewEdits, type ViewPost } from "./_components/collection-file";
 
 // Story 5.10a, server only: a collection's groups and pages for its page. Each case is read from
 // its live approved revision (`getLiveRevision`, never a working or superseded one) and each
@@ -138,4 +139,19 @@ export function viewEditsOf(edits: CollectionEdits): ViewEdits {
     hidden: edits.hiddenPages.map(({ part, ...rest }) => ({ partKey: keyOf(part), ...rest })),
     orders: edits.pageOrders.map(({ part, ...rest }) => ({ partKey: keyOf(part), ...rest })),
   };
+}
+
+/**
+ * The collection's summary post as its page reads it (owner, 2026-12-01): its status, its pages
+ * (a ready post's, drawn with no bound values: it reads no client or case field) and what it was
+ * written from. A collection made before posts has none (`missing`).
+ */
+export function viewPostOf(post: CollectionPost | null): ViewPost {
+  if (post === null) return NO_POST;
+  const part: PartPages | null =
+    post.status === "ready" && post.doc !== null
+      ? { template: post.doc.template, formats: pagesOfDocument(post.doc.formats), values: NO_BOUND_VALUES }
+      : null;
+  const written = post.writtenAt !== null && post.doc !== null;
+  return { status: part === null && post.status === "ready" ? "failed" : post.status, part, source: written ? post.source : null, requestedAt: post.requestedAt };
 }

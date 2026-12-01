@@ -3,12 +3,19 @@
 // `collection_event`, and (5.11a) `collection_text_edit`, `collection_hidden_page` and
 // `collection_page_order` (AD-1): nobody else writes them. It reaches cases only through the
 // case-study module's index, and never copies a case: a collection holds case ids, resolved to
-// each case's live approved revision at every read.
+// each case's live approved revision at every read. It also owns `collection_post` (owner,
+// 2026-12-01): each collection's AI-written summary post, written by a `generate` job.
+import { randomUUID } from "node:crypto";
 import type { Actor } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import { createSupabaseCollectionRepository } from "@/modules/collection/adapters/supabase/collection-repository";
 import { makeCollectionUseCases, type CollectionDetail, type CollectionSummary } from "@/modules/collection/application/collections";
 import { makeCollectionEditUseCases, type CollectionEdits, type CollectionEditWrite } from "@/modules/collection/application/edits";
+import { makeCollectionPostUseCases, type CollectionPost, type CollectionPostRequestWrite } from "@/modules/collection/application/post";
+import type { CollectionPostSource } from "@/modules/generation";
+import * as jobs from "@/modules/jobs";
+import { it } from "@/shared/i18n/it";
+import { log } from "@/shared/log";
 import type { CollectionTags, CollectionWrite } from "@/modules/collection/domain/collection";
 import type { Result } from "@/shared/result";
 
@@ -23,6 +30,9 @@ export type { CollectionDetail, CollectionItem, CollectionSummary } from "@/modu
 export { COLLECTION_PART_KINDS, COLLECTION_TEXT_MAX } from "@/modules/collection/domain/edits";
 export type { CollectionPart, CollectionPartKind, StoredHiddenPage, StoredPageOrder } from "@/modules/collection/domain/edits";
 export type { CollectionEdits, CollectionEditWrite, CollectionTextEdit } from "@/modules/collection/application/edits";
+export { COLLECTION_POST_STATUSES } from "@/modules/collection/domain/post";
+export type { CollectionPostStatus } from "@/modules/collection/domain/post";
+export type { CollectionPost, CollectionPostRequestWrite } from "@/modules/collection/application/post";
 
 const collectionUseCases = () =>
   makeCollectionUseCases({
@@ -48,17 +58,38 @@ const collectionEditUseCases = () =>
     liveIntroRevision,
   });
 
+const collectionPostUseCases = () =>
+  makeCollectionPostUseCases({
+    collections: createSupabaseCollectionRepository(),
+    listCases: () => caseStudy.list({}),
+    liveRevision: (caseId) => caseStudy.getLiveRevision({ kind: "case", id: caseId }),
+    listClientIndustries: caseStudy.listClientIndustries,
+    listClientSectors: caseStudy.listClientSectors,
+    businessLineLabel: (line) => (Object.hasOwn(it.businessLines, line) ? it.businessLines[line as keyof typeof it.businessLines] : line),
+    enqueue: (job) => jobs.enqueue(job),
+    newId: randomUUID,
+  });
+
 /**
  * Creates a collection: input `{ name, businessLines, industries, caseIds }` (name trimmed,
  * 1–120 characters; at least one business line from `BUSINESS_LINES` and one industry, a
  * `client_sector` key; 1–200 approved, non-deleted cases, each once, in the order they were
  * selected). Saved in that order with each client's cases gathered where its first selected case
- * was, with one `collection_created` event. Returns `{ collectionId, version, caseIds }`. Call
- * only after `authorize(actor, 'manage collections')`. `INVALID_INPUT` (naming the field),
- * `CASE_NOT_COLLECTABLE`; nothing is written on any error.
+ * was, with one `collection_created` event. Then its summary post is asked for (a `generate`
+ * job; owner, 2026-12-01). Returns `{ collectionId, version, caseIds }`. Call only after
+ * `authorize(actor, 'manage collections')`. `INVALID_INPUT` (naming the field),
+ * `CASE_NOT_COLLECTABLE`; nothing is written on any error. A post that can't be asked for
+ * leaves the collection created without one (logged): its page offers to write it.
  */
-export function createCollection(actor: Actor, input: unknown): Promise<Result<CollectionWrite>> {
-  return collectionUseCases().create(actor, input);
+export async function createCollection(actor: Actor, input: unknown): Promise<Result<CollectionWrite>> {
+  const created = await collectionUseCases().create(actor, input);
+  if (!created.ok) return created;
+  // The request doesn't bump the version: the created collection's version stays the one returned.
+  const requested = await collectionPostUseCases().request(actor, created.value.collectionId, created.value.version);
+  if (!requested.ok) {
+    log.error(`collection post not requested: ${requested.error.code}`, { collectionId: created.value.collectionId });
+  }
+  return created;
 }
 
 /**
@@ -204,4 +235,48 @@ export function setCollectionPageHidden(actor: Actor, input: unknown): Promise<R
  */
 export function setCollectionPageOrder(actor: Actor, input: unknown): Promise<Result<CollectionEditWrite>> {
   return collectionEditUseCases().setPageOrder(actor, input);
+}
+
+/**
+ * The collection's summary post (owner, 2026-12-01): its status (`generating` | `ready` |
+ * `failed`), its document, and the case ids and tags it was written from; null when it has
+ * none yet (a collection made before posts). Call only after `authorize(actor, 'manage
+ * collections')`. `COLLECTION_NOT_FOUND` for a malformed id.
+ */
+export function getCollectionPost(collectionId: unknown): Promise<Result<CollectionPost | null>> {
+  return collectionPostUseCases().getPost(collectionId);
+}
+
+/**
+ * **Rigenera post** / **Riprova**: input `{ collectionId, expectedVersion }`, a compare-and-set
+ * on the version (not bumped). The post becomes `generating` (its text edits dropped) and a
+ * `generate` job is queued; a job that can't be queued leaves it `failed`. Returns
+ * `{ collectionId, version }`.
+ * Call only after `authorize(actor, 'manage collections')`. `INVALID_INPUT`,
+ * `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
+ */
+export function requestCollectionPost(actor: Actor, input: unknown): Promise<Result<CollectionPostRequestWrite>> {
+  return collectionPostUseCases().requestPost(actor, input);
+}
+
+/**
+ * Worker only (the `generate` job): what a collection's post is written from, text only.
+ * `COLLECTION_NOT_FOUND`.
+ */
+export function getCollectionPostSource(collectionId: string): Promise<Result<CollectionPostSource>> {
+  return collectionPostUseCases().getSource(collectionId);
+}
+
+/**
+ * Worker only (the `generate` job, as the system actor): writes the post of a request. Input
+ * `{ collectionId, requestId, doc, caseIds, tags, model, promptVersion }`. `INVALID_INPUT`,
+ * `COLLECTION_NOT_FOUND`, `STALE_POST` (a newer request took its place).
+ */
+export function saveCollectionPost(actor: Actor, input: unknown): Promise<Result<void>> {
+  return collectionPostUseCases().savePost(actor, input);
+}
+
+/** Worker only: marks the post of a request failed. Input `{ collectionId, requestId, code }`. `INVALID_INPUT`. */
+export function failCollectionPost(actor: Actor, input: unknown): Promise<Result<void>> {
+  return collectionPostUseCases().failPost(actor, input);
 }

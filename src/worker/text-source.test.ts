@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/modules/access";
-import { clientTestTextSource, testDraftTextSource, TEST_DRAFT_MARKER } from "@/modules/generation";
-import { generateHandler, workerClientTextSource, workerTextSource } from "@/modules/generation/worker";
+import { clientTestTextSource, collectionPostTestTextSource, testDraftTextSource, TEST_DRAFT_MARKER } from "@/modules/generation";
+import { generateHandler, workerClientTextSource, workerCollectionPostTextSource, workerTextSource } from "@/modules/generation/worker";
 import { ok } from "@/shared/result";
 
 // The worker reads ANTHROPIC_API_KEY through getEnv on its first job: set it here, and stand
@@ -13,6 +13,8 @@ vi.mock("@/shared/env", async (importOriginal) => ({
 }));
 const write = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/generation/adapters/anthropic/client-intro-writer", () => ({ createAnthropicClientIntroWriter: () => ({ write }) }));
+const writePost = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/generation/adapters/anthropic/collection-post-writer", () => ({ createAnthropicCollectionPostWriter: () => ({ write: writePost }) }));
 
 describe("the worker's text source (Story 3.6)", () => {
   it("keeps the marked test text without an API key, and uses the AI with one", () => {
@@ -75,5 +77,50 @@ describe("the worker's client text source (Story 3.9)", () => {
     expect(input.meta).toEqual({ model: "claude-opus-5-5", fellBack: false, promptVersion: "client-intro@1" });
     expect(JSON.stringify(input.doc)).toContain("Luce per hotel");
     expect(JSON.stringify(input.doc)).not.toContain(TEST_DRAFT_MARKER);
+  });
+});
+
+describe("the worker's collection post text source (owner, 2026-12-01)", () => {
+  it("keeps the marked test text without an API key, and uses the AI with one", () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    expect(workerCollectionPostTextSource({})).toBe(collectionPostTestTextSource);
+    expect(workerCollectionPostTextSource({ ANTHROPIC_API_KEY: "sk-test" })).not.toBe(collectionPostTestTextSource);
+  });
+
+  it("generateHandler wires it into the post job: with the key, the post gets the AI's texts and meta", async () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    writePost.mockResolvedValue(
+      ok({
+        texts: { title: "Moda e marchi", subtitle: "Il lavoro di MAC nella moda.", themes: [{ label: "Branding", head: "Marchi", body: "Per Alfa." }, { label: "Moda", head: "Moda", body: "Per Beta." }] },
+        model: "claude-opus-5-5",
+        fellBack: false,
+        promptVersion: "collection-post@1",
+      }),
+    );
+    const COLLECTION = randomUUID();
+    const caseId = randomUUID();
+    const savePost = vi.fn(async () => ok(undefined));
+    const handler = generateHandler({
+      getSystemActor: async () => ok({ id: randomUUID(), role: "system" } as unknown as Actor),
+      post: {
+        getSource: async () =>
+          ok({
+            collectionId: COLLECTION,
+            name: "Pitch",
+            tags: { businessLines: ["branding"], industries: ["moda"] },
+            tagLabels: { businessLines: ["Branding"], industries: ["Moda"] },
+            caseIds: [caseId],
+            cases: [{ caseId, clientName: "Alfa", clientSector: "Moda", businessLines: ["Branding"], texts: [{ label: "Progetto · Titolo", text: "Un marchio" }] }],
+          }),
+        listCaseAssets: async () => ok([]),
+        savePost,
+      },
+    });
+    const job = { id: randomUUID(), subjectId: COLLECTION, payload: { subject: "collection_post", requestId: randomUUID() } };
+    expect(await handler.run(job as never, new AbortController().signal)).toEqual(ok(undefined));
+    expect(writePost).toHaveBeenCalledTimes(1);
+    const input = (savePost.mock.calls[0] as unknown as [Actor, { doc: unknown; promptVersion: unknown }])[1];
+    expect(input.promptVersion).toBe("collection-post@1");
+    expect(JSON.stringify(input.doc)).toContain("Moda e marchi");
   });
 });

@@ -503,6 +503,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"collection_post": {
+                  Row: {
+                    "business_lines": (string)[],"case_ids": (string)[],"collection_id": string,"doc": Json | null,"error_code": string | null,"industries": (string)[],"model": string | null,"prompt_version": string | null,"request_id": string,"requested_at": string,"status": string,"updated_at": string,"written_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "business_lines"?: (string)[],"case_ids"?: (string)[],"collection_id": string,"doc"?: Json | null,"error_code"?: string | null,"industries"?: (string)[],"model"?: string | null,"prompt_version"?: string | null,"request_id": string,"requested_at"?: string,"status": string,"updated_at"?: string,"written_at"?: string | null
+                  }
+                  Update: {
+                    "business_lines"?: (string)[],"case_ids"?: (string)[],"collection_id"?: string,"doc"?: Json | null,"error_code"?: string | null,"industries"?: (string)[],"model"?: string | null,"prompt_version"?: string | null,"request_id"?: string,"requested_at"?: string,"status"?: string,"updated_at"?: string,"written_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "collection_post_collection_id_fkey"
+      columns: ["collection_id"]
+isOneToOne: true
+      referencedRelation: "collection"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"collection_tag": {
                   Row: {
                     "collection_id": string,"key": string,"kind": string
@@ -1002,6 +1022,9 @@ isOneToOne: false
 "duplicate_case_study":
 { Args: { "p_actor_id": string,"p_assets": Json,"p_case_id": string,"p_new_case_id": string }; Returns: string
                            },
+"fail_collection_post":
+{ Args: { "p_actor_id": string,"p_collection_id": string,"p_error_code": string,"p_request_id": string }; Returns: undefined
+                           },
 "fork_head":
 { Args: { "p_actor_id": string,"p_case_id": string,"p_expected_head_version": number }; Returns: Json
                            },
@@ -1113,6 +1136,9 @@ isOneToOne: false
 "rename_collection":
 { Args: { "p_actor_id": string,"p_collection_id": string,"p_expected_version": number,"p_name": string }; Returns: number
                            },
+"request_collection_post":
+{ Args: { "p_actor_id": string,"p_collection_id": string,"p_expected_version": number,"p_request_id": string }; Returns: number
+                           },
 "restore_asset":
 { Args: { "p_asset_id": string,"p_case_id": string }; Returns: boolean
                            },
@@ -1130,6 +1156,9 @@ isOneToOne: false
                            },
 "save_client_testimonial":
 { Args: { "p_actor_id": string,"p_author": string,"p_client_id": string,"p_quote": string }; Returns: boolean
+                           },
+"save_collection_post":
+{ Args: { "p_actor_id": string,"p_business_lines": (string)[],"p_case_ids": (string)[],"p_collection_id": string,"p_doc": Json,"p_industries": (string)[],"p_model"?: string,"p_prompt_version"?: string,"p_request_id": string }; Returns: undefined
                            },
 "save_context_field":
 { Args: { "p_actor_id": string,"p_case_id": string,"p_field": string,"p_text": string }; Returns: string

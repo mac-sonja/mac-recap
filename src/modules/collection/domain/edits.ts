@@ -10,9 +10,10 @@ import { z } from "zod";
 
 /**
  * A part of a collection: one of its cases (`id` the case), a client's intro document (`id` the
- * client), or MAC's pages (`brand`, `id` the fixed sentinel `BRAND_PART_ID` of the rendering module).
+ * client), MAC's pages (`brand`, `id` the fixed sentinel `BRAND_PART_ID` of the rendering module),
+ * or its summary post (`summary`, `id` the collection itself; Video and Carosello).
  */
-export const COLLECTION_PART_KINDS = ["case", "client_intro", "brand"] as const;
+export const COLLECTION_PART_KINDS = ["case", "client_intro", "brand", "summary"] as const;
 export type CollectionPartKind = (typeof COLLECTION_PART_KINDS)[number];
 
 export interface CollectionPart {
@@ -149,10 +150,11 @@ const CASE_CLOSING_KEY = "closing";
  * than importing it. `wrapped`: the part's client has an approved intro and 2 or more cases with
  * pages in the collection. A wrapped case leaves out its own intro pages (and, in Carosello, its
  * Chiusura); a client intro shows only its intro and closing pages, and only when wrapping.
- * MAC's pages always all show (Presentazione is the only format that has them).
+ * MAC's pages always all show (Presentazione is the only format that has them), and so do the
+ * summary post's (Video and Carosello).
  */
 export function shownPageKeys(pages: readonly PageShape[], kind: CollectionPartKind, formatId: string, wrapped: boolean): string[] {
-  if (kind === "brand") return pages.map((p) => p.pageKey);
+  if (kind === "brand" || kind === "summary") return pages.map((p) => p.pageKey);
   if (kind === "client_intro") return wrapped ? pages.filter((p) => p.role === "intro" || p.role === "outro").map((p) => p.pageKey) : [];
   if (!wrapped) return pages.map((p) => p.pageKey);
   return pages.filter((p) => p.role !== "intro" && !(formatId === CAROSELLO && p.pageKey === CASE_CLOSING_KEY)).map((p) => p.pageKey);

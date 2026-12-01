@@ -15,12 +15,16 @@ import {
   collectionSegments,
   EMPTY_VALUES,
   freeTextIn,
+  isPostStale,
   matchesTags,
+  NO_POST,
   NO_EDITS,
   originalText,
   partOfKey,
   partPagesOf,
   shownPagesOfPart,
+  showsSummary,
+  summaryPartKey,
   withCaseMoved,
   withAllTextsRestored,
   withGroupMoved,
@@ -233,5 +237,64 @@ describe("MAC's pages in a collection", () => {
     expect(shownPagesOfPart(segments, BRAND_PART_KEY)).toBe(1);
     const both = collectionSegments(groups(), F, hidden([BRAND_INTRO_KEY, BRAND_OUTRO_KEY]));
     expect(shownPagesOfPart(both, BRAND_PART_KEY)).toBe(2);
+  });
+});
+
+describe("the collection's summary post (owner, 2026-12-01)", () => {
+  const KEY = summaryPartKey("C1");
+  const words = (elementId: string, text: string) =>
+    ({
+      pageKey: "intro",
+      name: "Copertina",
+      role: "intro",
+      section: "intro",
+      blocks: [{ blockId: "b", name: "B", background: { kind: "transparent" }, elements: [{ elementId, type: "text", style: "xl", text, provenance: "generated" }] }],
+    }) as unknown as Page;
+  const post = part([words("t1", "Titolo"), page("theme-1", "body"), page("closing", "outro")]);
+  const summary = { partKey: KEY, part: post };
+  const groups = [group("a", ["a1", "a2"], introPart())];
+
+  it("replaces the cases in Video and Carosello only, with one `summary` run", () => {
+    expect(showsSummary("presentazione_16_9")).toBe(false);
+    expect(KEY).toBe("summary:c1");
+    for (const formatId of ["carosello_1_1", "video_9_16"] as const) {
+      const segments = collectionSegments(groups, formatId, NO_EDITS, summary);
+      expect(segments.map((s) => [s.key, s.kind, s.partKey])).toEqual([["summary", "summary", KEY]]);
+      expect(segments[0]!.pages.map((p) => p.pageKey)).toEqual(["summary|intro", "summary|theme-1", "summary|closing"]);
+    }
+    expect(collectionSegments(groups, "presentazione_16_9", NO_EDITS, summary).some((s) => s.kind === "summary")).toBe(false);
+    // No post ready yet: nothing to draw.
+    expect(collectionSegments(groups, "carosello_1_1", NO_EDITS, { partKey: KEY, part: null })).toEqual([]);
+  });
+
+  it("lays the collection's edits over it: words, order and hidden pages (never all of them)", () => {
+    const F = "carosello_1_1";
+    const edits: ViewEdits = {
+      texts: [{ partKey: KEY, formatId: F, pageKey: "intro", elementId: "t1", text: "Mio titolo", originalChanged: false }],
+      hidden: [{ partKey: KEY, formatId: F, pageKey: "theme-1" }],
+      orders: [{ partKey: KEY, formatId: F, pageKeys: ["closing", "intro", "theme-1"] }],
+    };
+    const [run] = collectionSegments(groups, F, edits, summary);
+    expect(run!.pages.map((p) => p.pageKey)).toEqual(["summary|closing", "summary|intro"]);
+    expect(run!.entries.map((e) => [e.pageKey, e.hidden])).toEqual([
+      ["closing", false],
+      ["intro", false],
+      ["theme-1", true],
+    ]);
+    expect(freeTextIn(run!.pages[1]!, "t1")).toBe("Mio titolo");
+    expect(originalText(groups, KEY, F, "intro", "t1", post)).toBe("Titolo");
+    expect(partOfKey(KEY)).toEqual({ kind: "summary", id: "c1" });
+    expect(shownPagesOfPart([run!], KEY)).toBe(2);
+    const allHidden: ViewEdits = { ...NO_EDITS, hidden: ["intro", "theme-1", "closing"].map((pageKey) => ({ partKey: KEY, formatId: F, pageKey })) };
+    expect(collectionSegments(groups, F, allHidden, summary)[0]!.pages).toHaveLength(3);
+  });
+
+  it("is stale once the collection's cases or tags changed since it was written; order doesn't count", () => {
+    const tags = { businessLines: ["branding"], industries: ["moda"] };
+    const ready = (caseIds: string[], t = tags) => ({ status: "ready" as const, part: post, source: { caseIds, tags: t } });
+    expect(isPostStale(ready(["A2", "a1"]), groups, tags)).toBe(false);
+    expect(isPostStale(ready(["a1"]), groups, tags)).toBe(true);
+    expect(isPostStale(ready(["a1", "a2"], { ...tags, industries: ["food"] }), groups, tags)).toBe(true);
+    expect(isPostStale(NO_POST, groups, tags)).toBe(false);
   });
 });

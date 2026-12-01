@@ -49,6 +49,8 @@ describe("worker-only module entries (Story 3.2)", () => {
     expect(reached).toContain("src/modules/generation/adapters/anthropic/narrative-generator.ts");
     // Story 3.9: the client intro writer too.
     expect(reached).toContain("src/modules/generation/adapters/anthropic/client-intro-writer.ts");
+    // A collection's summary post writer too (owner, 2026-12-01).
+    expect(reached).toContain("src/modules/generation/adapters/anthropic/collection-post-writer.ts");
     expect(reached).toContain("src/modules/generation/adapters/documents/document-reader.ts");
     // Story 5.3: exports render in the worker only, with Playwright.
     expect(reached).toContain("src/modules/rendering/worker.ts");

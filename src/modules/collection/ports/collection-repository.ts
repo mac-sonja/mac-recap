@@ -1,5 +1,6 @@
 import type { CollectionTags, StoredCollection } from "@/modules/collection/domain/collection";
 import type { StoredCollectionEdits, StoredHiddenPage, StoredPageOrder, StoredTextEdit } from "@/modules/collection/domain/edits";
+import type { StoredCollectionPost } from "@/modules/collection/domain/post";
 import type { Result } from "@/shared/result";
 
 /**
@@ -56,4 +57,30 @@ export interface CollectionRepository {
   setPageHidden(id: string, expectedVersion: number, page: StoredHiddenPage, hidden: boolean, actorId: string): Promise<Result<number>>;
   /** Sets a part's page order in a format if the version is still `expectedVersion`; returns the new version. */
   setPageOrder(id: string, expectedVersion: number, order: StoredPageOrder, actorId: string): Promise<Result<number>>;
+  /** The collection's summary post, or `ok(null)` when it has none yet. `err` only when the read fails. */
+  post(id: string): Promise<Result<StoredCollectionPost | null>>;
+  /**
+   * Asks for a new post (request `requestId`) if the version is still `expectedVersion`: the post
+   * becomes `generating` and its text edits go. Returns the version (not bumped). `err
+   * COLLECTION_NOT_FOUND` / `STALE_COLLECTION` / `INVALID_INPUT`.
+   */
+  requestPost(id: string, expectedVersion: number, requestId: string, actorId: string): Promise<Result<number>>;
+  /**
+   * Writes the post of request `requestId` (it becomes `ready`). `err STALE_POST` when a newer
+   * request took its place, `COLLECTION_NOT_FOUND`, `INVALID_INPUT`.
+   */
+  savePost(
+    id: string,
+    input: {
+      requestId: string;
+      doc: unknown;
+      caseIds: readonly string[];
+      tags: { businessLines: readonly string[]; industries: readonly string[] };
+      model: string | null;
+      promptVersion: string | null;
+    },
+    actorId: string,
+  ): Promise<Result<void>>;
+  /** Marks the post of request `requestId` failed with `code`; nothing when a newer request took its place. */
+  failPost(id: string, requestId: string, code: string, actorId: string): Promise<Result<void>>;
 }
