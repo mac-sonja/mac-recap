@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Eye, Pencil, RotateCcw, Tag } from "lucide-react";
+import { ArrowLeft, Eye, Pencil, RefreshCw, RotateCcw, Tag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
@@ -11,6 +11,7 @@ import { collectionsHref } from "@/app/_lib/routes";
 import { TagsFields, invalidFields, refusedFields, type CollectionField, type TagOptions, type TagsValue } from "@/app/(tool)/collections/_components/collection-fields";
 import { MAX_TEXT_CHARS, type Page } from "@/modules/generation";
 import type { FormatId, RenderAsset } from "@/modules/rendering";
+import { GENERATING_REFRESH_MS } from "@/shared/case-status";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { Canvas, type CanvasGroup } from "@/app/(wizard)/_components/configurator/canvas";
@@ -26,11 +27,15 @@ import {
   EMPTY_VALUES,
   freeTextIn,
   groupOfCase,
+  isPostStale,
   normaliseTyped,
+  shownPostStatus,
   originalText,
   pageTextEdits,
   partOfKey,
+  showsSummary,
   shownPagesOfPart,
+  summaryPartKey,
   withAllTextsRestored,
   withCaseMoved,
   withGroupMoved,
@@ -40,6 +45,7 @@ import {
   type CollectionGroup,
   type PartKey,
   type ViewEdits,
+  type ViewPost,
   type ViewSegment,
 } from "./collection-file";
 import { TextMarks } from "./collection-marks";
@@ -55,7 +61,7 @@ type EditWrite = ActionResult<{ collectionId: string; version: number }>;
 interface PageInput {
   collectionId: string;
   expectedVersion: number;
-  part: { kind: "case" | "client_intro" | "brand"; id: string };
+  part: { kind: "case" | "client_intro" | "brand" | "summary"; id: string };
   formatId: string;
   pageKey: string;
 }
@@ -71,6 +77,8 @@ export interface CollectionActions {
   restoreText: (input: PageInput & { elementId: string }) => Promise<EditWrite>;
   setPageHidden: (input: PageInput & { hidden: boolean }) => Promise<EditWrite>;
   setPageOrder: (input: Omit<PageInput, "pageKey"> & { pageKeys: string[] }) => Promise<EditWrite>;
+  /** **Rigenera post**, **Riprova**: a new summary post, its text edits dropped (owner, 2026-12-01). */
+  requestPost: (input: { collectionId: string; expectedVersion: number }) => Promise<EditWrite>;
 }
 
 export interface CollectionViewProps {
@@ -90,6 +98,12 @@ export interface CollectionViewProps {
    * (none: no Esporta) and the "Non disponibile" ones it leaves out (the dialog says how many).
    */
   exportCounts: { available: number; unavailable: number };
+  /**
+   * The collection's summary post (owner, 2026-12-01), shown in Video and Carosello instead of
+   * the cases' pages. Read from props on every refresh (not kept as state): the page polls while
+   * it is being written.
+   */
+  post: ViewPost;
 }
 
 const noop = () => {};
@@ -108,7 +122,9 @@ function canvasGroupsOf(segments: readonly ViewSegment[], groups: readonly Colle
       const group = groups.find((g) => g.clientId === s.clientId);
       const c = s.caseId === undefined ? undefined : group?.cases.find((x) => x.caseId === s.caseId);
       const label =
-        s.kind === "brand_intro"
+        s.kind === "summary"
+          ? copy.canvas.summary
+          : s.kind === "brand_intro"
           ? copy.canvas.brandIntro
           : s.kind === "brand_outro"
             ? copy.canvas.brandOutro
@@ -210,6 +226,7 @@ export function CollectionView({
   tagOptions,
   actions,
   exportCounts,
+  post,
 }: CollectionViewProps) {
   const router = useRouter();
   const [message, say] = useStatusMessage();
@@ -257,7 +274,14 @@ export function CollectionView({
   const [tagDraft, setTagDraft] = useState<TagsValue | null>(null);
   const [resetting, setResetting] = useState(false);
 
-  const segments = useMemo(() => collectionSegments(groups, formatId, edits), [groups, formatId, edits]);
+  const summaryKey = summaryPartKey(id);
+  const postPart = post.status === "ready" ? post.part : null;
+  /** Video and Carosello show the collection's summary post (owner, 2026-12-01); Presentazione the cases. */
+  const summaryMode = showsSummary(formatId);
+  const segments = useMemo(
+    () => collectionSegments(groups, formatId, edits, { partKey: summaryKey, part: postPart }),
+    [groups, formatId, edits, summaryKey, postPart],
+  );
   /** Every page of the format (hidden ones included) by its shown key, with its run. */
   const pageInfo = useMemo(() => new Map(segments.flatMap((s) => s.entries.map((e) => [e.page.pageKey, { segment: s, entry: e }] as const))), [segments]);
   const pages = useMemo<Page[]>(() => segments.flatMap((s) => s.pages), [segments]);
@@ -470,7 +494,7 @@ export function CollectionView({
       say(fill(it.collection.edits.textTooLong, { max: MAX_TEXT_CHARS }));
       return;
     }
-    if (text === originalText(groups, segment.partKey, formatId, entry.pageKey, elementId)) {
+    if (text === originalText(groups, segment.partKey, formatId, entry.pageKey, elementId, postPart)) {
       draft(
         { edits: withTextEdit(edits, ref, null) },
         (v) => actions.restoreText({ ...pageInput(segment.partKey, formatId, entry.pageKey, v), elementId }),
@@ -543,7 +567,7 @@ export function CollectionView({
       .map((t) => ({
         elementId: t.elementId,
         originalChanged: t.originalChanged,
-        original: originalText(groups, segment.partKey, formatId, entry.pageKey, t.elementId),
+        original: originalText(groups, segment.partKey, formatId, entry.pageKey, t.elementId, postPart),
         onRestore: () => restoreText(segment, entry.pageKey, t.elementId),
       }));
     return marks.length === 0 ? null : <TextMarks host={host} marks={marks} />;
@@ -579,6 +603,56 @@ export function CollectionView({
       router.refresh();
     }
     return result;
+  };
+
+  // The post is being written: the page reads it again every few seconds until it is ready or failed.
+  // A post generating past its limit (its job lost) shows as failed: the polling stops, Riprova shows.
+  const [now, setNow] = useState(() => Date.now());
+  const postStatus = shownPostStatus(post, now);
+  useEffect(() => {
+    if (postStatus !== "generating") return;
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      router.refresh();
+    }, GENERATING_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [postStatus, router]);
+
+  const [regenerating, setRegenerating] = useState(false);
+  const [requestPending, setRequestPending] = useState(false);
+  const stalePost = isPostStale(post, groups, tags);
+  /**
+   * **Rigenera post** (confirmed), **Riprova**, **Scrivi il post**: a new post asked for with the
+   * collection's version, after offering to save what is unsaved; then the page is read again.
+   */
+  const requestPost = async () => {
+    if (requestPending) return;
+    if (!(await askFirst())) return;
+    if (saving.current !== null) await saving.current;
+    setRequestPending(true);
+    let result: EditWrite | null;
+    try {
+      result = await actions.requestPost({ collectionId: id, expectedVersion: versionRef.current });
+    } catch {
+      result = null;
+    }
+    setRequestPending(false);
+    if (result?.ok === true) {
+      versionRef.current = result.value.version;
+      // The post's text edits, hidden pages and page orders went with it (the version stays): drop them here too.
+      const withoutPostTexts = (e: ViewEdits): ViewEdits => ({
+        texts: e.texts.filter((t) => t.partKey !== summaryKey),
+        hidden: e.hidden.filter((h) => h.partKey !== summaryKey),
+        orders: e.orders.filter((o) => o.partKey !== summaryKey),
+      });
+      confirmed.current = { ...confirmed.current, edits: withoutPostTexts(confirmed.current.edits) };
+      setEdits(withoutPostTexts);
+      router.refresh();
+      return;
+    }
+    const code = result?.ok === false ? result.error.code : null;
+    if (isStale(code)) router.refresh();
+    say(isStale(code) ? it.collections.stale : it.collection.post.requestFailed);
   };
 
   const askRemove = (caseId: string) => {
@@ -726,6 +800,12 @@ export function CollectionView({
               <Tag aria-hidden="true" className="size-3.5" />
               {it.collection.tags.edit}
             </button>
+            {summaryMode && postStatus !== "generating" && postStatus !== "missing" && (
+              <button type="button" aria-disabled={requestPending || undefined} onClick={() => setRegenerating(true)} className={cn(SECONDARY_ACTION, "h-8 shrink-0 px-3")}>
+                <RefreshCw aria-hidden="true" className="size-3.5" />
+                {it.collection.post.regenerate}
+              </button>
+            )}
             <CollectionExportButton
               collectionId={id}
               name={name}
@@ -765,39 +845,53 @@ export function CollectionView({
         </header>
 
         <main className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `minmax(0,1fr) ${preview ? "0px" : "280px"}`, gridTemplateRows: "minmax(0,1fr)" }}>
-          <div className="relative min-h-0" onKeyDownCapture={onCanvasKeyDown}>
+          <div className="relative flex min-h-0 flex-col" onKeyDownCapture={onCanvasKeyDown}>
             <StatusMessage message={message} />
-            <Canvas
-              formatId={formatId}
-              template={segments[0]?.template ?? ""}
-              pages={pages}
-              groups={canvasGroups}
-              assets={assets}
-              values={segments[0]?.values ?? EMPTY_VALUES}
-              selection={editing === null || editingBlock === undefined ? null : { pageKey: editing.pageKey, blockId: editingBlock, elementId: editing.elementId }}
-              onSelect={noop}
-              onPageInView={noop}
-              trial={false}
-              scrollRef={canvasRef}
-              preview={preview}
-              slide={slide}
-              onStep={(delta) => setSlide((current) => Math.max(0, Math.min(pages.length - 1, current + delta)))}
-              instagram={instagram}
-              onInstagram={setInstagram}
-              caption={name}
-              animateTexts={animateTexts}
-              onAnimateTexts={setAnimateTexts}
-              reducedMotion={reducedMotion()}
-              editable={!preview}
-              editing={preview ? null : editing}
-              onEditRequest={requestEdit}
-              onTextInput={(pageKey, elementId, text) => {
-                const open = session.current;
-                if (open !== null && open.pageKey === pageKey && open.elementId === elementId) open.typed = text;
-              }}
-              onTextDone={finishEdit}
-              pageExtras={pageExtras}
-            />
+            {summaryMode && stalePost && !preview && (
+              <div role="note" data-post-stale className="flex shrink-0 items-center gap-3 border-b border-border bg-surface-raised px-4 py-2">
+                <p className="min-w-0 flex-1 font-body text-sm text-foreground">{it.collection.post.stale}</p>
+                <button type="button" aria-disabled={requestPending || undefined} onClick={() => setRegenerating(true)} className={cn(SECONDARY_ACTION, "h-8 shrink-0 px-3")}>
+                  {it.collection.post.regenerate}
+                </button>
+              </div>
+            )}
+            {summaryMode && postStatus !== "ready" ? (
+              <PostState status={postStatus} pending={requestPending} onRequest={() => void requestPost()} />
+            ) : (
+              <div className="relative min-h-0 flex-1">
+                <Canvas
+                  formatId={formatId}
+                  template={segments[0]?.template ?? ""}
+                  pages={pages}
+                  groups={canvasGroups}
+                  assets={assets}
+                  values={segments[0]?.values ?? EMPTY_VALUES}
+                  selection={editing === null || editingBlock === undefined ? null : { pageKey: editing.pageKey, blockId: editingBlock, elementId: editing.elementId }}
+                  onSelect={noop}
+                  onPageInView={noop}
+                  trial={false}
+                  scrollRef={canvasRef}
+                  preview={preview}
+                  slide={slide}
+                  onStep={(delta) => setSlide((current) => Math.max(0, Math.min(pages.length - 1, current + delta)))}
+                  instagram={instagram}
+                  onInstagram={setInstagram}
+                  caption={name}
+                  animateTexts={animateTexts}
+                  onAnimateTexts={setAnimateTexts}
+                  reducedMotion={reducedMotion()}
+                  editable={!preview}
+                  editing={preview ? null : editing}
+                  onEditRequest={requestEdit}
+                  onTextInput={(pageKey, elementId, text) => {
+                    const open = session.current;
+                    if (open !== null && open.pageKey === pageKey && open.elementId === elementId) open.typed = text;
+                  }}
+                  onTextDone={finishEdit}
+                  pageExtras={pageExtras}
+                />
+              </div>
+            )}
           </div>
           <aside aria-label={it.collection.pages.label} hidden={preview} className="flex min-h-0 flex-col border-l border-border bg-surface-sidebar">
             <p className={cn(EYEBROW, "shrink-0 border-b border-border px-3.5 pt-3.5 pb-2.5")}>{it.collection.pages.label}</p>
@@ -814,6 +908,7 @@ export function CollectionView({
                 onAdd={() => setAdding(true)}
                 onPageHidden={setPageHidden}
                 onRefused={say}
+                summary={summaryMode ? { status: postStatus } : undefined}
               />
             </div>
           </aside>
@@ -919,6 +1014,30 @@ export function CollectionView({
         }
       />
       <Dialog
+        open={regenerating}
+        onClose={() => setRegenerating(false)}
+        title={it.collection.post.regenerateTitle}
+        description={it.collection.post.regenerateDescription}
+        actions={
+          <>
+            <button type="button" data-autofocus onClick={() => setRegenerating(false)} className={SECONDARY_ACTION}>
+              {it.collection.post.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                // One dialog at a time: the save question, if any, takes this one's place.
+                setRegenerating(false);
+                void requestPost();
+              }}
+              className={DANGER_ACTION}
+            >
+              {it.collection.post.regenerateConfirm}
+            </button>
+          </>
+        }
+      />
+      <Dialog
         open={resetting}
         onClose={() => setResetting(false)}
         title={it.collection.resetTexts.title}
@@ -1005,5 +1124,34 @@ function TagsDialog({
         </p>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * Video and Carosello while the collection's post isn't ready: "Stiamo scrivendo il post della
+ * raccolta…" (the page reads it again until it is), the failure with **Riprova**, or a collection
+ * made before posts with **Scrivi il post**.
+ */
+function PostState({ status, pending, onRequest }: { status: Exclude<ViewPost["status"], "ready">; pending: boolean; onRequest: () => void }) {
+  const copy = it.collection.post;
+  return (
+    <div data-post-state={status} className="grid min-h-0 flex-1 place-items-center p-8">
+      <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+        {status === "generating" ? (
+          <p role="status" className="font-body text-base text-foreground">
+            {copy.generating}
+          </p>
+        ) : (
+          <>
+            <p role={status === "failed" ? "alert" : undefined} className="font-body text-base text-foreground">
+              {status === "failed" ? copy.failed : copy.missing}
+            </p>
+            <button type="button" aria-disabled={pending || undefined} aria-busy={pending || undefined} onClick={onRequest} className={cn(PRIMARY_ACTION, "aria-disabled:opacity-60")}>
+              {status === "failed" ? copy.retry : copy.write}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

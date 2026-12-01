@@ -121,7 +121,7 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
     actions: { createCollection: EVERYONE, renameCollection: EVERYONE, deleteCollection: EVERYONE },
   },
   // Story 5.10a: one collection's page; 5.11a: its own text edits, hidden pages and page
-  // orders; 5.10b: its export. Every role, admin included.
+  // orders; 5.10b: its export; its summary post's Rigenera (owner, 2026-12-01). Every role, admin included.
   "src/app/(wizard)/collections/[collectionId]/actions.ts": {
     label: "collection",
     actions: {
@@ -134,6 +134,7 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
       restoreCollectionText: EVERYONE,
       setCollectionPageHidden: EVERYONE,
       setCollectionPageOrder: EVERYONE,
+      regenerateCollectionPost: EVERYONE,
       requestCollectionExport: EVERYONE,
       getCollectionExportStatus: EVERYONE,
     },

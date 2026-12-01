@@ -7,6 +7,7 @@ import {
   addCollectionItems,
   moveCollectionGroup,
   moveCollectionItem,
+  regenerateCollectionPost,
   removeCollectionItems,
   restoreCollectionText,
   retagCollection,
@@ -14,7 +15,7 @@ import {
   setCollectionPageOrder,
   setCollectionText,
 } from "./actions";
-import { candidatesOf, collectionGroupsOf, exportCountsOf, viewEditsOf } from "./collection-data";
+import { candidatesOf, collectionGroupsOf, exportCountsOf, viewEditsOf, viewPostOf } from "./collection-data";
 import { CollectionView, type CollectionActions } from "./_components/collection-view";
 
 export interface CollectionPageProps {
@@ -32,6 +33,7 @@ const ACTIONS: CollectionActions = {
   restoreText: restoreCollectionText,
   setPageHidden: setCollectionPageHidden,
   setPageOrder: setCollectionPageOrder,
+  requestPost: regenerateCollectionPost,
 };
 
 /**
@@ -42,7 +44,8 @@ const ACTIONS: CollectionActions = {
  * boundary. Remounted on every new version, so a change read again (an added or removed case)
  * starts the view afresh. Its own edits (Story 5.11a: free texts' words, hidden pages, page
  * orders) are read with it and laid over the live pages; the originals are never written. **Esporta** (Story 5.10b) shows only while one of its cases has an
- * approved revision; its dialog counts the "Non disponibile" ones it leaves out.
+ * approved revision; its dialog counts the "Non disponibile" ones it leaves out. Its summary post
+ * (owner, 2026-12-01) is read too: Video and Carosello show it instead of the cases' pages.
  */
 export default async function CollectionPage({ params }: CollectionPageProps) {
   const shell = await requireSurface("manage collections");
@@ -57,10 +60,16 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
   const detail = found.value;
   const sectors = await caseStudy.listClientSectors();
   const sectorList = sectors.ok ? sectors.value : [];
-  const [drawn, candidates, edits] = await Promise.all([collectionGroupsOf(detail, sectorList), candidatesOf(detail), collection.getCollectionEdits(detail.id)]);
+  const [drawn, candidates, edits, post] = await Promise.all([
+    collectionGroupsOf(detail, sectorList),
+    candidatesOf(detail),
+    collection.getCollectionEdits(detail.id),
+    collection.getCollectionPost(detail.id),
+  ]);
   if (!drawn.ok) throw new Error(`Collection cases could not be loaded: ${drawn.error.code}`);
   if (!candidates.ok) throw new Error(`Approved cases could not be listed: ${candidates.error.code}`);
   if (!edits.ok) throw new Error(`Collection edits could not be loaded: ${edits.error.code}`);
+  if (!post.ok) throw new Error(`Collection post could not be loaded: ${post.error.code}`);
 
   return (
     <CollectionView
@@ -76,6 +85,7 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
       tagOptions={{ businessLines: caseStudy.BUSINESS_LINES, sectors: sectorList, sectorsFailed: !sectors.ok }}
       actions={ACTIONS}
       exportCounts={exportCountsOf(detail)}
+      post={viewPostOf(post.value)}
     />
   );
 }

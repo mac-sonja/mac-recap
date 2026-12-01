@@ -231,7 +231,8 @@ describe("NFR3 guardrail: no role, admin included, changes a guardrail or a perm
     expect(writable).toEqual([]);
     // Story 5.11a: the collection's own edits are there and allowed for every role; they too
     // write the collection only (test/db/collection.db.test.ts proves no original row changes).
-    for (const name of ["setCollectionText", "restoreCollectionText", "setCollectionPageHidden", "setCollectionPageOrder"]) {
+    // The summary post's Rigenera (owner, 2026-12-01) writes the collection's post only.
+    for (const name of ["setCollectionText", "restoreCollectionText", "setCollectionPageHidden", "setCollectionPageOrder", "regenerateCollectionPost"]) {
       expect(cells.filter((c) => c.name === `collection.${name}` && c.allowed).map((c) => c.role).sort(), name).toEqual([...EVERYONE].sort());
     }
     expect(cells.filter((c) => c.name.startsWith("export.") && c.allowed).map((c) => c.role)).toEqual(
@@ -267,9 +268,11 @@ describe("intros, client packs and collections for account/sales/social (Story 6
   it("edits a collection's text, pages and order through the collection's use cases only: the actions call no case-study or material function (the rows: test/db/collection.db.test.ts)", async () => {
     session.role = "account_sales_social";
     const edits = ["setCollectionText", "restoreCollectionText", "setCollectionPageHidden", "setCollectionPageOrder"] as const;
+    // The summary post's Rigenera (owner, 2026-12-01) runs the collection's own request too.
+    const calls = [...edits.map((name) => [name, name] as const), ["regenerateCollectionPost", "requestCollectionPost"] as const];
     for (const fn of contentModules()) fn.mockClear();
-    for (const name of edits) {
-      const behind = vi.mocked(collectionModule[name]);
+    for (const [name, use] of calls) {
+      const behind = vi.mocked(collectionModule[use]);
       behind.mockClear();
       const result = await collectionPageActions[name]({ collectionId: "c0c0c0c0-0000-4000-8000-000000000001" });
       // Past the policy, into the collection's own use case.

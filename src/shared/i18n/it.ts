@@ -1057,6 +1057,30 @@ export const it = {
       brandOutro: "Chiusura MAC",
       /** `{code}` · `{name}` of a case. */
       case: "{code} · {name}",
+      /** The collection's summary post (Video and Carosello). */
+      summary: "Post della raccolta",
+    },
+    /**
+     * The collection's summary post (owner, 2026-12-01): Video and Carosello show one AI-written
+     * post for the whole collection instead of each case's pages. Presentazione is unchanged.
+     */
+    post: {
+      /** Its part in Pagine. */
+      part: "Post della raccolta",
+      generating: "Stiamo scrivendo il post della raccolta…",
+      failed: "Non siamo riusciti a scrivere il post.",
+      retry: "Riprova",
+      /** A collection made before posts. */
+      missing: "Questa raccolta non ha ancora un post.",
+      write: "Scrivi il post",
+      /** The collection's cases or tags changed since the post was written. */
+      stale: "Il post è stato scritto prima delle ultime modifiche a case o tag della raccolta.",
+      regenerate: "Rigenera post",
+      regenerateTitle: "Rigenerare il post della raccolta?",
+      regenerateDescription: "Scriviamo un nuovo post dalle case e dai tag di adesso. Sostituisce quello di ora e tutte le sue modifiche: testi, pagine nascoste e ordine.",
+      regenerateConfirm: "Rigenera",
+      cancel: "Annulla",
+      requestFailed: "Non siamo riusciti a chiedere un nuovo post. Riprova.",
     },
     remove: {
       title: "Rimuovere {name} dalla raccolta?",

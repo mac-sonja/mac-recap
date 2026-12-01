@@ -166,6 +166,12 @@ export interface CollectionPagineProps {
   onRefused: (text: string) => void;
   /** Story 5.11a: **Nascondi** (`hidden`) or **Mostra** on a page of a run. */
   onPageHidden: (segmentKey: string, pageKey: string, hidden: boolean) => void;
+  /**
+   * Video and Carosello (owner, 2026-12-01): the collection's summary post stands in for the
+   * projects. Pagine then lists one "Post della raccolta" part with its pages; the projects are
+   * arranged in Presentazione.
+   */
+  summary?: { status: "generating" | "ready" | "failed" | "missing" };
 }
 
 /**
@@ -288,6 +294,7 @@ export function CollectionPagine({
   onAdd,
   onRefused,
   onPageHidden,
+  summary,
 }: CollectionPagineProps) {
   const copy = it.collection.pages;
   const hintId = useId();
@@ -400,6 +407,31 @@ export function CollectionPagine({
         {locked(key, label, copy.brandLocked)}
       </ul>
     );
+
+  if (summary !== undefined) {
+    const s = segment("summary");
+    const label = it.collection.post.part;
+    const note =
+      summary.status === "generating" ? it.collection.post.generating : summary.status === "failed" ? it.collection.post.failed : summary.status === "missing" ? it.collection.post.missing : null;
+    return (
+      <div ref={root} className="flex flex-col gap-4">
+        <ul data-summary-part className="flex flex-col gap-1 rounded-xl bg-surface-raised/60 p-1.5 shadow-card">
+          {s === undefined ? (
+            <li className="flex flex-col gap-0.5 p-1.5">
+              <span className="font-label text-[12.5px] font-medium text-foreground">{label}</span>
+              <small className="font-label text-[12px] text-foreground-muted">{note}</small>
+            </li>
+          ) : (
+            locked("summary", label, label)
+          )}
+        </ul>
+        <button type="button" onClick={onAdd} className={cn(SECONDARY_ACTION, "w-full")}>
+          <Plus aria-hidden="true" className="size-4" />
+          {it.collection.add.button}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div ref={root} className="flex flex-col gap-4">

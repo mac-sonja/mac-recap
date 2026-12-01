@@ -8,6 +8,7 @@ import { caseStudyDocumentSchema, pageSchema, validateNewDocument, type Document
 import {
   CASE_TEMPLATE,
   CLIENT_TEMPLATE,
+  COLLECTION_TEMPLATE,
   CLIENT_TEMPLATE_TEXT_KEYS,
   defaultPages,
   FORMAT_IDS,
@@ -324,10 +325,11 @@ describe("starter pages", () => {
     expect(starterPages(template, kind, formatId, ctxOf())).toEqual([]);
   });
 
-  it("registers mac-case@1 as the case template and mac-client@1 as the client template", () => {
-    expect(Object.keys(templates)).toEqual(["mac-case@1", "mac-client@1"]);
+  it("registers mac-case@1 as the case template, mac-client@1 as the client template and mac-collection@1 as the collection post's", () => {
+    expect(Object.keys(templates)).toEqual(["mac-case@1", "mac-client@1", "mac-collection@1"]);
     expect(CASE_TEMPLATE).toBe("mac-case@1");
     expect(CLIENT_TEMPLATE).toBe("mac-client@1");
+    expect(COLLECTION_TEMPLATE).toBe("mac-collection@1");
   });
 
   it("are empty for the client template asked for a case history", () => {

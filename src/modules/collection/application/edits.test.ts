@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/modules/access";
 import type { CaseStudyRevision, ListedCaseStudy } from "@/modules/case-study";
-import { MAX_PAGES_PER_FORMAT, MAX_TEXT_CHARS, type Page } from "@/modules/generation";
+import { randomUUID } from "node:crypto";
+import { buildCollectionPostDocument, MAX_PAGES_PER_FORMAT, MAX_TEXT_CHARS, type DocumentElement, type Page } from "@/modules/generation";
 import { COLLECTION_PAGES_MAX, COLLECTION_TEXT_MAX } from "@/modules/collection/domain/edits";
 import type { StoredCollection } from "@/modules/collection/domain/collection";
 import type { StoredCollectionEdits } from "@/modules/collection/domain/edits";
+import type { StoredCollectionPost } from "@/modules/collection/domain/post";
 import type { CollectionRepository } from "@/modules/collection/ports/collection-repository";
 import {
   BRAND_INTRO_KEY,
@@ -74,7 +76,12 @@ function stored(caseIds: string[] = [A1, A2], version = 3): StoredCollection {
   };
 }
 
-function setup({ edits = { textEdits: [], hiddenPages: [], pageOrders: [] } as StoredCollectionEdits, pages = [page("cover"), page("body")], collection = stored() } = {}) {
+function setup({
+  edits = { textEdits: [], hiddenPages: [], pageOrders: [] } as StoredCollectionEdits,
+  pages = [page("cover"), page("body")],
+  collection = stored(),
+  post = null as StoredCollectionPost | null,
+} = {}) {
   const repo = {
     list: vi.fn(),
     find: vi.fn(async () => ok(collection)),
@@ -89,6 +96,10 @@ function setup({ edits = { textEdits: [], hiddenPages: [], pageOrders: [] } as S
     deleteTextEdit: vi.fn(async (_id: string, expected: number): Promise<Result<number>> => ok(expected + 1)),
     setPageHidden: vi.fn(async (_id: string, expected: number): Promise<Result<number>> => ok(expected + 1)),
     setPageOrder: vi.fn(async (_id: string, expected: number): Promise<Result<number>> => ok(expected + 1)),
+    post: vi.fn(async (): Promise<Result<StoredCollectionPost | null>> => ok(post)),
+    requestPost: vi.fn(),
+    savePost: vi.fn(),
+    failPost: vi.fn(),
   } satisfies CollectionRepository;
   const liveRevision = vi.fn(async () => ok(revision(pages)));
   const liveIntroRevision = vi.fn(async () => ok(revision(pages)));
@@ -386,5 +397,92 @@ describe("MAC's pages as a collection part", () => {
     });
     const changed = setup({ edits: { textEdits: [edit("Mia", textHash("Older words"))], hiddenPages: [], pageOrders: [] } });
     expect((await changed.useCases.edits(COLLECTION)).ok && (await changed.useCases.edits(COLLECTION))).toMatchObject({ value: { textEdits: [{ originalChanged: true }] } });
+  });
+});
+
+describe("the summary post as a collection part (owner, 2026-12-01)", () => {
+  const C = "carosello_1_1";
+  const doc = buildCollectionPostDocument({
+    texts: {
+      title: "Il titolo",
+      subtitle: "Il sottotitolo",
+      themes: [
+        { label: "Branding", head: "Marchi", body: "Per A." },
+        { label: "Moda", head: "Moda", body: "Per B." },
+      ],
+    },
+    images: [],
+    newId: randomUUID,
+  });
+  const cover = doc.formats[C]!.pages[0]!;
+  /** The element id of the free text `words` on `page`. */
+  const idOf = (page: Page, words: string): string => {
+    const walk = (elements: readonly DocumentElement[]): string | undefined => {
+      for (const el of elements) {
+        if (el.type === "text" && el.text === words) return el.elementId;
+        if (el.type === "text_group" || el.type === "row") {
+          const found = walk(el.items);
+          if (found !== undefined) return found;
+        }
+      }
+      return undefined;
+    };
+    return page.blocks.map((b) => walk(b.elements)).find((x) => x !== undefined)!;
+  };
+  const titleId = idOf(cover, "Il titolo");
+  const summary = { kind: "summary", id: COLLECTION } as const;
+  const ready = (overrides: Partial<StoredCollectionPost> = {}): StoredCollectionPost => ({
+    status: "ready",
+    requestId: "f0000000-0000-4000-8000-000000000001",
+    doc,
+    caseIds: [A1, A2],
+    tags: { businessLines: ["branding"], industries: ["moda"] },
+    model: null,
+    promptVersion: null,
+    errorCode: null,
+    requestedAt: "2026-12-01T10:00:00Z",
+    writtenAt: "2026-12-01T10:01:00Z",
+    ...overrides,
+  });
+  const input = { collectionId: COLLECTION, expectedVersion: 3, part: summary, formatId: C, pageKey: cover.pageKey, elementId: titleId, text: "Il nostro titolo" };
+
+  it("takes the collection's words for a free text of a ready post, hashed against the post's own words; no revision is read", async () => {
+    const { repo, useCases, liveRevision } = setup({ post: ready() });
+    expect(await useCases.setText(actor, input)).toEqual({ ok: true, value: { collectionId: COLLECTION, version: 4 } });
+    expect(repo.setTextEdit).toHaveBeenCalledWith(
+      COLLECTION,
+      3,
+      { part: summary, formatId: C, pageKey: cover.pageKey, elementId: titleId, text: "Il nostro titolo", originalHash: textHash("Il titolo") },
+      actor.id,
+    );
+    expect(liveRevision).not.toHaveBeenCalled();
+  });
+
+  it("refuses a post being written, failed or missing, and another collection's id", async () => {
+    for (const post of [ready({ status: "generating" }), ready({ status: "failed" }), null]) {
+      const { repo, useCases } = setup({ post });
+      expect(await useCases.setText(actor, input)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", details: { fields: ["part"] } } });
+      expect(repo.setTextEdit).not.toHaveBeenCalled();
+    }
+    const { useCases } = setup({ post: ready() });
+    expect(await useCases.setText(actor, { ...input, part: { kind: "summary", id: A1 } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  });
+
+  it("hides a page of the post, never its last one", async () => {
+    const video = doc.formats.video_9_16!.pages;
+    const { repo, useCases } = setup({ post: ready() });
+    const hide = { collectionId: COLLECTION, expectedVersion: 3, part: summary, formatId: C, pageKey: cover.pageKey, hidden: true };
+    expect(await useCases.setPageHidden(actor, hide)).toMatchObject({ ok: true });
+    expect(repo.setPageHidden).toHaveBeenCalled();
+    expect(video).toHaveLength(1);
+    expect(await useCases.setPageHidden(actor, { ...hide, formatId: "video_9_16", pageKey: video[0]!.pageKey })).toMatchObject({ ok: false, error: { code: "COLLECTION_LAST_PAGE" } });
+  });
+
+  it("reads its edits back against the post's words, and leaves them out while no post is ready", async () => {
+    const edit = { part: summary, formatId: C, pageKey: cover.pageKey, elementId: titleId, text: "Mio", originalHash: textHash("Il titolo") };
+    const { useCases } = setup({ post: ready(), edits: { textEdits: [edit], hiddenPages: [], pageOrders: [] } });
+    expect(await useCases.edits(COLLECTION)).toMatchObject({ ok: true, value: { textEdits: [{ part: summary, text: "Mio", originalChanged: false }] } });
+    const writing = setup({ post: ready({ status: "generating" }), edits: { textEdits: [edit], hiddenPages: [], pageOrders: [] } });
+    expect(await writing.useCases.edits(COLLECTION)).toMatchObject({ ok: true, value: { textEdits: [] } });
   });
 });

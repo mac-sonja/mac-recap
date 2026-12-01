@@ -99,7 +99,7 @@ describe("collections (Story 5.10a)", () => {
     // The creation logs the initial tags with the name and cases.
     const createdData = (await pool.query("select data from public.collection_event where collection_id = $1 and type = 'collection_created'", [made.collectionId])).rows[0]?.data;
     expect(createdData).toEqual({ name: "Pitch moda", ...tags, caseIds: [a1, a2, b1] });
-    const events = (await pool.query("select type, version from public.collection_event where collection_id = $1 order by version", [made.collectionId])).rows;
+    const events = (await pool.query("select type, version from public.collection_event where collection_id = $1 and type not like 'collection_post_%' order by version", [made.collectionId])).rows;
     expect(events).toEqual([
       { type: "collection_created", version: 1 },
       { type: "collection_renamed", version: 2 },
@@ -209,7 +209,7 @@ describe("collections (Story 5.10a)", () => {
 
   it("denies anon and authenticated every table and writer", async () => {
     const anon = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
-    for (const table of ["collection", "collection_item", "collection_tag", "collection_event"] as const) {
+    for (const table of ["collection", "collection_item", "collection_tag", "collection_event", "collection_post"] as const) {
       const { data, error } = await anon.from(table).select("*").limit(1);
       expect(error !== null || (data ?? []).length === 0, table).toBe(true);
     }
@@ -325,7 +325,7 @@ describe("collection edits (Story 5.11a)", () => {
     expect(read.value.pageOrders).toEqual([{ part, formatId: F, pageKeys: reversed }]);
     expect(read.value.hiddenPages.map((h) => h.pageKey).sort()).toEqual(pageKeys.slice(1, -1).sort());
 
-    const types = (await pool.query("select type from public.collection_event where collection_id = $1 order by version", [id])).rows.map((r) => r.type);
+    const types = (await pool.query("select type from public.collection_event where collection_id = $1 and type not like 'collection_post_%' order by version", [id])).rows.map((r) => r.type);
     expect(types.slice(0, 4)).toEqual(["collection_created", "collection_text_edited", "collection_text_restored", "collection_page_hidden"]);
     expect(types).toContain("collection_page_restored");
     expect(types.at(-1)).toBe("collection_pages_moved");
@@ -563,7 +563,7 @@ describe("collection edits (Story 5.11a)", () => {
       pool.query("select public.delete_collection_text_edit($1, 2, 'case', $2, $3, $4, $5, $6)", [made.collectionId, one.caseId, F, one.pageKey, one.elementId, TEST_ACTOR_ID]),
     ).rejects.toMatchObject({ message: "STALE_COLLECTION" });
     expect((await pool.query("select version from public.collection where id = $1", [made.collectionId])).rows[0]).toEqual({ version: 1 });
-    expect((await pool.query("select count(*)::int as n from public.collection_event where collection_id = $1", [made.collectionId])).rows[0].n).toBe(1);
+    expect((await pool.query("select count(*)::int as n from public.collection_event where collection_id = $1 and type not like 'collection_post_%'", [made.collectionId])).rows[0].n).toBe(1);
   });
 
   it("counts text length in UTF-16 units, as the document does", async () => {
@@ -577,3 +577,91 @@ describe("collection edits (Story 5.11a)", () => {
   });
 });
 
+
+describe("the collection's summary post (owner, 2026-12-01)", () => {
+  const postRow = async (id: string) =>
+    (await pool.query("select status, request_id, doc, case_ids, error_code from public.collection_post where collection_id = $1", [id])).rows[0] as
+      | { status: string; request_id: string; doc: unknown; case_ids: string[]; error_code: string | null }
+      | undefined;
+  const postJobs = async (id: string) =>
+    (await pool.query("select payload from public.job where subject_id = $1 and kind = 'generate'", [id])).rows.map((r) => r.payload as { subject: string; requestId: string });
+
+  it("creation asks for a post (generating, its job queued) without bumping the version", async () => {
+    const a = await createTestClient(pool, TEST_ACTOR_ID);
+    const made = await created([await caseOf(a.id, "A1")]);
+    expect(made.version).toBe(1);
+    const row = await postRow(made.collectionId);
+    expect(row).toMatchObject({ status: "generating", doc: null });
+    const jobs = await postJobs(made.collectionId);
+    expect(jobs).toEqual([{ subject: "collection_post", requestId: row!.request_id }]);
+    const m = await collection();
+    expect(await m.getCollectionPost(made.collectionId)).toMatchObject({ ok: true, value: { status: "generating", doc: null } });
+  });
+
+  it("writes, fails and re-requests a post; an older request never writes; Rigenera drops the post's text edits", async () => {
+    const a = await createTestClient(pool, TEST_ACTOR_ID);
+    const caseId = await caseOf(a.id, "A1");
+    const made = await created([caseId]);
+    const m = await collection();
+    const { buildCollectionPostDocument } = await import("@/modules/generation");
+    const { randomUUID } = await import("node:crypto");
+    const doc = buildCollectionPostDocument({
+      texts: { title: "Titolo", subtitle: "Sotto", themes: [{ label: "Branding", head: "H1", body: "B1" }, { label: "Moda", head: "H2", body: "B2" }] },
+      images: [],
+      newId: randomUUID,
+    });
+    const first = (await postRow(made.collectionId))!.request_id;
+    const save = { collectionId: made.collectionId, requestId: first, doc, caseIds: [caseId], tags, model: null, promptVersion: null };
+    expect(await m.saveCollectionPost(await actor(), save)).toEqual({ ok: true, value: undefined });
+    expect(await postRow(made.collectionId)).toMatchObject({ status: "ready", case_ids: [caseId] });
+    // Read back through the real repository: what it was written from, and when.
+    const read = await m.getCollectionPost(made.collectionId);
+    expect(read).toMatchObject({ ok: true, value: { status: "ready", source: { caseIds: [caseId], tags } } });
+    expect(read.ok && read.value?.writtenAt).toBeTruthy();
+    expect((await pool.query("select version from public.collection where id = $1", [made.collectionId])).rows[0]).toEqual({ version: 1 });
+
+    // A text edit of the post, as any collection text.
+    const cover = doc.formats.carosello_1_1!.pages[0]!;
+    const all = (els: readonly import("@/modules/generation").DocumentElement[]): import("@/modules/generation").DocumentElement[] =>
+      els.flatMap((el) => [el, ...(el.type === "text_group" || el.type === "row" ? all(el.items) : [])]);
+    const title = cover.blocks.flatMap((b) => all(b.elements)).find((el) => el.type === "text" && el.text === "Titolo")!;
+    const part = { kind: "summary" as const, id: made.collectionId };
+    expect(
+      await m.setCollectionText(await actor(), { collectionId: made.collectionId, expectedVersion: 1, part, formatId: "carosello_1_1", pageKey: cover.pageKey, elementId: title.elementId, text: "Mio" }),
+    ).toMatchObject({ ok: true, value: { version: 2 } });
+    expect((await m.getCollectionEdits(made.collectionId)).ok && (await m.getCollectionEdits(made.collectionId))).toMatchObject({ value: { textEdits: [{ part, text: "Mio" }] } });
+
+    // A page of the post hidden and an order saved: they go with a new request too (page keys repeat).
+    expect(
+      await m.setCollectionPageHidden(await actor(), { collectionId: made.collectionId, expectedVersion: 2, part, formatId: "carosello_1_1", pageKey: "theme-1", hidden: true }),
+    ).toMatchObject({ ok: true, value: { version: 3 } });
+    const order = doc.formats.carosello_1_1!.pages.map((p) => p.pageKey).reverse();
+    expect(await m.setCollectionPageOrder(await actor(), { collectionId: made.collectionId, expectedVersion: 3, part, formatId: "carosello_1_1", pageKeys: order })).toMatchObject({
+      ok: true,
+      value: { version: 4 },
+    });
+    // Rigenera: compare-and-set, the edits go, a new request.
+    expect(await m.requestCollectionPost(await actor(), { collectionId: made.collectionId, expectedVersion: 2 })).toMatchObject({ ok: false, error: { code: "STALE_COLLECTION" } });
+    expect(await m.requestCollectionPost(await actor(), { collectionId: made.collectionId, expectedVersion: 4 })).toEqual({ ok: true, value: { collectionId: made.collectionId, version: 4 } });
+    for (const table of ["collection_text_edit", "collection_hidden_page", "collection_page_order"]) {
+      expect((await pool.query(`select count(*)::int as n from public.${table} where collection_id = $1 and part_kind = 'summary'`, [made.collectionId])).rows[0].n, table).toBe(0);
+    }
+    const second = (await postRow(made.collectionId))!.request_id;
+    expect(second).not.toBe(first);
+    // The older request's job never writes, nor fails the newer one.
+    expect(await m.saveCollectionPost(await actor(), save)).toMatchObject({ ok: false, error: { code: "STALE_POST" } });
+    await m.failCollectionPost(await actor(), { collectionId: made.collectionId, requestId: first, code: "LLM_REFUSAL" });
+    expect(await postRow(made.collectionId)).toMatchObject({ status: "generating" });
+    await m.failCollectionPost(await actor(), { collectionId: made.collectionId, requestId: second, code: "LLM_REFUSAL" });
+    expect(await postRow(made.collectionId)).toMatchObject({ status: "failed", error_code: "LLM_REFUSAL" });
+    const types = (await pool.query("select type from public.collection_event where collection_id = $1 and type like 'collection_post_%' order by at", [made.collectionId])).rows.map((r) => r.type);
+    expect(types).toEqual(["collection_post_requested", "collection_post_written", "collection_post_requested", "collection_post_failed"]);
+  });
+
+  it("denies authenticated the post's writers", async () => {
+    const grants = await pool.query(
+      "select has_function_privilege('authenticated', 'public.request_collection_post(uuid, integer, uuid, uuid)', 'execute') as req, has_function_privilege('authenticated', 'public.save_collection_post(uuid, uuid, jsonb, uuid[], text[], text[], uuid, text, text)', 'execute') as save, has_table_privilege('service_role', 'public.collection_post', 'insert') as insert",
+    );
+    expect(grants.rows[0]).toEqual({ req: false, save: false, insert: false });
+  });
+});

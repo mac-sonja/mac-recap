@@ -42,12 +42,32 @@ export type TemplateTextKey = (typeof TEMPLATE_TEXT_KEYS)[number];
 export const CLIENT_TEMPLATE_TEXT_KEYS = ["introHead", "introBody", "outroHead", "outroBody"] as const;
 export type ClientTemplateTextKey = (typeof CLIENT_TEMPLATE_TEXT_KEYS)[number];
 
+/**
+ * The texts a collection's summary post is filled with (`mac-collection@1`): its title and
+ * subtitle, and up to three themes, each a label (the service or sector it is about), a head and
+ * a body. A missing one is `""`; a theme with neither head nor body gets no page.
+ */
+export const COLLECTION_TEMPLATE_TEXT_KEYS = [
+  "title",
+  "subtitle",
+  "theme1Label",
+  "theme1Head",
+  "theme1Body",
+  "theme2Label",
+  "theme2Head",
+  "theme2Body",
+  "theme3Label",
+  "theme3Head",
+  "theme3Body",
+] as const;
+export type CollectionTemplateTextKey = (typeof COLLECTION_TEMPLATE_TEXT_KEYS)[number];
+
 /** What a default page is built from. Client and case values are never here: they are bindings. */
 export interface TemplateContext {
   /** A fresh uuid for each block and element. */
   newId: () => string;
-  /** A case template reads `TemplateTextKey`s, a client template `ClientTemplateTextKey`s. */
-  texts: Partial<Record<TemplateTextKey | ClientTemplateTextKey, string>>;
+  /** A case template reads `TemplateTextKey`s, a client template `ClientTemplateTextKey`s, the collection template `CollectionTemplateTextKey`s. */
+  texts: Partial<Record<TemplateTextKey | ClientTemplateTextKey | CollectionTemplateTextKey, string>>;
   /** The case's (or client's) image asset ids, in order; a missing one leaves its image empty (`null`). */
   images: readonly string[];
   /** How many typed result rows the case (or client) has (0–3; Story 2.21). */

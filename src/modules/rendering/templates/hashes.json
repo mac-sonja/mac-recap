@@ -13,5 +13,7 @@
   "mac-case/v1/render/video.tsx": "eb6b108416066f03fa1f8dd8e25aecfc3099d3eb583eb91e3ed2f2d6aefa3900",
   "mac-case/v1/styles.ts": "daf6eb1731076a2927f37d50de75b16627a8dd7619d52b94fae6c1153cd6cbe9",
   "mac-client/v1/index.ts": "1de5057b03a434ab709b8e8731898fccc9c390284094fd5c8b8fe5ab725bd77e",
-  "mac-client/v1/pages.ts": "c4a2a86aa865aeb210f3c65558db438c545e920e419709210b318e1198a3d846"
+  "mac-client/v1/pages.ts": "c4a2a86aa865aeb210f3c65558db438c545e920e419709210b318e1198a3d846",
+  "mac-collection/v1/index.ts": "942fad9e7f80f278c41aa44596ede9bbfeae34e41dfc07cd8b35080b8691dc87",
+  "mac-collection/v1/pages.ts": "2246fac92aa7f0da9ca70d18e1ee2dc18904410e1b3476d8121b30c80506c609"
 }

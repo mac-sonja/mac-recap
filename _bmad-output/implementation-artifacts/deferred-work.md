@@ -379,3 +379,9 @@
 - source_spec: none
   summary: Case history table — remove the Link column; add a copy icon to the left of Scarica on each case row that duplicates the case after a confirmation popup.
   evidence: Split from the 2026-11-30 request "configurator Export + Salva le modifiche"; owner chose to ship the Export/save piece first and the table change separately.
+- source_spec: `_bmad-output/implementation-artifacts/spec-raccolta-summary-post.md`
+  summary: Collection Carosello export draws the collection's summary post (cover, theme slides, Chiusura) instead of the per-case pages; refused with "Il post della raccolta non è ancora pronto." while the post isn't ready; Presentazione unchanged, Video stays non-exportable.
+  evidence: Owner chose on 2026-12-01 to split the download off the summary post to keep the change reviewable; needs a summary subject in export-source/DrawPart, hash rows and an EXPORT_RENDER_VERSION bump.
+- source_spec: `_bmad-output/implementation-artifacts/spec-raccolta-summary-post.md`
+  summary: Test that createCollection still returns the created collection when asking for its summary post fails right after the create.
+  evidence: The branch exists in src/modules/collection/index.ts, but createCollection is wired straight to the Supabase repository with no seam to inject a failure after a successful write.

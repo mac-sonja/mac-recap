@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DocumentElement, Page } from "@/modules/generation";
+import { buildCollectionPostDocument, type DocumentElement, type Page } from "@/modules/generation";
 import {
   BRAND_INTRO,
   BRAND_INTRO_KEY,
@@ -20,8 +20,9 @@ import {
   type BoundValues,
   type FormatId,
 } from "@/modules/rendering";
+import { GENERATING_REFRESH_MS } from "@/shared/case-status";
 import { fill, it as dict } from "@/shared/i18n/it";
-import { collectionSegments, NO_EDITS, type CollectionGroup, type PartPages, type ViewEdits } from "./collection-file";
+import { collectionSegments, NO_EDITS, NO_POST, POST_GENERATING_LIMIT_MS, type CollectionGroup, type PartPages, type ViewEdits, type ViewPost } from "./collection-file";
 import type { CollectionActions } from "./collection-view";
 
 vi.mock("next/link", () => ({
@@ -86,9 +87,10 @@ const actions = {
   restoreText: vi.fn<CollectionActions["restoreText"]>(),
   setPageHidden: vi.fn<CollectionActions["setPageHidden"]>(),
   setPageOrder: vi.fn<CollectionActions["setPageOrder"]>(),
+  requestPost: vi.fn<CollectionActions["requestPost"]>(),
 };
 
-function view(groups: CollectionGroup[] = GROUPS, version = 7, exportCounts = { available: 2, unavailable: 1 }, edits: ViewEdits = NO_EDITS) {
+function view(groups: CollectionGroup[] = GROUPS, version = 7, exportCounts = { available: 2, unavailable: 1 }, edits: ViewEdits = NO_EDITS, post: ViewPost = NO_POST) {
   return (
     <CollectionView
       key={version}
@@ -106,6 +108,7 @@ function view(groups: CollectionGroup[] = GROUPS, version = 7, exportCounts = { 
       tagOptions={{ businessLines: ["branding", "video"], sectors: [{ key: "moda", label: "Moda" }, { key: "food", label: "Food" }] }}
       actions={actions}
       exportCounts={exportCounts}
+      post={post}
     />
   );
 }
@@ -1132,5 +1135,191 @@ describe("Esporta (Story 5.10b)", () => {
     await userEvent.click(screen.getByRole("button", { name: label, hidden: true }));
     await userEvent.click(within(dialog()).getByRole("button", { name: dict.download.collectionAction, hidden: true }));
     await screen.findByText(dict.download.collectionNotApproved);
+  });
+});
+
+describe("the collection's summary post in Video and Carosello (owner, 2026-12-01)", () => {
+  const post = dict.collection.post;
+  const postDoc = buildCollectionPostDocument({
+    texts: {
+      title: "Moda e marchi",
+      subtitle: "Il lavoro di MAC nella moda.",
+      themes: [
+        { label: "Branding", head: "Marchi", body: "Per Alfa." },
+        { label: "Moda", head: "Collezioni", body: "Per Alfa e Beta." },
+      ],
+    },
+    images: [],
+    newId,
+  });
+  const postPart: PartPages = {
+    template: postDoc.template,
+    formats: Object.fromEntries(FORMAT_IDS.map((id) => [id, postDoc.formats[id]!.pages])) as Record<FormatId, Page[]>,
+    values: VALUES,
+  };
+  const ready = (caseIds = ["a1", "a2", "b1"], tags = { businessLines: ["branding"], industries: ["moda"] }): ViewPost => ({ status: "ready", part: postPart, source: { caseIds, tags } });
+  const canvasGroups = () => [...document.querySelectorAll("[data-canvas-group]")].map((el) => el.getAttribute("data-canvas-group"));
+  const pick = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  const topRegenerate = () => screen.getAllByRole("button", { name: post.regenerate })[0]!;
+
+  it("shows the post instead of the cases' pages, as one part in Pagine; Presentazione keeps the cases", () => {
+    render(view(GROUPS, 7, undefined, NO_EDITS, ready()));
+    expect(canvasGroups()).toContain("case:a1");
+    expect(screen.queryByRole("button", { name: post.regenerate })).toBeNull();
+    pick(/Carosello/);
+    expect(canvasGroups()).toEqual(["summary"]);
+    expect(document.querySelectorAll('[data-canvas-page^="summary|"]').length).toBe(4);
+    expect(pagine().querySelector("[data-summary-part]")?.textContent).toContain(post.part);
+    expect(pagine().querySelector("[data-group]")).toBeNull();
+    expect(within(pagine()).getByRole("button", { name: dict.collection.add.button })).toBeTruthy();
+    expect(document.querySelector("[data-post-stale]")).toBeNull();
+    pick(/Video/);
+    expect(canvasGroups()).toEqual(["summary"]);
+    expect(document.querySelectorAll('[data-canvas-page^="summary|"]').length).toBe(1);
+  });
+
+  it("while the post is written: says so and reads the page again every few seconds", () => {
+    vi.useFakeTimers();
+    try {
+      render(view(GROUPS, 7, undefined, NO_EDITS, { status: "generating", part: null, source: null }));
+      pick(/Carosello/);
+      expect(document.querySelector('[data-post-state="generating"]')?.textContent).toBe(post.generating);
+      expect(screen.queryByRole("button", { name: post.regenerate })).toBeNull();
+      act(() => void vi.advanceTimersByTime(GENERATING_REFRESH_MS * 2));
+      expect(refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("on failure: the message and Riprova, which asks for a new post with the version and reads the page again", async () => {
+    actions.requestPost.mockResolvedValue({ ok: true, value: { collectionId: "c1", version: 8 } });
+    render(view(GROUPS, 7, undefined, NO_EDITS, { status: "failed", part: null, source: null }));
+    pick(/Video/);
+    expect(document.querySelector('[data-post-state="failed"]')?.textContent).toContain(post.failed);
+    await userEvent.setup().click(screen.getByRole("button", { name: post.retry }));
+    await waitFor(() => expect(actions.requestPost).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7 }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("a collection with no post yet offers to write one", async () => {
+    actions.requestPost.mockResolvedValue({ ok: true, value: { collectionId: "c1", version: 8 } });
+    render(view());
+    pick(/Carosello/);
+    expect(document.querySelector('[data-post-state="missing"]')?.textContent).toContain(post.missing);
+    await userEvent.setup().click(screen.getByRole("button", { name: post.write }));
+    await waitFor(() => expect(actions.requestPost).toHaveBeenCalledTimes(1));
+  });
+
+  it("flags a post written before the cases or tags changed, with Rigenera post", () => {
+    render(view(GROUPS, 7, undefined, NO_EDITS, ready(["a1", "a2"])));
+    pick(/Carosello/);
+    expect(document.querySelector("[data-post-stale]")?.textContent).toContain(post.stale);
+    cleanup();
+    render(view(GROUPS, 7, undefined, NO_EDITS, ready(["b1", "a2", "a1"], { businessLines: ["branding"], industries: ["food"] })));
+    pick(/Carosello/);
+    expect(document.querySelector("[data-post-stale]")).not.toBeNull();
+    cleanup();
+    // The same cases in another order are the same post.
+    render(view(GROUPS, 7, undefined, NO_EDITS, ready(["b1", "a2", "a1"])));
+    pick(/Carosello/);
+    expect(document.querySelector("[data-post-stale]")).toBeNull();
+  });
+
+  it("Rigenera post asks to confirm, then asks for a new post", async () => {
+    const user = userEvent.setup();
+    actions.requestPost.mockResolvedValue({ ok: true, value: { collectionId: "c1", version: 8 } });
+    render(view(GROUPS, 7, undefined, NO_EDITS, ready()));
+    pick(/Carosello/);
+    await user.click(topRegenerate());
+    const confirm = await screen.findByRole("dialog");
+    expect(confirm.textContent).toContain(post.regenerateTitle);
+    expect(actions.requestPost).not.toHaveBeenCalled();
+    await user.click(within(confirm).getByRole("button", { name: post.regenerateConfirm }));
+    await waitFor(() => expect(actions.requestPost).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7 }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("Rigenera post with unsaved changes offers to save them first (Salva e continua)", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"], 8));
+    actions.requestPost.mockResolvedValue({ ok: true, value: { collectionId: "c1", version: 9 } });
+    render(view(GROUPS, 7, undefined, NO_EDITS, ready()));
+    await user.click(within(pagine()).getByRole("button", { name: fill(dict.collection.pages.menu, { name: "Beta" }) }));
+    await user.click(screen.getByRole("menuitem", { name: dict.collection.pages.moveUp }));
+    pick(/Carosello/);
+    await user.click(topRegenerate());
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: post.regenerateConfirm }));
+    await waitFor(() => expect(screen.getByRole("dialog").textContent).toContain(dict.collection.save.askTitle));
+    expect(actions.requestPost).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: dict.collection.save.saveAndContinue }));
+    await waitFor(() => expect(actions.requestPost).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 8 }));
+    expect(actions.moveGroup.mock.invocationCallOrder[0]).toBeLessThan(actions.requestPost.mock.invocationCallOrder[0]!);
+  });
+
+  it("a post generating past its limit (job lost) shows as failed: polling stops, Riprova shows", () => {
+    vi.useFakeTimers();
+    try {
+      const requestedAt = new Date(Date.now() - POST_GENERATING_LIMIT_MS + GENERATING_REFRESH_MS / 2).toISOString();
+      render(view(GROUPS, 7, undefined, NO_EDITS, { status: "generating", part: null, source: null, requestedAt }));
+      pick(/Carosello/);
+      expect(document.querySelector('[data-post-state="generating"]')).not.toBeNull();
+      act(() => void vi.advanceTimersByTime(GENERATING_REFRESH_MS));
+      expect(document.querySelector('[data-post-state="failed"]')?.textContent).toContain(post.failed);
+      expect(screen.getByRole("button", { name: post.retry })).toBeTruthy();
+      const polled = refresh.mock.calls.length;
+      act(() => void vi.advanceTimersByTime(GENERATING_REFRESH_MS * 3));
+      expect(refresh).toHaveBeenCalledTimes(polled);
+      cleanup();
+      // Long expired already when the page opens.
+      render(view(GROUPS, 7, undefined, NO_EDITS, { status: "generating", part: null, source: null, requestedAt: "2020-01-01T00:00:00Z" }));
+      pick(/Video/);
+      expect(document.querySelector('[data-post-state="failed"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("edits a post text as a `summary` part edit; the original words back are a restore", async () => {
+    const coverPage = postDoc.formats.carosello_1_1!.pages[0]!;
+    const all = (els: readonly DocumentElement[]): DocumentElement[] => els.flatMap((el) => [el, ...(el.type === "text_group" || el.type === "row" ? all(el.items) : [])]);
+    const title = coverPage.blocks.flatMap((b) => all(b.elements)).find((el) => el.type === "text" && el.text === "Moda e marchi")!;
+    const shownKey = `summary|${coverPage.pageKey}`;
+    const node = () => document.querySelector<HTMLElement>(`[data-canvas-page="${shownKey}"] [data-element-id="${title.elementId}"]`)!;
+    const type = (words: string) => {
+      fireEvent.doubleClick(node());
+      node().textContent = words;
+      fireEvent.input(node());
+      fireEvent.focusOut(node());
+    };
+    const part = { kind: "summary", id: "c1" };
+    actions.setText.mockResolvedValue({ ok: true, value: { collectionId: "c1", version: 8 } });
+    render(view(GROUPS, 7, undefined, NO_EDITS, ready()));
+    pick(/Carosello/);
+    type("Il nostro titolo");
+    await pressSave(userEvent.setup());
+    await waitFor(() =>
+      expect(actions.setText).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, part, formatId: "carosello_1_1", pageKey: coverPage.pageKey, elementId: title.elementId, text: "Il nostro titolo" }),
+    );
+    cleanup();
+    actions.setText.mockClear();
+    actions.restoreText.mockResolvedValue({ ok: true, value: { collectionId: "c1", version: 8 } });
+    const saved: ViewEdits = { ...NO_EDITS, texts: [{ partKey: "summary:c1", formatId: "carosello_1_1", pageKey: coverPage.pageKey, elementId: title.elementId, text: "Mio", originalChanged: false }] };
+    render(view(GROUPS, 7, undefined, saved, ready()));
+    pick(/Carosello/);
+    type("Moda e marchi");
+    await pressSave(userEvent.setup());
+    await waitFor(() =>
+      expect(actions.restoreText).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, part, formatId: "carosello_1_1", pageKey: coverPage.pageKey, elementId: title.elementId }),
+    );
+    expect(actions.setText).not.toHaveBeenCalled();
+  });
+
+  it("says when a new post can't be asked for", async () => {
+    actions.requestPost.mockResolvedValue({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
+    render(view(GROUPS, 7, undefined, NO_EDITS, { status: "failed", part: null, source: null }));
+    pick(/Carosello/);
+    await userEvent.setup().click(screen.getByRole("button", { name: post.retry }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(post.requestFailed));
   });
 });

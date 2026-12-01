@@ -18,6 +18,7 @@ import {
 } from "@/modules/collection/domain/edits";
 import type { StoredCollection } from "@/modules/collection/domain/collection";
 import { parseInput } from "@/modules/collection/domain/validation";
+import { postDocument } from "@/modules/collection/application/post";
 import type { CollectionRepository } from "@/modules/collection/ports/collection-repository";
 import { z } from "zod";
 import { err, ok, type AppError, type Result } from "@/shared/result";
@@ -92,7 +93,7 @@ const GONE = new Set(["NOT_FOUND", "CLIENT_NOT_FOUND", "CASE_NOT_FOUND"]);
 export function makeCollectionEditUseCases({ collections, listCases, liveRevision, liveIntroRevision }: CollectionEditDeps) {
   /** The live revision a part draws from, or null when it has none any more (none approved, or the case or client is gone). */
   const revisionOf = async (part: CollectionPart): Promise<Result<CaseStudyRevision | null>> => {
-    if (part.kind === "brand") return ok(null);
+    if (part.kind === "brand" || part.kind === "summary") return ok(null);
     const read = await (part.kind === "case" ? liveRevision(part.id) : liveIntroRevision(part.id));
     return !read.ok && GONE.has(read.error.code) ? ok(null) : read;
   };
@@ -105,13 +106,28 @@ export function makeCollectionEditUseCases({ collections, listCases, liveRevisio
     return ok(listed.value.filter((c) => inside.has(c.id.toLowerCase())));
   }
 
-  /** Whether `part` is one of `cases`, the client of one of them, or MAC's pages (by their sentinel id: every collection has them). */
-  const partIn = (part: CollectionPart, cases: readonly ListedCaseStudy[]) =>
+  /**
+   * Whether `part` is one of `cases`, the client of one of them, MAC's pages (by their sentinel
+   * id: every collection has them), or the collection's own summary post (by its id).
+   */
+  const partIn = (part: CollectionPart, cases: readonly ListedCaseStudy[], collectionId: string) =>
     part.kind === "brand"
       ? part.id === BRAND_PART_ID
-      : part.kind === "case"
-        ? cases.some((c) => c.id.toLowerCase() === part.id)
-        : cases.some((c) => c.client.id.toLowerCase() === part.id);
+      : part.kind === "summary"
+        ? part.id === collectionId.toLowerCase()
+        : part.kind === "case"
+          ? cases.some((c) => c.id.toLowerCase() === part.id)
+          : cases.some((c) => c.client.id.toLowerCase() === part.id);
+
+  /** The summary post's pages in `formatId`: its document's, only while it is ready; null when it has none. */
+  async function postPagesIn(collectionId: string, formatId: string): Promise<Result<readonly Page[] | null>> {
+    const stored = await collections.post(collectionId);
+    if (!stored.ok) return stored;
+    if (stored.value === null || stored.value.status !== "ready") return ok(null);
+    const doc = postDocument(stored.value, collectionId);
+    if (doc === null || !Object.hasOwn(doc.formats, formatId)) return ok(null);
+    return ok(doc.formats[formatId]!.pages);
+  }
 
   /** MAC's pages in `formatId`: the rendering module's constants, Presentazione only. */
   const brandPagesIn = (formatId: string): readonly Page[] | null => (hasBrandPages(formatId) ? BRAND_PAGES : null);
@@ -150,10 +166,16 @@ export function makeCollectionEditUseCases({ collections, listCases, liveRevisio
     if (found.value.version !== expectedVersion) return err(stale(collectionId));
     const cases = await casesOf(found.value);
     if (!cases.ok) return cases;
-    if (!partIn(part, cases.value)) return err(invalid("part"));
+    if (!partIn(part, cases.value, collectionId)) return err(invalid("part"));
     if (part.kind === "brand") {
       const pages = brandPagesIn(formatId);
       return pages === null ? err(invalid("formatId")) : ok({ stored: found.value, cases: cases.value, pages });
+    }
+    if (part.kind === "summary") {
+      // No ready post (being written, failed, or none): nothing of it shows, so nothing is edited.
+      const pages = await postPagesIn(collectionId, formatId);
+      if (!pages.ok) return pages;
+      return pages.value === null || pages.value.length === 0 ? err(invalid("part")) : ok({ stored: found.value, cases: cases.value, pages: pages.value });
     }
     const revision = await revisionOf(part);
     if (!revision.ok) return revision;
@@ -226,7 +248,7 @@ export function makeCollectionEditUseCases({ collections, listCases, liveRevisio
         if (!pages.some((p) => p.pageKey === pageKey)) return err(invalid("pageKey"));
         // The pages the file shows of the part: a case wrapped by its client's intro shows fewer.
         let wrapped = false;
-        if (part.kind !== "brand") {
+        if (part.kind === "case" || part.kind === "client_intro") {
           const clientId = part.kind === "client_intro" ? part.id : cases.find((c) => c.id.toLowerCase() === part.id)!.client.id.toLowerCase();
           const wrapping = await wraps(clientId, cases);
           if (!wrapping.ok) return wrapping;
@@ -281,7 +303,17 @@ export function makeCollectionEditUseCases({ collections, listCases, liveRevisio
       const [stored, cases] = await Promise.all([collections.edits(key), casesOf(found.value)]);
       if (!stored.ok) return stored;
       if (!cases.ok) return cases;
-      const inside = (part: CollectionPart) => partIn(part, cases.value);
+      const inside = (part: CollectionPart) => partIn(part, cases.value, key);
+      let summaryPages: Map<string, readonly Page[] | null> | null = null;
+      const summaryIn = async (formatId: string): Promise<Result<readonly Page[] | null>> => {
+        summaryPages ??= new Map();
+        if (!summaryPages.has(formatId)) {
+          const read = await postPagesIn(key, formatId);
+          if (!read.ok) return read;
+          summaryPages.set(formatId, read.value);
+        }
+        return ok(summaryPages.get(formatId) ?? null);
+      };
       const revisions = new Map<string, Promise<Result<CaseStudyRevision | null>>>();
       const revisionFor = (part: CollectionPart) => {
         const partKey = `${part.kind}:${part.id}`;
@@ -298,7 +330,11 @@ export function makeCollectionEditUseCases({ collections, listCases, liveRevisio
         const { originalHash, ...rest } = edit;
         let pages: readonly Page[] | null;
         if (edit.part.kind === "brand") pages = brandPagesIn(edit.formatId);
-        else {
+        else if (edit.part.kind === "summary") {
+          const read = await summaryIn(edit.formatId);
+          if (!read.ok) return read;
+          pages = read.value;
+        } else {
           const revision = await revisionFor(edit.part);
           if (!revision.ok) return revision;
           if (revision.value === null) continue;

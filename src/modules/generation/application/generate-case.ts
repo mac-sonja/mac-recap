@@ -2,11 +2,18 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Actor } from "@/modules/access";
 import { buildClientIntroDocument } from "@/modules/generation/application/client-intro-draft";
+import {
+  buildCollectionPostDocument,
+  chooseCollectionPostImages,
+  type CollectionPostSource,
+} from "@/modules/generation/application/collection-post-draft";
 import { buildCaseDocument, type FormatDraftTexts, type TestDraftForm } from "@/modules/generation/application/test-draft";
 import {
   clientTestTextSource,
+  collectionPostTestTextSource,
   testDraftTextSource,
   type ClientTextSource,
+  type CollectionPostTextSource,
   type ClientTextSourceInput,
   type SourceAsset,
   type TextSource,
@@ -27,8 +34,8 @@ export const generateManifestSchema = z.object({
 });
 export type GenerateManifest = z.infer<typeof generateManifestSchema>;
 
-/** What a generate job drafts (Story 3.11): a case, or a client's intro and outro. */
-export const GENERATE_SUBJECTS = ["case", "client_intro"] as const;
+/** What a generate job drafts (Story 3.11): a case, a client's intro and outro, or a collection's summary post (owner, 2026-12-01). */
+export const GENERATE_SUBJECTS = ["case", "client_intro", "collection_post"] as const;
 export type GenerateSubject = (typeof GENERATE_SUBJECTS)[number];
 
 /**
@@ -49,10 +56,42 @@ export const clientIntroPayloadSchema = z.object({
 });
 export type ClientIntroPayload = z.infer<typeof clientIntroPayloadSchema>;
 
-/** Either payload, by `subject` (absent: a case). */
-function parsePayload(payload: Record<string, unknown>): GeneratePayload | ClientIntroPayload | null {
-  const parsed = payload.subject === "client_intro" ? clientIntroPayloadSchema.safeParse(payload) : generatePayloadSchema.safeParse(payload);
+/** A collection post's generate job payload: the request it answers (a job of an older request never writes). */
+export const collectionPostPayloadSchema = z.object({
+  subject: z.literal("collection_post"),
+  requestId: z.uuid(),
+});
+export type CollectionPostPayload = z.infer<typeof collectionPostPayloadSchema>;
+
+/** Any payload, by `subject` (absent: a case). */
+function parsePayload(payload: Record<string, unknown>): GeneratePayload | ClientIntroPayload | CollectionPostPayload | null {
+  const parsed =
+    payload.subject === "client_intro"
+      ? clientIntroPayloadSchema.safeParse(payload)
+      : payload.subject === "collection_post"
+        ? collectionPostPayloadSchema.safeParse(payload)
+        : generatePayloadSchema.safeParse(payload);
   return parsed.success ? parsed.data : null;
+}
+
+/** What `jobs.enqueue` takes for a collection's summary post. */
+export interface CollectionPostGenerateJob {
+  kind: "generate";
+  subjectId: string;
+  inputHash: string;
+  payload: CollectionPostPayload;
+}
+
+/**
+ * The generate job of a collection's summary post: subject the collection, input hash sha256 of
+ * the subject kind, the collection id and the request id, so the same request enqueued twice
+ * while live gets that job (idempotent enqueue).
+ */
+export function collectionPostGenerateJob(collectionId: string, requestId: string): CollectionPostGenerateJob {
+  const id = collectionId.toLowerCase();
+  const request = requestId.toLowerCase();
+  const inputHash = createHash("sha256").update(JSON.stringify(["collection_post", id, request])).digest("hex");
+  return { kind: "generate", subjectId: id, inputHash, payload: { subject: "collection_post", requestId: request } };
 }
 
 /** What `jobs.enqueue` takes for a client intro's draft. */
@@ -115,6 +154,33 @@ export interface GenerateDeps {
   newId: () => string;
   /** The client intro side (Story 3.11); without it a `client_intro` job fails for good. */
   intro?: ClientIntroGenerateDeps;
+  /** The collection post side (owner, 2026-12-01); without it a `collection_post` job fails for good. */
+  post?: CollectionPostGenerateDeps;
+}
+
+/** What the generate handler needs for a collection's summary post, wired in `worker.ts` (through the collection and material modules' indexes). */
+export interface CollectionPostGenerateDeps {
+  /** The collection now: its name, tags, cases, and the available cases' texts. `COLLECTION_NOT_FOUND` when unknown or deleted. */
+  getSource(collectionId: string): Promise<Result<CollectionPostSource>>;
+  /** A case's live assets, oldest first, with the favourite flag: its images are what the post may show. */
+  listCaseAssets(caseId: string): Promise<Result<readonly { id: string; kind: string; isFavourite: boolean }[]>>;
+  /** Writes the post of request `requestId`. `STALE_POST` when a newer request took its place. */
+  savePost(
+    actor: Actor,
+    input: {
+      collectionId: string;
+      requestId: string;
+      doc: CaseStudyDocument;
+      caseIds: readonly string[];
+      tags: { businessLines: readonly string[]; industries: readonly string[] };
+      model: string | null;
+      promptVersion: string | null;
+    },
+  ): Promise<Result<void>>;
+  /** Marks the post of request `requestId` failed with `code` (nothing when a newer request took its place). */
+  failPost(actor: Actor, input: { collectionId: string; requestId: string; code: string }): Promise<Result<void>>;
+  /** Writes the texts: the AI when `ANTHROPIC_API_KEY` is set, else the marked test text (the default). */
+  textSource?: CollectionPostTextSource;
 }
 
 /** What the generate handler needs for a client intro (Story 3.11), wired in `worker.ts`. */
@@ -154,6 +220,8 @@ interface JobLike {
   id: string;
   subjectId: string;
   payload: Record<string, unknown>;
+  /** Why the job failed, once it failed for good. */
+  error?: { code: string } | null;
 }
 
 type Outcome = Result<void, { code: Uppercase<string>; message: string; retryable?: boolean }>;
@@ -209,6 +277,7 @@ export function makeGenerateHandler(deps: GenerateDeps) {
     const payload = parsePayload(job.payload);
     if (payload === null) return fail("INVALID_PAYLOAD", "The job payload is not a generate payload.");
     if (payload.subject === "client_intro") return runIntro(job, payload, signal);
+    if (payload.subject === "collection_post") return runPost(job, payload, signal);
     return runCase(job, payload, signal);
   }
 
@@ -405,6 +474,83 @@ export function makeGenerateHandler(deps: GenerateDeps) {
     return ok(undefined);
   }
 
+  /**
+   * A collection's summary post (owner, 2026-12-01). Reads the collection now (its name, tags,
+   * cases and the available cases' texts), chooses the images in code (each available case's
+   * first favourite image, else its first, at most five), asks the post's text source for the
+   * texts (the AI when `ANTHROPIC_API_KEY` is set, else the marked test text), builds the
+   * document from `mac-collection@1` and writes it with what it was written from. A newer request
+   * (`STALE_POST`) ends the job with nothing written; `onPermanentFailure` marks the post failed.
+   */
+  async function runPost(job: JobLike, payload: CollectionPostPayload, signal: AbortSignal): Promise<Outcome> {
+    const post = deps.post;
+    if (post === undefined) return fail("SUBJECT_NOT_SUPPORTED", "This worker writes no collection posts.");
+    const collectionId = job.subjectId;
+    const { requestId } = payload;
+
+    const actor = await attempt("SYSTEM_ACTOR_LOOKUP_THREW", () => deps.getSystemActor());
+    if (!actor.ok) return fail("SYSTEM_ACTOR_LOOKUP_FAILED", actor.error.message, true);
+
+    const source = await attempt("COLLECTION_LOOKUP_FAILED", () => post.getSource(collectionId));
+    if (!source.ok) {
+      const gone = source.error.code === "COLLECTION_NOT_FOUND";
+      return fail(gone ? "COLLECTION_NOT_FOUND" : "COLLECTION_LOOKUP_FAILED", source.error.message, !gone);
+    }
+
+    // Images in code: a case whose files can't be read just lends none (logged).
+    const withImages = [];
+    for (const c of source.value.cases) {
+      const assets = await attempt("MATERIAL_LOOKUP_FAILED", () => post.listCaseAssets(c.caseId));
+      if (!assets.ok) log.warn(`collection post: no images read for a case (${assets.error.code})`, { collectionId, caseId: c.caseId });
+      withImages.push({ caseId: c.caseId, images: assets.ok ? assets.value.filter((a) => a.kind === "image") : [] });
+    }
+    const images = chooseCollectionPostImages(withImages);
+
+    // No AI call for an aborted job.
+    if (signal.aborted) return fail("ABORTED", "The job was aborted.");
+    const textSource = post.textSource ?? collectionPostTestTextSource;
+    let written;
+    try {
+      written = await textSource.texts(source.value);
+    } catch (error) {
+      log.error(`generate collection post text source threw: ${error instanceof Error ? error.name : typeof error}`, { collectionId });
+      return fail("TEXT_SOURCE_FAILED", "The text source threw.", true);
+    }
+    if (!written.ok) return fail(written.error.code, written.error.message, written.error.retryable);
+    const { texts, meta } = written.value;
+    const doc = buildCollectionPostDocument({ texts, images, newId: deps.newId });
+
+    if (signal.aborted) return fail("ABORTED", "The job was aborted.");
+
+    const saved = await attempt("POST_WRITE_FAILED", () =>
+      post.savePost(actor.value, {
+        collectionId,
+        requestId,
+        doc,
+        caseIds: source.value.caseIds,
+        tags: source.value.tags,
+        model: meta.model,
+        promptVersion: meta.promptVersion,
+      }),
+    );
+    if (!saved.ok) {
+      if (saved.error.code === "STALE_POST") {
+        log.info("collection post discarded: a newer request took its place", { jobId: job.id, collectionId });
+        return ok(undefined);
+      }
+      if (saved.error.code === "COLLECTION_NOT_FOUND") return fail("COLLECTION_NOT_FOUND", saved.error.message);
+      return fail("POST_WRITE_FAILED", saved.error.message, true);
+    }
+    log.info("wrote a collection post", { jobId: job.id, collectionId });
+    return ok(undefined);
+  }
+
+  /** A stored job error code as the post records it (`^[A-Z][A-Z0-9_]{0,63}$`). */
+  const postCode = (code: string | undefined) => {
+    const clean = (code ?? "").toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 64);
+    return /^[A-Z]/.test(clean) ? clean : "GENERATION_FAILED";
+  };
+
   async function onPermanentFailure(job: JobLike): Promise<void> {
     const actor = await attempt("SYSTEM_ACTOR_LOOKUP_THREW", () => deps.getSystemActor());
     if (!actor.ok) {
@@ -412,6 +558,15 @@ export function makeGenerateHandler(deps: GenerateDeps) {
       return;
     }
     const payload = parsePayload(job.payload);
+    if (payload?.subject === "collection_post") {
+      if (deps.post === undefined) return;
+      const post = deps.post;
+      const failed = await attempt("POST_WRITE_FAILED", () =>
+        post.failPost(actor.value, { collectionId: job.subjectId, requestId: payload.requestId, code: postCode(job.error?.code) }),
+      );
+      if (!failed.ok) log.error(`collection post not marked failed: ${failed.error.code}; it stays generating`, { jobId: job.id, collectionId: job.subjectId });
+      return;
+    }
     if (payload?.subject === "client_intro") {
       if (deps.intro !== undefined) await introBackToDraft(deps.intro, job.subjectId, actor.value);
       return;
@@ -419,8 +574,8 @@ export function makeGenerateHandler(deps: GenerateDeps) {
     await backToDraft(job.subjectId, actor.value);
   }
 
-  /** A case job's `job_failed` goes on its case; a client intro has no case. */
-  const caseIdOf = (job: JobLike) => (job.payload.subject === "client_intro" ? null : job.subjectId);
+  /** A case job's `job_failed` goes on its case; a client intro and a collection post have no case. */
+  const caseIdOf = (job: JobLike) => (job.payload.subject === "client_intro" || job.payload.subject === "collection_post" ? null : job.subjectId);
 
   return { run, onPermanentFailure, caseIdOf };
 }
