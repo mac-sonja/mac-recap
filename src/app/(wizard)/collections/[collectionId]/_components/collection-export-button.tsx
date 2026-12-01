@@ -15,6 +15,8 @@ export interface CollectionExportButtonProps {
   unavailableCount: number;
   /** The format in view, ticked when the dialog opens. */
   currentFormat?: FormatId;
+  /** Before the dialog opens: false (or a promise of it) keeps it closed (unsaved changes not saved). */
+  onBeforeOpen?: () => boolean | Promise<boolean>;
 }
 
 /**
@@ -22,7 +24,7 @@ export interface CollectionExportButtonProps {
  * client pack, wired to the collection. Nothing without an available case. When cases are left
  * out because they are "Non disponibile", the dialog says how many.
  */
-export function CollectionExportButton({ collectionId, name, availableCount, unavailableCount, currentFormat }: CollectionExportButtonProps) {
+export function CollectionExportButton({ collectionId, name, availableCount, unavailableCount, currentFormat, onBeforeOpen }: CollectionExportButtonProps) {
   const handlers = useMemo(() => collectionDownload(collectionId, name), [collectionId, name]);
   if (availableCount < 1) return null;
   return (
@@ -35,6 +37,7 @@ export function CollectionExportButton({ collectionId, name, availableCount, una
       onPoll={handlers.onPoll}
       failedMessage={fill(it.download.failedCollection, { name })}
       {...(currentFormat === undefined ? {} : { currentFormat })}
+      {...(onBeforeOpen === undefined ? {} : { onBeforeOpen })}
       {...(unavailableCount > 0 ? { note: fill(it.download.collectionUnavailable, { n: unavailableCount }) } : {})}
     />
   );

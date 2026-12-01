@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, EyeOff, GripVertical, Lock, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, GripVertical, Lock, MoreHorizontal, Plus } from "lucide-react";
 import { Fragment, memo, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { SECONDARY_ACTION } from "@/app/_components/button-styles";
 import type { Page } from "@/modules/generation";
@@ -13,8 +13,6 @@ import type { CollectionGroup, ViewSegment } from "./collection-file";
 /** A group's drag data type: its client id. A case's: its case id. They never mix. */
 const GROUP_DRAG_TYPE = "application/x-mac-collection-group";
 const CASE_DRAG_TYPE = "application/x-mac-collection-case";
-/** Story 5.11a: a page's drag data type (its run and place). It never mixes with the other two. */
-const PAGE_DRAG_TYPE = "application/x-mac-collection-page";
 
 /** A page's still thumbnail, drawn by the format's renderer (as the configurator's Pagine); `number` undefined: a hidden page, which has none in the file. */
 const Thumbnail = memo(function Thumbnail({
@@ -166,17 +164,15 @@ export interface CollectionPagineProps {
   onAdd: () => void;
   /** A case dropped on another client's group: refused, and said why. */
   onRefused: (text: string) => void;
-  /** Story 5.11a: a run's page at `from` to place `to` (both within the run, hidden pages counted). */
-  onMovePage: (segmentKey: string, from: number, to: number) => void;
   /** Story 5.11a: **Nascondi** (`hidden`) or **Mostra** on a page of a run. */
   onPageHidden: (segmentKey: string, pageKey: string, hidden: boolean) => void;
 }
 
 /**
  * Story 5.11a: a run's pages under its row, behind a toggle ("Pagine di {name}"). Each page shows
- * its thumbnail, number and name; a hidden one stays, faded, with "Nascosta in questa raccolta"
- * and no number. Pages move within the run (so within their part) by drag, Alt+↑/↓ or the menu
- * (**Sposta su**, **Sposta giù**); the menu also has **Nascondi**, or **Mostra** for a hidden page.
+ * its thumbnail, number and name, and one eye button: **Nascondi**, or **Mostra** for a hidden
+ * page, which stays, faded, with "Nascosta in questa raccolta" and no number. Pages don't move
+ * (owner 2026-12-01): only projects do; an order saved before stays applied.
  */
 function RunPages({
   formatId,
@@ -185,9 +181,7 @@ function RunPages({
   numberOf,
   assets,
   onSelectPage,
-  onMovePage,
   onPageHidden,
-  onRefused,
 }: {
   formatId: FormatId;
   segment: ViewSegment;
@@ -195,36 +189,13 @@ function RunPages({
   numberOf: ReadonlyMap<string, number>;
   assets: Readonly<Record<string, RenderAsset>>;
   onSelectPage: (shownKey: string, hidden: boolean) => void;
-  onMovePage: (segmentKey: string, from: number, to: number) => void;
   onPageHidden: (segmentKey: string, pageKey: string, hidden: boolean) => void;
-  onRefused: (text: string) => void;
 }) {
   const copy = it.collection.edits;
   const [open, setOpen] = useState(false);
-  const [dragging, setDragging] = useState<number | null>(null);
-  const [dropOn, setDropOn] = useState<number | null>(null);
   const listId = useId();
-  const hintId = useId();
-  const refocus = useRef<string | null>(null);
-  const list = useRef<HTMLOListElement>(null);
-  const order = segment.entries.map((e) => e.pageKey).join(",");
-  useEffect(() => {
-    const key = refocus.current;
-    if (key === null) return;
-    refocus.current = null;
-    list.current?.querySelector<HTMLElement>(`[data-page-row="${key}"]`)?.focus();
-  }, [order]);
-  const count = segment.entries.length;
-  if (count === 0) return null;
+  if (segment.entries.length === 0) return null;
   const label = fill(copy.pagesOf, { name });
-  const keys = (event: KeyboardEvent, pageKey: string, index: number) => {
-    if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-    event.preventDefault();
-    const to = index + (event.key === "ArrowUp" ? -1 : 1);
-    if (to < 0 || to >= count) return;
-    refocus.current = pageKey;
-    onMovePage(segment.key, index, to);
-  };
   return (
     <div className="pl-1.5">
       <button
@@ -237,64 +208,20 @@ function RunPages({
         <ChevronRight aria-hidden="true" className={cn("size-3.5 transition-transform duration-150 ease-out", open && "rotate-90")} />
         {label}
       </button>
-      <span id={hintId} hidden>
-        {copy.pageDragHint}
-      </span>
       {open && (
-        <ol id={listId} ref={list} aria-label={label} className="mt-1 flex flex-col gap-0.5">
+        <ol id={listId} aria-label={label} className="mt-1 flex flex-col gap-0.5">
           {segment.entries.map((entry, i) => {
-            const drop = dropOn === i && dragging !== null && dragging !== i ? (dragging > i ? "before" : "after") : undefined;
             const pageName = entry.page.name;
+            const eyeLabel = fill(entry.hidden ? copy.restorePage : copy.hidePage, { name: pageName });
             return (
-              <li
-                key={entry.pageKey}
-                data-drop={drop}
-                onDragOver={(event) => {
-                  if (!event.dataTransfer.types.includes(PAGE_DRAG_TYPE)) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const own = dragging !== null;
-                  event.dataTransfer.dropEffect = own ? "move" : "none";
-                  if (own && dropOn !== i) setDropOn(i);
-                }}
-                onDrop={(event) => {
-                  if (!event.dataTransfer.types.includes(PAGE_DRAG_TYPE)) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const from = dragging;
-                  setDragging(null);
-                  setDropOn(null);
-                  // A page dragged from another run (another part) stays in its own.
-                  if (from === null) {
-                    onRefused(copy.otherPart);
-                    return;
-                  }
-                  if (from !== i) onMovePage(segment.key, from, i);
-                }}
-                className="flex items-center gap-1 rounded-md data-[drop=after]:shadow-[0_3px_0_var(--color-accent)] data-[drop=before]:shadow-[0_-3px_0_var(--color-accent)]"
-              >
+              <li key={entry.pageKey} className="flex items-center gap-1 rounded-md">
                 <button
                   type="button"
                   data-page-row={entry.pageKey}
                   data-hidden={entry.hidden ? "" : undefined}
-                  draggable
-                  aria-describedby={hintId}
-                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                  title={copy.pageDragHint}
                   onClick={() => onSelectPage(entry.page.pageKey, entry.hidden)}
-                  onKeyDown={(event) => keys(event, entry.pageKey, i)}
-                  onDragStart={(event) => {
-                    event.stopPropagation();
-                    setDragging(i);
-                    event.dataTransfer.setData(PAGE_DRAG_TYPE, `${segment.key}|${entry.pageKey}`);
-                    event.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragEnd={() => {
-                    setDragging(null);
-                    setDropOn(null);
-                  }}
                   className={cn(
-                    "flex min-w-0 flex-1 cursor-grab items-center gap-2 rounded-md p-1 text-left transition-colors duration-150 hover:bg-surface-hover active:cursor-grabbing",
+                    "flex min-w-0 flex-1 items-center gap-2 rounded-md p-1 text-left transition-colors duration-150 hover:bg-surface-hover",
                     entry.hidden && "opacity-50",
                   )}
                 >
@@ -320,16 +247,17 @@ function RunPages({
                     {entry.hidden && <small className="truncate font-label text-[11.5px] text-foreground-muted">{copy.hiddenRow}</small>}
                   </span>
                 </button>
-                <RowMenu
-                  label={fill(copy.pageMenu, { name: pageName })}
-                  items={[
-                    { label: it.collection.pages.moveUp, disabled: i === 0, onSelect: () => onMovePage(segment.key, i, i - 1) },
-                    { label: it.collection.pages.moveDown, disabled: i === count - 1, onSelect: () => onMovePage(segment.key, i, i + 1) },
-                    entry.hidden
-                      ? { label: copy.restorePage, onSelect: () => onPageHidden(segment.key, entry.pageKey, false) }
-                      : { label: copy.hidePage, danger: true, onSelect: () => onPageHidden(segment.key, entry.pageKey, true) },
-                  ]}
-                />
+                <button
+                  type="button"
+                  data-page-eye={entry.pageKey}
+                  aria-pressed={entry.hidden}
+                  aria-label={eyeLabel}
+                  title={eyeLabel}
+                  onClick={() => onPageHidden(segment.key, entry.pageKey, !entry.hidden)}
+                  className={cn(ICON_BUTTON, "size-7 shrink-0", entry.hidden && "text-foreground-muted")}
+                >
+                  {entry.hidden ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
+                </button>
               </li>
             );
           })}
@@ -346,6 +274,7 @@ function RunPages({
  * {n} pagine", or "Non disponibile" greyed for a case with no approved revision. Groups move as a
  * whole, cases only within their group: by drag, by Alt+↑/↓, or by the row's menu (**Sposta su**,
  * **Sposta giù**). A case's menu also has **Rimuovi dalla raccolta**. **Aggiungi casi** at the end.
+ * Single pages don't move: each has only its eye button (**Nascondi** / **Mostra**).
  */
 export function CollectionPagine({
   formatId,
@@ -358,7 +287,6 @@ export function CollectionPagine({
   onRemove,
   onAdd,
   onRefused,
-  onMovePage,
   onPageHidden,
 }: CollectionPagineProps) {
   const copy = it.collection.pages;
@@ -404,9 +332,7 @@ export function CollectionPagine({
         numberOf={pageNumbers}
         assets={assets}
         onSelectPage={selectPage}
-        onMovePage={onMovePage}
         onPageHidden={onPageHidden}
-        onRefused={onRefused}
       />
     );
   };

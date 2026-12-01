@@ -318,7 +318,7 @@ export function originalText(groups: readonly CollectionGroup[], partKey: PartKe
 }
 
 /** `edits` with the collection's words for one free text (`text` null: the edit removed, the original back). */
-export function withTextEdit(edits: ViewEdits, ref: Omit<ViewTextEdit, "text" | "originalChanged">, text: string | null): ViewEdits {
+export function withTextEdit(edits: ViewEdits, ref: TextRef, text: string | null): ViewEdits {
   const same = (t: ViewTextEdit) => t.partKey === ref.partKey && t.formatId === ref.formatId && t.pageKey === ref.pageKey && t.elementId === ref.elementId;
   const rest = edits.texts.filter((t) => !same(t));
   return { ...edits, texts: text === null ? rest : [...rest, { ...ref, text, originalChanged: false }] };
@@ -330,24 +330,18 @@ export function withPageHidden(edits: ViewEdits, page: ViewHiddenPage, hidden: b
   return { ...edits, hidden: hidden ? [...rest, page] : rest };
 }
 
-/** `edits` with a part's page order in a format. */
-export function withPageOrder(edits: ViewEdits, order: ViewPageOrder): ViewEdits {
-  return { ...edits, orders: [...edits.orders.filter((o) => !(o.partKey === order.partKey && o.formatId === order.formatId)), order] };
-}
+/** One free text of a part's page in a format, as the edit actions name it. */
+export type TextRef = Omit<ViewTextEdit, "text" | "originalChanged">;
 
 /**
- * A part's whole page order after one of its runs moved its page at `from` to `to` (both
- * places within the run, the hidden pages counted): the run's pages keep the places the part
- * gives them, among the part's other pages (a closing's run moves among its own pages only).
- * Null when nothing moves.
+ * **Ripristina tutti i testi**: `edits` with every text edit gone (all parts, all formats, MAC's
+ * title included), and the texts to restore, in the order the edits were made.
  */
-export function movedPageOrder(partOrder: readonly string[], runKeys: readonly string[], from: number, to: number): string[] | null {
-  const target = Math.max(0, Math.min(runKeys.length - 1, to));
-  if (from < 0 || from >= runKeys.length || from === target) return null;
-  const run = moved(runKeys, from, target);
-  const inRun = new Set(runKeys);
-  let next = 0;
-  return partOrder.map((key) => (inRun.has(key) ? run[next++]! : key));
+export function withAllTextsRestored(edits: ViewEdits): { edits: ViewEdits; restores: TextRef[] } {
+  return {
+    edits: { ...edits, texts: [] },
+    restores: edits.texts.map(({ partKey, formatId, pageKey, elementId }) => ({ partKey, formatId, pageKey, elementId })),
+  };
 }
 
 /** How many pages of a part the collection shows in a format, across its runs (a client's intro and closing count together). */

@@ -67,6 +67,11 @@ export interface DownloadButtonProps {
   actionLabel?: string;
   /** `action`: as tall as the primary button beside it (a case's page header); `row` (default): a table row's pill. */
   size?: "row" | "action";
+  /**
+   * Asked before the dialog opens: false, or a promise of false, keeps it closed (a collection
+   * with unsaved changes offers to save them first).
+   */
+  onBeforeOpen?: () => boolean | Promise<boolean>;
 }
 
 type Phase =
@@ -113,6 +118,7 @@ export function DownloadButton({
   note,
   actionLabel = it.download.action,
   size = "row",
+  onBeforeOpen,
 }: DownloadButtonProps) {
   const [open, setOpen] = useState(false);
   const [ticked, setTicked] = useState<ExportFormatId[]>(() => defaultTicked(currentFormat));
@@ -216,9 +222,17 @@ export function DownloadButton({
         aria-disabled={busy ? "true" : undefined}
         onClick={() => {
           if (busy) return;
-          setRefusal(null);
-          setTicked(defaultTicked(currentFormat));
-          setOpen(true);
+          const show = () => {
+            setRefusal(null);
+            setTicked(defaultTicked(currentFormat));
+            setOpen(true);
+          };
+          const go = onBeforeOpen === undefined ? true : onBeforeOpen();
+          if (go === true) show();
+          else if (go !== false)
+            void go.then((yes) => {
+              if (yes && mounted.current) show();
+            });
         }}
         className={cn(ROW_PILL, PRESSABLE, size === "action" && "h-9 px-4 text-sm", "aria-busy:text-foreground-muted")}
       >
