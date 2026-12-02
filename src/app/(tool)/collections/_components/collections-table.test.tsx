@@ -85,7 +85,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     expect(within(dialog).getByRole("button", { name: copy.create.next })).toBeTruthy();
   });
 
-  it("opens the dialog from the empty card, not the Libreria", async () => {
+  it("opens the dialog from the empty card, not the Galleria", async () => {
     const user = userEvent.setup();
     render(table([]));
     expect(document.querySelector('a[href="/library"]')).toBeNull();

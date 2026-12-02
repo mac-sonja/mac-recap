@@ -17,6 +17,8 @@ vi.mock("@/app/(tool)/case-studies/export-actions", () => ({
   getCaseExportStatus: vi.fn(),
 }));
 
+vi.mock("@/app/(tool)/collections/actions", () => ({ createCollection: vi.fn() }));
+
 const { CaseStudiesTable, SEARCH_DEBOUNCE_MS } = await import("./case-studies-table");
 
 const DRAFT_ID = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -631,5 +633,59 @@ describe("CaseStudiesTable", () => {
       act(() => void vi.advanceTimersByTime(GENERATING_REFRESH_MS * 3));
       expect(refresh).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("picking cases for a collection from the table", () => {
+  const APPROVED_ID = rows[0].id;
+  const selection = {
+    options: { businessLines: [] as const, sectors: [] },
+    cases: [
+      {
+        id: APPROVED_ID,
+        name: "Zeta",
+        code: "CIT-2024-10",
+        clientId: "client-cit",
+        clientName: "Città di Roma",
+        clientCode: "CIT",
+        businessLines: ["video" as const],
+        industry: null,
+        approvedAt: "2026-10-02T10:00:00+00:00",
+        updatedAt: "2026-10-02T10:00:00+00:00",
+      },
+    ],
+  };
+  const tick = () => screen.getByRole("checkbox", { name: fill(dict.library.select.card, { name: "Zeta" }) });
+
+  it("has no tick boxes without a selection mode", () => {
+    render(<CaseStudiesTable rows={rows} canCreate={false} />);
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+
+  it("gives Approvato rows only a tick box, hidden until the row is hovered", () => {
+    render(<CaseStudiesTable rows={rows} canCreate={false} selection={selection} />);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(tick().closest("label")?.className).toContain("group-hover:opacity-100");
+    expect(tick().closest("tr")?.className).toContain("group");
+  });
+
+  it("ticks without opening the row, then offers Crea raccolta and opens the dialog", async () => {
+    const user = userEvent.setup();
+    render(<CaseStudiesTable rows={rows} canCreate={false} selection={selection} />);
+    await user.click(tick());
+    expect(push).not.toHaveBeenCalled();
+    expect((tick() as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(dict.library.select.countOne)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: dict.library.select.create }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("clears the selection with Annulla selezione", async () => {
+    const user = userEvent.setup();
+    render(<CaseStudiesTable rows={rows} canCreate={false} selection={selection} />);
+    await user.click(tick());
+    await user.click(screen.getByRole("button", { name: dict.library.select.clear }));
+    expect((tick() as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByText(dict.library.select.countOne)).toBeNull();
   });
 });

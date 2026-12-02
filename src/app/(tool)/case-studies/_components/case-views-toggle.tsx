@@ -10,7 +10,7 @@ const VIEWS = [
 export type CaseViewKey = (typeof VIEWS)[number]["key"];
 
 /**
- * **Tabella / Libreria** (Story 5.1): the owner/designer's switch between the Case history
+ * **Tabella / Galleria** (Story 5.1): the owner/designer's switch between the Case history
  * table and the library of approved cases, in both pages' headers. Styled like the status
  * filter's segmented control; each segment is a link, the current one marked as the page.
  */

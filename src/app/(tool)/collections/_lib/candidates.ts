@@ -4,7 +4,7 @@ import { log } from "@/shared/log";
 import { ok, type Result } from "@/shared/result";
 import type { CreateCandidate } from "../_components/create-steps";
 
-// Server only: the approved cases a collection can hold, as **Crea raccolta** (Raccolte, Libreria,
+// Server only: the approved cases a collection can hold, as **Crea raccolta** (Raccolte, Galleria,
 // Clienti) and **Aggiungi casi** list them. The caller has authorized `manage collections`.
 
 /** A listed case as a candidate; `industries` maps a client id to its sector key. */

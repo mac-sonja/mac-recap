@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { CreateCollectionDialog } from "@/app/(tool)/collections/_components/create-collection-dialog";
-import { ITEMS_MAX, type TagOptions } from "@/app/(tool)/collections/_components/collection-fields";
+import type { TagOptions } from "@/app/(tool)/collections/_components/collection-fields";
 import { casesOfIds, type CreateCandidate } from "@/app/(tool)/collections/_components/create-steps";
-import { SelectBox, SelectionBar } from "@/app/(tool)/collections/_components/selection";
+import { PickedCasesBar, SelectBox, usePickedCases } from "@/app/(tool)/collections/_components/selection";
 import { fill, it } from "@/shared/i18n/it";
 
 /** The cards picked for a new collection, in the order they were picked (Story 5.10a). */
@@ -23,34 +23,11 @@ const SelectionContext = createContext<Selection | null>(null);
  * dialog (owner 2026-12-01) with the ticked cases, read from `cases` (every approved case).
  */
 export function LibrarySelection({ options, cases, children }: { options: TagOptions; cases: readonly CreateCandidate[]; children: ReactNode }) {
-  const [ids, setIds] = useState<readonly string[]>([]);
+  const { ids, full, toggle, clear } = usePickedCases();
   const [creating, setCreating] = useState(false);
-  /** Set when a tick would go past what a collection holds: said in the bar, nothing added. */
-  const [full, setFull] = useState(false);
-  const toggle = (id: string) => {
-    if (ids.includes(id)) {
-      setIds(ids.filter((x) => x !== id));
-      setFull(false);
-    } else if (ids.length >= ITEMS_MAX) setFull(true);
-    else setIds([...ids, id]);
-  };
-  const copy = it.library.select;
-  const count = ids.length === 1 ? copy.countOne : fill(copy.count, { n: ids.length });
   return (
     <SelectionContext value={{ ids, toggle }}>
-      {ids.length > 0 && (
-        <SelectionBar
-          count={count}
-          note={full && <span className="ml-3 font-normal text-danger">{fill(copy.tooMany, { max: ITEMS_MAX })}</span>}
-          clearLabel={copy.clear}
-          createLabel={copy.create}
-          onClear={() => {
-            setIds([]);
-            setFull(false);
-          }}
-          onCreate={() => setCreating(true)}
-        />
-      )}
+      {ids.length > 0 && <PickedCasesBar count={ids.length} full={full} onClear={clear} onCreate={() => setCreating(true)} />}
       {children}
       {/* Mounted while open: each opening starts from step 1, empty. */}
       {creating && <CreateCollectionDialog open onClose={() => setCreating(false)} source={{ kind: "picked", cases: casesOfIds(ids, cases) }} options={options} />}
