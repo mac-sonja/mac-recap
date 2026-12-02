@@ -143,8 +143,7 @@ describe("HomePage", () => {
     listActivity.mockResolvedValue(
       ok([
         event({ type: "transition", data: { event: "approve" }, actorName: "Paolo Greco", case: { id: "aaaaaaaa-0000-4000-8000-000000000009", name: "Mattoni", code: "LUM-2026-09", status: "approved" } }),
-        event({ type: "asset_uploaded" }),
-        event({ type: "asset_uploaded" }),
+        event({ type: "transition", data: { event: "generate" } }),
         event({ type: "case_created" }),
       ]),
     );
@@ -155,7 +154,7 @@ describe("HomePage", () => {
     const text = [...(activity?.[2] ?? "").matchAll(/<li [^>]*>(.*?)<\/li>/g)].map((m) => m[1].replace(/<time[^>]*>.*?<\/time>/, "").replace(/<[^>]+>/g, ""));
     expect(text).toEqual([
       "Paolo Greco ha approvato Mattoni.",
-      "Giulia Riva ha caricato 2 file in Showroom in tasca.",
+      "Giulia Riva ha avviato la bozza di Showroom in tasca.",
       "Giulia Riva ha creato Showroom in tasca.",
     ]);
     expect(html).toContain('<strong class="font-semibold text-foreground-strong">Mattoni</strong>');

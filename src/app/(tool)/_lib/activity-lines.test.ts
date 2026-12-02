@@ -16,41 +16,34 @@ const event = (over: Partial<CaseActivity>): CaseActivity => ({
 });
 
 describe("activityLines", () => {
-  it("says who did what to which case, one line per kind of change", () => {
+  it("says who did what to which case, milestones only", () => {
     const lines = activityLines([
       event({ type: "transition", data: { event: "approve" }, actorName: "Paolo Greco", case: B }),
       event({ type: "transition", data: { event: "generation_succeeded" }, actorName: null, case: B }),
       event({ type: "transition", data: { event: "generate" }, case: B }),
-      event({ type: "case_details_updated" }),
-      event({ type: "asset_removed" }),
       event({ type: "case_created" }),
     ]);
     expect(lines.map((l) => [l.kind, l.template])).toEqual([
       ["approved", "Paolo Greco ha approvato {name}."],
       ["generated", "La bozza di {name} è pronta da rivedere."],
       ["generate", "Giulia Riva ha avviato la bozza di {name}."],
-      ["detailsUpdated", "Giulia Riva ha aggiornato i dettagli di {name}."],
-      ["removed", "Giulia Riva ha tolto un file da {name}."],
       ["created", "Giulia Riva ha creato {name}."],
     ]);
   });
 
-  it("folds a run of the same change by the same person on the same case into one line, dated by the newest", () => {
-    const newest = event({ type: "asset_uploaded" });
+  it("folds a run of the same milestone by the same person on the same case into one line, dated by the newest", () => {
+    const generate = { type: "transition" as const, data: { event: "generate" } };
+    const newest = event(generate);
     const lines = activityLines([
       newest,
-      event({ type: "asset_uploaded" }),
-      event({ type: "asset_uploaded" }),
-      event({ type: "details_saved" }),
-      event({ type: "details_saved" }),
-      event({ type: "asset_uploaded", actorName: "Luca Bassi" }),
-      event({ type: "asset_uploaded", case: B }),
+      event(generate),
+      event({ ...generate, actorName: "Luca Bassi" }),
+      event({ ...generate, case: B }),
     ]);
     expect(lines.map((l) => l.template)).toEqual([
-      "Giulia Riva ha caricato 3 file in {name}.",
-      "Giulia Riva ha scritto il racconto di {name}.",
-      "Luca Bassi ha caricato un file in {name}.",
-      "Giulia Riva ha caricato un file in {name}.",
+      "Giulia Riva ha avviato la bozza di {name}.",
+      "Luca Bassi ha avviato la bozza di {name}.",
+      "Giulia Riva ha avviato la bozza di {name}.",
     ]);
     expect(lines[0]).toMatchObject({ id: newest.id, at: newest.at, caseName: A.name });
   });
