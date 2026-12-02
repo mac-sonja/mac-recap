@@ -42,47 +42,14 @@ const SORTS: ReadonlyArray<{ value: string; label: string; sort: ClientSortState
   { value: "code-asc", label: it.clients.sort.code, sort: { key: "code", direction: "asc" } },
 ];
 
-/** Monogram fills (globals.css); listed whole so Tailwind generates them. */
-const MONOGRAMS = [
-  "bg-monogram-1",
-  "bg-monogram-2",
-  "bg-monogram-3",
-  "bg-monogram-4",
-  "bg-monogram-5",
-  "bg-monogram-6",
-  "bg-monogram-7",
-];
-
-function monogramTone(code: string): string {
-  let hash = 0;
-  for (const char of code) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return MONOGRAMS[hash % MONOGRAMS.length];
-}
-
-/** A client's initial on a deep colour tile: the card's mark when it has no logo, or the logo fails to load. */
-function Monogram({ name, code }: { name: string; code: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex size-11 shrink-0 items-center justify-center rounded-md font-display text-lg font-medium text-monogram-foreground italic shadow-monogram",
-        monogramTone(code),
-      )}
-    >
-      {name.trim().charAt(0).toLocaleUpperCase("it-IT")}
-    </span>
-  );
-}
-
 /**
- * The card's mark: the client's logo on the white logo tile at the monogram's size,
- * decorative like the monogram (the card already names the client). No logo, or a
- * logo that fails to load (e.g. an expired link), shows the monogram.
+ * The card's mark: the client's logo on the white logo tile, decorative (the card already
+ * names the client). No logo, or a logo that fails to load, shows nothing (owner 2026-12-02:
+ * no initials tile).
  */
-function ClientMark({ row }: { row: Pick<ClientRow, "name" | "code" | "logoUrl"> }) {
-  const monogram = <Monogram name={row.name} code={row.code} />;
-  if (row.logoUrl === null) return monogram;
-  return <LogoTile src={row.logoUrl} alt="" decorative fallback={monogram} className="size-11 rounded-md p-1.5" />;
+function ClientMark({ row }: { row: Pick<ClientRow, "logoUrl"> }) {
+  if (row.logoUrl === null) return null;
+  return <LogoTile src={row.logoUrl} alt="" decorative className="size-11 rounded-md p-1.5" />;
 }
 
 /** Input types that do not take typed text: `/` there still focuses search (as on the Case history table). */
@@ -102,7 +69,7 @@ function isTextField(el: Element | null): boolean {
 export const rowHref = (row: Pick<ClientRow, "id">) => clientHref(row.id);
 
 /**
- * The Clients grid: one card per client with its logo (or initial), name, code (mono), case
+ * The Clients grid: one card per client with its logo (when it has one), name, code (mono), case
  * count and whether its profile is complete. Default order Name A–Z; the sort menu
  * offers Z–A, most cases and code. Search covers name and code (case- and
  * accent-insensitive, debounced); `/` focuses it unless focus is already in a text

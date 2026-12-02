@@ -53,7 +53,7 @@ describe("ClientsTable", () => {
     expect(within(card("Città di Torino")).getByText(fill(dict.clients.caseCount, { n: 10 }))).toBeTruthy();
   });
 
-  it("shows the logo, decorative, on the white tile at the monogram's size", () => {
+  it("shows the logo, decorative, on the white tile", () => {
     const url = "https://storage.example/clients/lumen/logo.svg?token=sig";
     render(<ClientsTable rows={[{ ...LUMEN, logoUrl: url }]} canManage />);
     const img = card("Lumen Srl").querySelector("img")!;
@@ -69,19 +69,17 @@ describe("ClientsTable", () => {
     expect(within(card("Lumen Srl")).getByRole("link").textContent?.startsWith("Lumen Srl")).toBe(true);
   });
 
-  it("shows the monogram when the client has no logo", () => {
+  it("shows no mark (no initials tile) when the client has no logo", () => {
     render(<ClientsTable rows={[LUMEN]} canManage />);
     expect(card("Lumen Srl").querySelector("img")).toBeNull();
-    const monogram = within(card("Lumen Srl")).getByText("L");
-    expect(monogram.getAttribute("aria-hidden")).toBe("true");
-    expect(monogram.className).toContain("size-11");
+    expect(within(card("Lumen Srl")).queryByText("L")).toBeNull();
   });
 
-  it("falls back to the monogram when the logo fails to load", () => {
+  it("drops the tile when the logo fails to load", () => {
     render(<ClientsTable rows={[{ ...LUMEN, logoUrl: "https://storage.example/expired" }]} canManage />);
     fireEvent.error(card("Lumen Srl").querySelector("img")!);
     expect(card("Lumen Srl").querySelector("img")).toBeNull();
-    expect(within(card("Lumen Srl")).getByText("L").getAttribute("aria-hidden")).toBe("true");
+    expect(within(card("Lumen Srl")).queryByText("L")).toBeNull();
   });
 
   it("uses the singular case count for one case", () => {
