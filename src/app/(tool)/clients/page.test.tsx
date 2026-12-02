@@ -196,14 +196,14 @@ describe("ClientsPage", () => {
     });
   });
 
-  it("carries each client's signed logo URL to its card; a client without one keeps the monogram", async () => {
+  it("carries each client's signed logo URL to its card; a client without one has no mark", async () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     const url = "https://storage.example/clients/lumen/logo.svg?token=a&amp=b";
     listClientSummaries.mockResolvedValue(ok([ACME, { ...LUMEN, logoUrl: url }]));
     const html = await renderPage();
     expect(html.match(/<img /g)).toHaveLength(1);
     expect(html).toContain(`<img src="https://storage.example/clients/lumen/logo.svg?token=a&amp;amp=b" alt=""`);
-    expect(html).toMatch(/aria-hidden="true"[^>]*>A<\/span>/);
+    expect(html).not.toMatch(/aria-hidden="true"[^>]*>A<\/span>/);
   });
 
   it("offers Aggiungi cliente as a link to the add panel, hidden below 1024 px", async () => {
