@@ -1080,6 +1080,28 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"jobs_claim_image_renditions":
+{ Args: never; Returns: {
+              "attempts": number,
+"created_at": string,
+"error": Json | null,
+"finished_at": string | null,
+"id": string,
+"input_hash": string,
+"kind": string,
+"locked_until": string | null,
+"max_attempts": number,
+"payload": NonNullable<Json>,
+"status": string,
+"subject_id": string,
+"updated_at": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "job"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "jobs_enqueue":
 { Args: { "p_input_hash": string,"p_kind": string,"p_payload": Json,"p_subject_id": string }; Returns: {
               "attempts": number,

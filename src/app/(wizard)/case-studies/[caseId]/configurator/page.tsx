@@ -4,6 +4,7 @@ import { THEME_COOKIE, parseTheme } from "@/app/_lib/theme";
 import { addClientSector, updateClient } from "@/app/(tool)/clients/actions";
 import { clientLimits } from "@/app/(tool)/clients/_lib/client-limits";
 import { requireSurface } from "@/app/_lib/surface";
+import { kickPhotoJobs } from "@/server/photo-jobs";
 import { can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import * as material from "@/modules/material";
@@ -76,7 +77,13 @@ export interface ConfiguratorPageProps {
  * render assets, drawn from the client renditions like a case file's. Without them the
  * configurator still works: the client's files are then only counted as present.
  */
+
+/** Inline photo previews (src/server/photo-jobs.ts) run in this request's background. */
+export const maxDuration = 300;
+
 export default async function ConfiguratorPage({ params }: ConfiguratorPageProps) {
+  // Photos still waiting for their previews get them on Vercel (no always-on worker); reload to see them.
+  kickPhotoJobs();
   const shell = await requireSurface("edit");
   if (shell === null) return null;
 

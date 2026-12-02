@@ -3,7 +3,7 @@
 // jobs_* SQL functions.
 import { authorize } from "@/modules/access";
 import { recordEvent } from "@/modules/case-study";
-import { createSupabaseJobRepository } from "@/modules/jobs/adapters/supabase/job-repository";
+import { createSupabaseImageRenditionJobRepository, createSupabaseJobRepository } from "@/modules/jobs/adapters/supabase/job-repository";
 import { makeEnqueue } from "@/modules/jobs/application/enqueue";
 import { makeGetJobsFor, makeLiveSubjects } from "@/modules/jobs/application/get-jobs-for";
 import {
@@ -78,4 +78,13 @@ export function startJobLoop(options: JobLoopOptions): JobLoop {
  */
 export function runJobsOnce(options: RunJobsOnceOptions): Promise<RunJobsOnceResult> {
   return makeRunJobsOnce({ jobs: createSupabaseJobRepository(), authorize, recordEvent })(options);
+}
+
+/**
+ * `runJobsOnce` for photo previews (2026-12-02): claims only `rendition` jobs of images
+ * (`jobs_claim_image_renditions`), never a video's, which needs the worker's ffmpeg.
+ * `handlers` must hold `rendition`. The web app uses it from src/server/photo-jobs.ts. Never throws.
+ */
+export function runImageRenditionJobsOnce(options: RunJobsOnceOptions): Promise<RunJobsOnceResult> {
+  return makeRunJobsOnce({ jobs: createSupabaseImageRenditionJobRepository(), authorize, recordEvent })(options);
 }

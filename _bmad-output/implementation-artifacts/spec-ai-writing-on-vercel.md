@@ -79,6 +79,8 @@ context:
 
 ## Spec Change Log
 
+- 2026-12-02, owner ("Yes, add photos"), after testing on Vercel showed no images in the configurator: photo previews join this change. The web app also runs `rendition` jobs of **images** (case and client files) inline, through a new claim `jobs_claim_image_renditions()` (migration `20261202150000`) that never returns a video's job, with the material module's web-safe `photo-worker.ts` (sharp only) behind `src/server/photo-jobs.ts`. Triggers: image upload confirmations (case and client), `listAssets` / `getRenderAssets` while an image preview is pending, and each configurator load (case and client, `maxDuration = 300`). This lifts two **Never** lines for images only: rendition jobs of images run in the web app, and one job RPC is added (the existing ones are unchanged). Videos and `export` stay with the worker.
+
 ## Review Triage Log
 
 | # | Finding | Verdict | Evidence | Route |

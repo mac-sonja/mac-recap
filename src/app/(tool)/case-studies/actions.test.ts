@@ -58,6 +58,8 @@ vi.mock("@/modules/case-study", () => ({
 vi.mock("@/modules/jobs", () => ({ enqueue: enqueueUseCase }));
 const kickAiJobs = vi.hoisted(() => vi.fn());
 vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
+const kickPhotoJobs = vi.hoisted(() => vi.fn());
+vi.mock("@/server/photo-jobs", () => ({ kickPhotoJobs }));
 vi.mock("@/modules/material", () => ({
   presignUpload,
   confirmUpload,
@@ -450,6 +452,44 @@ describe("details form actions", () => {
       status: 400,
       error: { code: "INVALID_INPUT", message: "Invalid or missing: text.", fields: ["text"] },
     });
+  });
+});
+
+describe("photo previews on Vercel (inline photo jobs)", () => {
+  const asset = (kind: string) => ({ id: "22222222-2222-4222-8222-222222222222", kind });
+  const ref = { caseId: "11111111-1111-4111-8111-111111111111", assetId: "22222222-2222-4222-8222-222222222222" };
+
+  it("confirmAssetUpload kicks the photo jobs for an image, not for a video or document", async () => {
+    getActor.mockResolvedValue(ok(actor("owner_designer")));
+    for (const [kind, kicks] of [["image", 1], ["video", 0], ["document", 0]] as const) {
+      kickPhotoJobs.mockClear();
+      confirmUpload.mockResolvedValue(ok(asset(kind)));
+      expect(await confirmAssetUpload({ ...ref, contentType: "image/png", fileName: "a.png" })).toEqual({ ok: true, value: asset(kind) });
+      expect(kickPhotoJobs).toHaveBeenCalledTimes(kicks);
+    }
+  });
+
+  it("confirmAssetUpload never kicks on a refused upload", async () => {
+    getActor.mockResolvedValue(ok(actor("owner_designer")));
+    kickPhotoJobs.mockClear();
+    confirmUpload.mockResolvedValue(err({ code: "UPLOAD_REJECTED", message: "m" }));
+    await confirmAssetUpload({ ...ref, contentType: "image/png", fileName: "a.png" });
+    expect(kickPhotoJobs).not.toHaveBeenCalled();
+  });
+
+  it("listAssets kicks only while an image's preview is pending", async () => {
+    getActor.mockResolvedValue(ok(actor("owner_designer")));
+    const input = { caseId: "11111111-1111-4111-8111-111111111111" };
+    for (const [listed, kicks] of [
+      [[{ ...asset("image"), thumbnailPending: true }], 1],
+      [[{ ...asset("image"), thumbnailPending: false }], 0],
+      [[{ ...asset("video"), thumbnailPending: true }], 0],
+    ] as const) {
+      kickPhotoJobs.mockClear();
+      listAssetsUseCase.mockResolvedValue(ok(listed));
+      await listAssets(input);
+      expect(kickPhotoJobs).toHaveBeenCalledTimes(kicks);
+    }
   });
 });
 

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { THEME_COOKIE, parseTheme } from "@/app/_lib/theme";
 import { clientHref } from "@/app/_lib/routes";
 import { requireSurface } from "@/app/_lib/surface";
+import { kickPhotoJobs } from "@/server/photo-jobs";
 import { addClientSector, saveClientResults, saveClientTestimonial, updateClient } from "@/app/(tool)/clients/actions";
 import { clientLimits } from "@/app/(tool)/clients/_lib/client-limits";
 import { can } from "@/modules/access";
@@ -66,7 +67,13 @@ const NO_PAGES = Object.fromEntries(FORMAT_IDS.map((id) => [id, [] as readonly P
  * and videos ("Del cliente", uploads go to the client within its file limit) and its cases'
  * ("Dalle sue case"). The client's fields are edited through the client's own actions.
  */
+
+/** Inline photo previews (src/server/photo-jobs.ts) run in this request's background. */
+export const maxDuration = 300;
+
 export default async function ClientConfiguratorPage({ params }: ClientConfiguratorPageProps) {
+  // Photos still waiting for their previews get them on Vercel (no always-on worker); reload to see them.
+  kickPhotoJobs();
   const shell = await requireSurface("edit");
   if (shell === null) return null;
 
