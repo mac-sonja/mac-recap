@@ -65,20 +65,14 @@ export const it = {
     },
     /** One line per case, its latest change; `{name}` is the case name, shown in bold. */
     /**
-     * One line per change, newest first (owner, 2026-10-21): `{actor}` is who did it,
-     * `{name}` the case (in bold); `{n}` counts changes of one kind made in a row.
+     * One line per milestone, newest first (owner, 2026-10-21; milestones only 2026-12-02):
+     * `{actor}` is who did it, `{name}` the case (in bold).
      */
     activity: {
       heading: "Attività",
       empty: "Ancora nessuna case history. La prima è a un clic.",
       failed: "Non siamo riusciti a caricare le attività. Ricarica la pagina per riprovare.",
       created: "{actor} ha creato {name}.",
-      detailsUpdated: "{actor} ha aggiornato i dettagli di {name}.",
-      storyWritten: "{actor} ha scritto il racconto di {name}.",
-      uploadedOne: "{actor} ha caricato un file in {name}.",
-      uploaded: "{actor} ha caricato {n} file in {name}.",
-      removedOne: "{actor} ha tolto un file da {name}.",
-      removed: "{actor} ha tolto {n} file da {name}.",
       generate: "{actor} ha avviato la bozza di {name}.",
       generated: "La bozza di {name} è pronta da rivedere.",
       generationFailed: "Non siamo riusciti a scrivere la bozza di {name}.",

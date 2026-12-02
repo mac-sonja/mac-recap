@@ -224,8 +224,6 @@ describe("CaseViewPage", () => {
         event(5, { data: { event: "approve" } }),
         event(4, { actorName: null, data: { event: "generation_succeeded" } }),
         event(3, { data: { event: "generate" } }),
-        event(2, { type: "asset_uploaded" }),
-        event(1, { type: "asset_uploaded" }),
         event(0, { type: "case_created" }),
       ]),
     );
@@ -239,7 +237,6 @@ describe("CaseViewPage", () => {
       "Giulia Riva ha approvato Rebrand Lumen 2026.",
       "La bozza di Rebrand Lumen 2026 è pronta da rivedere.",
       "Giulia Riva ha avviato la bozza di Rebrand Lumen 2026.",
-      "Giulia Riva ha caricato 2 file in Rebrand Lumen 2026.",
       "Giulia Riva ha creato Rebrand Lumen 2026.",
     ]);
     expect(card).not.toContain("<a ");

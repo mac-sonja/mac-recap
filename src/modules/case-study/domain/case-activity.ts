@@ -2,20 +2,12 @@ import { z } from "zod";
 import { CASE_STATUSES } from "@/shared/case-status";
 
 /**
- * The `case_event` types the Dashboard's *Attività* shows (owner, 2026-10-21). The
- * material module writes `details_saved`, `asset_uploaded` and `asset_removed`; they
- * are listed here as plain strings so this module does not import that one. Favourite
- * toggles and deletes are left out: they are noise in a feed, and a deleted case is
- * not listed anyway.
+ * The `case_event` types the Dashboard's *Attività* shows: the milestones only (owner,
+ * 2026-12-02), a case created and its status moves. The steps of filling a case in
+ * (`case_details_updated`, and the material module's `details_saved`, `asset_uploaded`,
+ * `asset_removed`) are left out, as are favourite toggles and deletes: noise in a feed.
  */
-export const ACTIVITY_TYPES = [
-  "case_created",
-  "case_details_updated",
-  "details_saved",
-  "asset_uploaded",
-  "asset_removed",
-  "transition",
-] as const;
+export const ACTIVITY_TYPES = ["case_created", "transition"] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
 /** One line of *Attività*: what happened, when, who did it, and to which case. */

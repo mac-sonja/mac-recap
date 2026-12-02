@@ -2,11 +2,7 @@ import {
   Check,
   CircleAlert,
   FilePlus2,
-  NotebookPen,
-  PenLine,
   Sparkles,
-  Trash2,
-  Upload,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -25,10 +21,6 @@ export interface ActivityCardLine extends ActivityLine {
 /** The icon in front of each *Attività* line, by what happened (owner, 2026-10-21). */
 const ACTIVITY_ICON: Readonly<Record<ActivityKind, LucideIcon>> = {
   created: FilePlus2,
-  detailsUpdated: PenLine,
-  storyWritten: NotebookPen,
-  uploaded: Upload,
-  removed: Trash2,
   generate: Sparkles,
   generated: Sparkles,
   generationFailed: CircleAlert,
