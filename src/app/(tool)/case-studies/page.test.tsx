@@ -16,7 +16,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/app/_lib/surface", () => ({ requireSurface: (action: string) => requireSurface(action) }));
-vi.mock("@/modules/case-study", () => ({ list: (scope: ListScope) => list(scope) }));
+vi.mock("@/modules/case-study", () => ({
+  list: (scope: ListScope) => list(scope),
+  BUSINESS_LINES: ["branding"],
+  listClientSectors: async () => ok([{ key: "moda", label: "Moda" }]),
+}));
 const kickAiJobs = vi.hoisted(() => vi.fn());
 vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
 
@@ -71,13 +75,13 @@ describe("CaseStudiesPage", () => {
     expect(kickAiJobs).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the Tabella / Libreria switch to an owner/designer, Tabella current (Story 5.1)", async () => {
+  it("shows the Tabella / Galleria switch to an owner/designer, Tabella current (Story 5.1)", async () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     list.mockResolvedValue(ok([caseStudy({})]));
     const html = await renderPage();
     const toggle = html.match(/<nav aria-label="Vista"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
     const table = toggle.match(/<a ([^>]*)>Tabella<\/a>/)?.[1] ?? "";
-    const library = toggle.match(/<a ([^>]*)>Libreria<\/a>/)?.[1] ?? "";
+    const library = toggle.match(/<a ([^>]*)>Galleria<\/a>/)?.[1] ?? "";
     expect(table).toContain('href="/case-studies"');
     expect(table).toContain('aria-current="page"');
     expect(library).toContain('href="/library"');

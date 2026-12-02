@@ -16,7 +16,7 @@ export const it = {
       caseStudies: "Case history",
       clients: "Clienti",
       /** Account/sales/social: the library of approved cases (Story 5.1). */
-      library: "Libreria",
+      library: "Galleria",
       /** Admin: the Organizzazione screen (Story 6.3), right after Clienti. */
       organization: "Organizzazione",
       /** Every role: the collections (Story 5.10a), after the cases and the library. */
@@ -107,6 +107,8 @@ export const it = {
         updated: "Aggiornata",
         /** Read by screen readers only: the column of Duplica, Scarica and Modifica. */
         actions: "Azioni",
+        /** Read by screen readers only: the tick boxes for a new collection. */
+        select: "Seleziona",
       },
       /** An Approvato row's link to the configurator (Story 5.2, with `edit`). */
       edit: "Modifica",
@@ -861,7 +863,7 @@ export const it = {
    * Cliente and Anno facets, the active filters and numbered pages of 24.
    */
   library: {
-    title: "Libreria",
+    title: "Galleria",
     lead: "Le case history approvate, pronte da mostrare ai tuoi clienti.",
     search: {
       label: "Cerca progetto o cliente",
@@ -890,7 +892,7 @@ export const it = {
     clearSearch: "Azzera ricerca e filtri",
     empty: "Ancora nessuna case history approvata.",
     pager: {
-      label: "Pagine della libreria",
+      label: "Pagine della galleria",
       previous: "Pagina precedente",
       next: "Pagina successiva",
       /** A page number's accessible name. */
@@ -987,7 +989,7 @@ export const it = {
     },
     create: {
       title: "Nuova raccolta",
-      /** Step 1 from picked cases (Libreria, Clienti); `{n}` is how many cases. */
+      /** Step 1 from picked cases (Galleria, Case history, Clienti); `{n}` is how many cases. */
       description: "{n} case, raggruppate per cliente. Dai un nome e scegli i tag.",
       /** Step 1 from Raccolte: the tags pick the cases. */
       descriptionTags: "Dai un nome e scegli i tag: poi ti mostriamo le case che li hanno.",
@@ -1100,7 +1102,7 @@ export const it = {
     },
     remove: {
       title: "Rimuovere {name} dalla raccolta?",
-      description: "La case history resta nella Libreria: esce solo da questa raccolta.",
+      description: "La case history resta nella Galleria: esce solo da questa raccolta.",
       confirm: "Rimuovi",
       cancel: "Annulla",
       last: "Una raccolta ha almeno una case.",
@@ -1192,7 +1194,7 @@ export const it = {
   caseViews: {
     label: "Vista",
     table: "Tabella",
-    library: "Libreria",
+    library: "Galleria",
   },
   /**
    * The configurator (Story 4.2a, mockup `configurator.html`): top bar, left panel
@@ -1249,7 +1251,7 @@ export const it = {
       stale: "La case è cambiata nel frattempo: la ricarichiamo.",
       failed: "Non siamo riusciti ad approvare. Riprova.",
       /** On Case studies or Da approvare, after the redirect. */
-      done: "Approvata. Ora è in libreria.",
+      done: "Approvata. Ora è in galleria.",
     },
     /**
      * Story 4.9: an Approvato case is edited on a copy; the changes go online only with

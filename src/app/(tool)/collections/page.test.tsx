@@ -59,7 +59,7 @@ describe("CollectionsPage (Story 5.10a)", () => {
     expect(html).toContain(`>${dict.collections.add}</button>`);
   });
 
-  it("offers Crea raccolta on the toolbar and, with none, on the empty card instead of a link to the Libreria", async () => {
+  it("offers Crea raccolta on the toolbar and, with none, on the empty card instead of a link to the Galleria", async () => {
     mocks.listCollections.mockResolvedValue(ok([]));
     const html = await render();
     expect(html).not.toContain('href="/library"');

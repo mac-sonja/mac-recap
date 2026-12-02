@@ -143,7 +143,7 @@ describe("Crea raccolta, two steps (owner 2026-12-01)", () => {
     expect(within(dialog).queryByRole("button", { name: copy.save })).toBeNull();
   });
 
-  it("from the Libreria: keeps the picked order, each client's cases where its first one was", async () => {
+  it("from the Galleria: keeps the picked order, each client's cases where its first one was", async () => {
     const A2 = candidate("a2", "a", "Alfa");
     const Bx = candidate("bx", "b", "Beta");
     const dialog = open({ kind: "picked", cases: casesOfIds(["a1", "bx", "a2", "gone"], [A1, Bx, A2]) });

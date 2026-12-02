@@ -8,6 +8,10 @@ import { PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_co
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { DownloadButton } from "@/app/_components/download-button";
 import { StatusBadge } from "@/app/_components/status-badge";
+import type { TagOptions } from "@/app/(tool)/collections/_components/collection-fields";
+import { CreateCollectionDialog } from "@/app/(tool)/collections/_components/create-collection-dialog";
+import { casesOfIds, type CreateCandidate } from "@/app/(tool)/collections/_components/create-steps";
+import { PickedCasesBar, RowSelectBox, usePickedCases } from "@/app/(tool)/collections/_components/selection";
 import { caseDownload } from "./case-download";
 import { DuplicateCaseButton } from "./duplicate-case-button";
 import { caseHref, configuratorHref } from "@/app/_lib/routes";
@@ -56,6 +60,12 @@ export interface CaseStudiesTableProps {
   initialStatus?: StatusFilter;
   /** Keeps `?stato=` in the address in step with the filter (the Case page only), so reload and back keep it. */
   statusInUrl?: boolean;
+  /**
+   * With `manage collections` (the Case history page): Approvato rows get a tick box, shown on
+   * hover, and the ticked cases go into a new collection with **Crea raccolta**, as in the Galleria.
+   * `cases` are the approved cases a collection can hold.
+   */
+  selection?: { options: TagOptions; cases: readonly CreateCandidate[] };
 }
 
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -174,6 +184,7 @@ export function CaseStudiesTable({
   initialQuery = "",
   initialStatus = "all",
   statusInUrl = false,
+  selection,
 }: CaseStudiesTableProps) {
   const router = useRouter();
   const searchId = useId();
@@ -186,6 +197,9 @@ export function CaseStudiesTable({
   const [rowNote, setRowNote] = useState<string | null>(null);
   /** Duplica (owner 2026-11-30): the copy just made, for the confirmation line above the table. */
   const [duplicated, setDuplicated] = useState<{ code: string; name: string } | null>(null);
+  const picked = usePickedCases();
+  const [creating, setCreating] = useState(false);
+  const pickable = useMemo(() => new Set(selection?.cases.map((c) => c.id) ?? []), [selection]);
 
   // While a row is In elaborazione the list asks the server again every few seconds, and stops once none is.
   const anyGenerating = rows.some((row) => row.status === "generating");
@@ -277,7 +291,7 @@ export function CaseStudiesTable({
   function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
     // Links and buttons (the name, Scarica, Modifica) and their dialogs act on their own; modifier or
     // non-primary clicks and text selection (copying an ID) do not navigate.
-    if ((event.target as Element).closest("a, button, dialog")) return;
+    if ((event.target as Element).closest("a, button, dialog, [data-select-cell]")) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if ((window.getSelection()?.toString() ?? "") !== "") return;
     router.push(href);
@@ -337,6 +351,19 @@ export function CaseStudiesTable({
         </div>
       </div>
 
+      {selection !== undefined && picked.ids.length > 0 && (
+        <PickedCasesBar count={picked.ids.length} full={picked.full} onClear={picked.clear} onCreate={() => setCreating(true)} />
+      )}
+      {/* Mounted while open: each opening starts from step 1, empty. */}
+      {selection !== undefined && creating && (
+        <CreateCollectionDialog
+          open
+          onClose={() => setCreating(false)}
+          source={{ kind: "picked", cases: casesOfIds(picked.ids, selection.cases) }}
+          options={selection.options}
+        />
+      )}
+
       {/* Duplica's confirmation (owner 2026-11-30), as the Approva one on this page. */}
       {duplicated !== null && (
         <p aria-live="polite" className="rounded-xl bg-surface-raised px-4 py-3 font-label text-[13.5px] font-medium text-foreground-strong shadow-card">
@@ -361,6 +388,11 @@ export function CaseStudiesTable({
             <caption className="sr-only">{it.caseStudies.table.caption}</caption>
             <thead className="border-b border-border">
               <tr>
+                {selection !== undefined && (
+                  <th scope="col" className="w-0 py-3 pr-0 pl-4">
+                    <span className="sr-only">{it.caseStudies.table.columns.select}</span>
+                  </th>
+                )}
                 {COLUMNS.filter(({ key }) => key !== "updated").map(sortHeader)}
                 {/* Duplica, Scarica and Modifica: the buttons speak for themselves, so the header stays empty (owner, 2026-10-21). */}
                 <th scope="col" className={TH}>
@@ -380,10 +412,23 @@ export function CaseStudiesTable({
                       href !== null ? (event) => openRow(event, href) : row.status === "generating" ? noteGenerating : undefined
                     }
                     className={cn(
-                      "border-b border-border transition-colors duration-150 last:border-b-0",
+                      "group border-b border-border transition-colors duration-150 last:border-b-0",
                       href !== null && "cursor-pointer hover:bg-surface-hover",
                     )}
                   >
+                    {selection !== undefined && (
+                      <td data-select-cell="" className="w-0 py-3.5 pr-0 pl-4 align-middle">
+                        {pickable.has(row.id) && (
+                          <RowSelectBox
+                            checked={picked.ids.includes(row.id)}
+                            onChange={() => picked.toggle(row.id)}
+                            label={fill(it.library.select.card, { name: row.name })}
+                            shown={picked.ids.length > 0}
+                            data={{ "data-select-case": row.id }}
+                          />
+                        )}
+                      </td>
+                    )}
                     <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-foreground-muted">{row.code}</td>
                     <td className="px-4 py-3.5 font-medium text-foreground-strong">
                       {href === null ? (

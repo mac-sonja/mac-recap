@@ -20,9 +20,9 @@ export interface SidebarProps {
   showCaseStudies: boolean;
   /** `list clients`: the Clienti item, right after Case. */
   showClients: boolean;
-  /** Account/sales/social: the Libreria item (approved cases only). */
+  /** Account/sales/social: the Galleria item (approved cases only). */
   showLibrary?: boolean;
-  /** `manage collections` (every role, Story 5.10a): the Raccolte item, after Clienti (after Libreria without it). */
+  /** `manage collections` (every role, Story 5.10a): the Raccolte item, after Clienti (after Galleria without it). */
   showCollections?: boolean;
   /** `manage users` (admin): the Organizzazione item, right after Clienti. */
   showOrganization?: boolean;

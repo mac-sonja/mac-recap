@@ -3,7 +3,7 @@ import { matchesTags, type CollectionCandidate } from "@/app/(wizard)/collection
 /**
  * Client-safe: the cases **Crea raccolta**'s second step lists, and in which order (owner
  * 2026-12-01). From tags: the approved cases matching one of the tags, clients A→Z, each
- * client's cases newest first. From picked cases (Libreria, Clienti): the order they came in,
+ * client's cases newest first. From picked cases (Galleria, Clienti): the order they came in,
  * each client's cases gathered where its first one was.
  */
 

@@ -34,7 +34,7 @@ describe("fill", () => {
 
 describe("case studies table copy", () => {
   test("has the approved strings", () => {
-    expect(Object.values(it.caseStudies.table.columns)).toEqual(["ID", "Case history", "Cliente", "Anno", "Stato", "Servizi", "Aggiornata", "Azioni"]);
+    expect(Object.values(it.caseStudies.table.columns)).toEqual(["ID", "Case history", "Cliente", "Anno", "Stato", "Servizi", "Aggiornata", "Azioni", "Seleziona"]);
     expect(fill(t("caseStudies.delete.title"), { name: "Rebrand" })).toBe("Eliminare Rebrand?");
     expect(t("caseStudies.delete.confirm")).toBe("Elimina");
     expect(t("caseStudies.delete.barButton")).toBe("Elimina bozza");
@@ -63,7 +63,7 @@ describe("case studies table copy", () => {
 
 describe("library copy (Story 5.1)", () => {
   test("has the approved strings", () => {
-    expect(t("library.title")).toBe("Libreria");
+    expect(t("library.title")).toBe("Galleria");
     expect("soon" in it.library).toBe(false);
     expect(t("library.search.label")).toBe(t("caseStudies.search.label"));
     expect(t("library.search.placeholder")).toBe(t("caseStudies.search.placeholder"));
@@ -78,7 +78,7 @@ describe("library copy (Story 5.1)", () => {
     expect(fill(t("library.pager.page"), { n: 2 })).toBe("Pagina 2");
     expect(t("library.pager.previous")).toBe("Pagina precedente");
     expect(t("library.pager.next")).toBe("Pagina successiva");
-    expect(Object.values(it.caseViews)).toEqual(["Vista", "Tabella", "Libreria"]);
+    expect(Object.values(it.caseViews)).toEqual(["Vista", "Tabella", "Galleria"]);
   });
 });
 
