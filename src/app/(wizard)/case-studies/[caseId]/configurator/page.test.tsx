@@ -373,10 +373,10 @@ describe("ConfiguratorPage", () => {
     expect(getEditableRevision).toHaveBeenCalledWith({ kind: "case", id: ID });
     expect(getDetailsForm).toHaveBeenCalledWith({ caseId: ID });
     expect(getClient).toHaveBeenCalledWith(CLIENT_ID);
-    // The frame: back, name, code, badge, the format switch, the panels and the larger-screen message.
+    // The frame: back, name, badge (no code, owner 2026-12-02), the format switch, the panels and the larger-screen message.
     expect(html).toContain('aria-label="Torna alle case history"');
     expect(html).toContain("Rebrand Lumen 2026");
-    expect(html).toContain("LUM-2026-01");
+    expect(html).not.toContain("LUM-2026-01");
     expect(html).toContain('data-status="in_review"');
     expect(html).toContain("Il configuratore ha bisogno di uno schermo più grande.");
     expect(html).toContain('aria-label="Proprietà"');
@@ -390,7 +390,7 @@ describe("ConfiguratorPage", () => {
     const html = await render();
     expect(html).toContain('data-template="mac-case@1"');
     expect(html).toMatch(/data-canvas-page="[^"]+"/);
-    expect(html).toContain("1 · ");
+    expect(html).toContain('<span class="truncate" aria-hidden="true">2</span>');
   });
 
   it("gives the renderer only ready renditions: an image's display, a video's display without its missing poster", async () => {
@@ -431,10 +431,9 @@ describe("ConfiguratorPage", () => {
     getEditableRevision.mockResolvedValue(ok(null));
     const html = await render();
     expect(html).toContain("Bozza di prova");
-    // Presentazione's starter pages, grouped Intro, Output, Risultati, after MAC's intro (page 1).
-    expect(html).toContain("2 · Intro");
-    expect(html).toContain("3 · Contenuti");
-    expect(html).toContain("4 · Risultati e testimonial");
+    // Presentazione's starter pages, grouped Intro, Output, Risultati, after MAC's intro (page 1); labels show the number only.
+    for (const key of ["intro", "content", "results"]) expect(html).toContain(`data-canvas-page="${key}"`);
+    expect(html).toContain('<span class="truncate" aria-hidden="true">4</span>');
     // The bound values: the client's sector, the case's year and services.
     expect(html).toContain("Illuminazione");
     expect(html).toContain("Web design");
@@ -446,8 +445,8 @@ describe("ConfiguratorPage", () => {
     expect(getEditableRevision).not.toHaveBeenCalled();
   });
 
-  it("offers Elimina for a Da approvare case only, never on an approved one (owner 2026-11-30)", async () => {
-    const elimina = `>${dict.caseStudies.delete.approvedButton}</button>`;
+  it("offers Scarta case for a Da approvare case only, never on an approved one (owner 2026-11-30, relabelled 2026-12-02)", async () => {
+    const elimina = `>${dict.caseStudies.delete.inReviewButton}</button>`;
     expect(await render()).toContain(elimina);
     get.mockResolvedValue(ok({ ...inReview, status: "approved", approvedRevisionId: revision.id }));
     getEditableRevision.mockResolvedValue(ok({ ...revision, status: "approved" }));
@@ -488,7 +487,8 @@ describe("ConfiguratorPage", () => {
     getEditableRevision.mockResolvedValue(ok({ ...revision, id: COPY, status: "working", doc }));
     const html = await render();
     expect(html).toContain('data-editable="true"');
-    expect(html).toContain("2 · Copertina corretta");
+    // The copy's page, named as edited (the left panel names the page its tools act on).
+    expect(html).toContain("Copertina corretta");
     expect(html).toContain(dict.configurator.approvedEdit.banner);
     expect(html).toContain(dict.configurator.approvedEdit.update);
     expect(html).toContain(dict.configurator.approvedEdit.discard);

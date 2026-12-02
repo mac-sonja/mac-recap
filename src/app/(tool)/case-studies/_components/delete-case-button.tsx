@@ -24,8 +24,8 @@ interface DeleteCaseButtonBase {
  * delete the browser goes to the Case list.
  * An approved case has one: **Elimina** bottom left of its page (owner, 2026-10-28); after the
  * delete the browser goes to the Case list.
- * A Da approvare case has one: **Elimina** at the foot of its configurator's left panel (owner,
- * 2026-11-30); after the delete the browser goes to the Case list.
+ * A Da approvare case has one: **Scarta case** at the foot of its configurator's left panel (owner,
+ * 2026-11-30, relabelled 2026-12-02); after the delete the browser goes to the Case list.
  */
 export type DeleteCaseButtonProps = DeleteCaseButtonBase &
   ({ status: "draft"; variant?: "row" | "bar" } | { status: "approved" | "in_review"; variant?: never; className?: string });
@@ -106,7 +106,7 @@ export function DeleteCaseButton(props: DeleteCaseButtonProps) {
     <>
       {variant !== "row" ? (
         <button type="button" onClick={() => setOpen(true)} className={cn(DANGER_ACTION, "shrink-0", triggerClass)}>
-          {variant === "bar" ? copy.barButton : copy.approvedButton}
+          {variant === "bar" ? copy.barButton : status === "in_review" ? copy.inReviewButton : copy.approvedButton}
         </button>
       ) : (
         <button

@@ -142,6 +142,15 @@ export function splitFilePageKey(key: string): { segment: string; pageKey: strin
   return at < 0 ? null : { segment: key.slice(0, at), pageKey: key.slice(at + 1) };
 }
 
+/** A page's own key in its part: a file page's after its segment, any other page's as it is. */
+export const ownPageKey = (key: string) => splitFilePageKey(key)?.pageKey ?? key;
+
+/**
+ * The intro page (owner, 2026-12-02): its own key is `intro` (the template's Intro), in a case,
+ * a client intro or each part of a client file. It is never deleted.
+ */
+export const isIntroPage = (key: string) => ownPageKey(key) === "intro";
+
 /** The part a file page key belongs to, among `segments`. */
 export function partKeyOf(segments: readonly FileSegment[], pageKey: string): string | undefined {
   const segment = splitFilePageKey(pageKey)?.segment;

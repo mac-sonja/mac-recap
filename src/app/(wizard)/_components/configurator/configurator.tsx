@@ -20,7 +20,7 @@ import {
   type TextGroupAlign,
 } from "@/modules/generation";
 import type { ListedAsset } from "@/modules/material";
-import { FORMAT_IDS, hasBrandPages, isBrandPageKey, type BoundValues, type DefaultPage, type FormatId, type Layout, type RenderAsset } from "@/modules/rendering";
+import { defaultPages, FORMAT_IDS, hasBrandPages, isBrandPageKey, type BoundValues, type FormatId, type Layout, type RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { Dialog } from "@/app/_components/dialog";
@@ -45,9 +45,9 @@ import {
 } from "./bound-fields";
 import { OverflowReport, type FormatPages, type OverflowByFormat } from "./overflow-report";
 import { Canvas, type CanvasGroup } from "./canvas";
-import { CLOSING_SEGMENT, fileKeyAfterEdit, INTRO_SEGMENT, splitFilePageKey, type ClientFile, type FilePartData } from "./client-file";
+import { CLOSING_SEGMENT, fileKeyAfterEdit, INTRO_SEGMENT, isIntroPage, ownPageKey, splitFilePageKey, type ClientFile, type FilePartData } from "./client-file";
 import type { CanvasDrag } from "./canvas-drag";
-import { applyDefaultPage, type GeneratedTexts } from "./default-pages";
+import { applyDefaultPage, restorableAs, type GeneratedTexts } from "./default-pages";
 import type { InstagramView } from "./instagram-overlay";
 import { setTracks, type Axis } from "./grid-resize";
 import { LeftPanel, type ElementKey } from "./left-panel";
@@ -881,25 +881,52 @@ export function Configurator({
     [applyPageEdit, editable, formatId, formats, toolPage],
   );
 
-  /** A Pagine di default button (Story 4.4c): the tools' page laid out as that template page, then selected. */
-  const pickDefaultPage = useCallback(
-    (defaultPage: DefaultPage) => {
-      if (!editable || toolPage === undefined) return;
-      // Story 4.12a: in the client's file, the texts and images of the page's own part; a case's page binds the case's rows.
-      const part = partOfPage(toolPage.pageKey);
+  /** The template page page `pageKey` started as (owner, 2026-12-02); undefined for a page added by hand. */
+  const restorableOf = useCallback(
+    (pageKey: string) => restorableAs(defaultPages(formatId, templateOf(pageKey)), ownPageKey(pageKey)),
+    [formatId, templateOf],
+  );
+  /** The result rows and testimonial a page's Risultati binds: its own part's (Story 4.12a), the client's in client mode (Story 4.11a). */
+  const shapeOf = useCallback(
+    (pageKey: string) => {
+      const part = partOfPage(pageKey);
       const own = part === undefined ? (clientMode ? values.client : values.case) : part.subject.kind === "case" ? part.values.case : values.client;
-      applyPageEdit(
-        applyDefaultPage(formats[formatId], toolPage.pageKey, defaultPage, {
+      return { resultRows: own.results.length, hasTestimonial: own.testimonial !== null };
+    },
+    [clientMode, partOfPage, values],
+  );
+  /** Ripristina shows only where it would lay something out: a Risultati page with neither rows nor a testimonial builds nothing. */
+  const restorable = useCallback(
+    (pageKey: string) => {
+      const defaultPage = restorableOf(pageKey);
+      return defaultPage !== undefined && defaultPage.build({ newId, texts: {}, images: [], ...shapeOf(pageKey) }).length > 0;
+    },
+    [restorableOf, shapeOf],
+  );
+
+  /**
+   * **Ripristina** on a page's label (owner, 2026-12-02; it was Pagine di default, Story 4.4c): the
+   * page laid out again as the template page it started as, filled with the generated texts, then
+   * selected. One undo step.
+   */
+  const restorePage = useCallback(
+    (pageKey: string) => {
+      if (!editable) return;
+      const defaultPage = restorableOf(pageKey);
+      if (defaultPage === undefined) return;
+      // Story 4.12a: in the client's file, the texts and images of the page's own part; a case's page binds the case's rows.
+      const part = partOfPage(pageKey);
+      const done = applyPageEdit(
+        applyDefaultPage(formats[formatId], pageKey, defaultPage, {
           texts: (part?.generatedTexts ?? generatedTexts)[formatId] ?? {},
           pool: part?.images ?? images,
-          // Client mode (Story 4.11a): the client's own rows and testimonial, as its Risultati page binds them.
-          resultRows: own.results.length,
-          hasTestimonial: own.testimonial !== null,
+          ...shapeOf(pageKey),
           newId,
         }),
       );
+      if (done) say(it.configurator.pages.restored);
     },
-    [applyPageEdit, clientMode, editable, formatId, formats, generatedTexts, images, partOfPage, toolPage, values],
+    [applyPageEdit, editable, formatId, formats, generatedTexts, images, partOfPage, restorableOf, say, shapeOf],
   );
 
   /** **Mescola**: the tools' page on its next layout; the selection stays. */
@@ -1130,7 +1157,8 @@ export function Configurator({
    */
   const removePage = useCallback(
     (pageKey: string, confirmed = false) => {
-      if (!editable) return;
+      // The intro stays (owner, 2026-12-02): it has no bin, and Elimina pagina is inactive on it.
+      if (!editable || isIntroPage(pageKey)) return;
       const part = partOfPage(pageKey);
       if (!confirmed && part?.subject.kind === "case") {
         setConfirmDelete({ pageKey, part });
@@ -1306,7 +1334,7 @@ export function Configurator({
     }
   }, [approvalSubject, clientFiles, clientMode, files, onUpdateApproved, overflowReport, own, ownFormats, reloadOwn, router, say]);
 
-  /** **Scarta le modifiche**, confirmed (Story 4.9): the copy is dropped and the page shows the approved version again. */
+  /** **Scarta le modifiche**, confirmed (Story 4.9): the copy is dropped and the configurator closes to `back` (owner, 2026-12-02). */
   const discardCopy = useCallback(async () => {
     const copyId = own?.revisionId();
     const head = own?.headVersion();
@@ -1329,10 +1357,15 @@ export function Configurator({
       setConfirmCopy(null);
       // Dropped: edits made before the page shows the approved version must not reach the copy.
       if (result.ok) own.stop();
-      if (result.ok || STALE_COPY_CODES.has(result.error.code)) {
-        if (!result.ok) say(clientMode ? it.configurator.clientMode.stale : it.configurator.approval.stale);
-        // The page reads the head again: the approved version, in a fresh configurator (Story 4.12a: a fresh intro, the rest of the file kept).
-        leaving = result.ok && filed === null;
+      if (result.ok) {
+        // Closed, as the back arrow does: the approved version stays as it was.
+        leaving = true;
+        router.push(back.href);
+        return;
+      }
+      if (STALE_COPY_CODES.has(result.error.code)) {
+        say(clientMode ? it.configurator.clientMode.stale : it.configurator.approval.stale);
+        // The page reads the head again (Story 4.12a: a fresh intro, the rest of the file kept).
         reloadOwn();
         return;
       }
@@ -1343,7 +1376,7 @@ export function Configurator({
     } finally {
       if (!leaving) setCopyBusy(false);
     }
-  }, [approvalSubject, clientMode, filed, onDiscard, own, reloadOwn, say]);
+  }, [approvalSubject, back.href, clientMode, onDiscard, own, reloadOwn, router, say]);
 
   /** Removes the selected element or block; false when there is nothing to remove. */
   const removeSelected = useCallback(() => {
@@ -1706,7 +1739,6 @@ export function Configurator({
             onRemove={removeSelected}
             onLayout={pickLayout}
             onShuffle={shuffle}
-            onDefaultPage={pickDefaultPage}
             onBackground={background}
             onBadColour={() => say(it.configurator.edit.badColour)}
             onSoon={soon}
@@ -1767,6 +1799,8 @@ export function Configurator({
               onCrop={cropMedia}
               onCropDone={mediaDone}
               onDeletePage={editable ? removePage : undefined}
+              onRestorePage={editable ? restorePage : undefined}
+              restorable={restorable}
               onAddPage={editable ? addNewPage : undefined}
               dragging={dragging}
               onDragSource={editable ? setDragging : undefined}
@@ -1820,6 +1854,7 @@ export function Configurator({
             currentPageKey={selectedPage?.pageKey}
             onSelectPage={selectPage}
             onMovePage={editable ? reorderPage : undefined}
+            onAddPage={editable ? addNewPage : undefined}
             subject={subject}
             pageGroups={clientMode ? "role" : "section"}
             {...(filePagine === undefined ? {} : { file: filePagine, onSelectGroup: selectGroup })}

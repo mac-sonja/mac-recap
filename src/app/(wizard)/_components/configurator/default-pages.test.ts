@@ -11,7 +11,7 @@ import {
   type TextElement,
 } from "@/modules/generation";
 import { defaultPages, FORMAT_IDS, TEMPLATE_TEXT_KEYS, type FormatId, type TemplateTextKey } from "@/modules/rendering";
-import { applyDefaultPage, generatedTextsOf, type DefaultPageFill, type FormatTexts } from "./default-pages";
+import { applyDefaultPage, generatedTextsOf, restorableAs, type DefaultPageFill, type FormatTexts } from "./default-pages";
 import type { PageEdit } from "./page-editing";
 
 const TEMPLATE = "mac-case@1";
@@ -246,5 +246,24 @@ describe("applyDefaultPage", () => {
 
   it("refuses an unknown page", () => {
     expect(applyDefaultPage(pagesOf(draft(), "video_9_16"), "nope", dp("video_9_16", "intro"), fillOf("video_9_16"))).toEqual({ ok: false, reason: "nothing" });
+  });
+});
+
+describe("restorableAs (Ripristina, owner 2026-12-02)", () => {
+  it("finds the template page a page started as, by the key of the first page it builds", () => {
+    const at = (formatId: FormatId, key: string) => restorableAs(defaultPages(formatId, TEMPLATE), key)?.key;
+    expect(at("presentazione_16_9", "intro")).toBe("intro");
+    expect(at("presentazione_16_9", "content")).toBe("content_3");
+    expect(at("presentazione_16_9", "content-1")).toBe("content_1");
+    // A Risultati page builds only with rows or a testimonial: it is still found.
+    expect(at("presentazione_16_9", "results")).toBe("results");
+    expect(at("carosello_1_1", "intro")).toBe("intro");
+  });
+
+  it("finds none for a page added by hand, or one a template page brings along", () => {
+    const pages = defaultPages("carosello_1_1", TEMPLATE);
+    expect(restorableAs(pages, "p-0a1b2c")).toBeUndefined();
+    expect(restorableAs(pages, "intro-sfida")).toBeUndefined();
+    expect(restorableAs(pages, "intro-idea")).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { Fragment, memo, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { Crop, Page } from "@/modules/generation";
 import {
@@ -21,6 +21,7 @@ import { useInPlaceText } from "./in-place-text";
 import type { Axis } from "./grid-resize";
 import { INSTAGRAM_VIEWS, InstagramOverlay, type InstagramView } from "./instagram-overlay";
 import { canvasDragKind, readDrag, writeDrag, type CanvasDrag } from "./canvas-drag";
+import { isIntroPage } from "./client-file";
 import { MEDIA_DRAG_TYPE } from "./media-files";
 import type { DropTarget, MediaTarget } from "./page-editing";
 import { ResizeHandles } from "./resize-handles";
@@ -49,6 +50,10 @@ export interface CanvasGroup {
   /** Story 5.11a: drawn after the group's last page. */
   after?: ReactNode;
 }
+
+/** **Ripristina** and **Elimina** on a page's label: quiet, icon and word (owner, 2026-12-02). */
+const LABEL_ACTION =
+  "flex h-[26px] shrink-0 items-center gap-1.5 rounded-lg px-2 font-label text-[12.5px] font-medium text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground";
 
 export interface CanvasProps {
   formatId: FormatId;
@@ -114,8 +119,11 @@ export interface CanvasProps {
   onCrop?: (pageKey: string, elementId: string, crop: Crop) => void;
   /** The drag let go after moving: the gesture is one undo step. */
   onCropDone?: () => void;
-  /** The bin on a page's label (Story 4.13); undefined: no bin. */
+  /** **Elimina** on a page's label (Story 4.13); undefined: none. The intro never has one (owner, 2026-12-02). */
   onDeletePage?: (pageKey: string) => void;
+  /** **Ripristina**, left of Elimina (owner, 2026-12-02): shown on a page `restorable` says came from a template page; undefined: none. */
+  onRestorePage?: (pageKey: string) => void;
+  restorable?: (pageKey: string) => boolean;
   /** **+ Aggiungi pagina** after the last page (Story 4.13); undefined: no button. */
   onAddPage?: () => void;
   /**
@@ -233,6 +241,8 @@ function CanvasPage({
   onCrop,
   onCropDone,
   onDeletePage,
+  onRestorePage,
+  restorable,
   dragging = null,
   onDragSource,
   onCanvasDrop,
@@ -252,6 +262,8 @@ function CanvasPage({
   | "onCrop"
   | "onCropDone"
   | "onDeletePage"
+  | "onRestorePage"
+  | "restorable"
   | "dragging"
   | "onDragSource"
   | "onCanvasDrop"
@@ -570,18 +582,37 @@ function CanvasPage({
   return (
     <>
       <div className={cn("mt-3.5 flex w-full items-center justify-between gap-2 font-label text-[12.5px] text-foreground-muted", width)}>
-        <span className="truncate">{fill(it.configurator.canvas.pageLabel, { n: number, name: page.name })}</span>
-        {!preview && onDeletePage !== undefined && (
-          <button
-            type="button"
-            data-delete-page={page.pageKey}
-            onClick={() => onDeletePage(page.pageKey)}
-            aria-label={fill(it.configurator.pages.deleteLabel, { n: number })}
-            title={it.configurator.tools.deletePage}
-            className="grid size-[26px] shrink-0 place-items-center rounded-lg text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground"
-          >
-            <Trash2 aria-hidden="true" className="size-[15px]" />
-          </button>
+        <span className="truncate" aria-hidden="true">
+          {fill(it.configurator.canvas.pageLabel, { n: number })}
+        </span>
+        <span className="sr-only">{fill(it.configurator.canvas.pageName, { n: number, name: page.name })}</span>
+        {!preview && (
+          <span className="flex shrink-0 items-center gap-1">
+            {onRestorePage !== undefined && restorable?.(page.pageKey) === true && (
+              <button
+                type="button"
+                data-restore-page={page.pageKey}
+                onClick={() => onRestorePage(page.pageKey)}
+                aria-label={fill(it.configurator.pages.restoreLabel, { n: number })}
+                className={LABEL_ACTION}
+              >
+                <RotateCcw aria-hidden="true" className="size-[15px]" />
+                {it.configurator.pages.restore}
+              </button>
+            )}
+            {onDeletePage !== undefined && !isIntroPage(page.pageKey) && (
+              <button
+                type="button"
+                data-delete-page={page.pageKey}
+                onClick={() => onDeletePage(page.pageKey)}
+                aria-label={fill(it.configurator.pages.deleteLabel, { n: number })}
+                className={LABEL_ACTION}
+              >
+                <Trash2 aria-hidden="true" className="size-[15px]" />
+                {it.configurator.pages.deleteText}
+              </button>
+            )}
+          </span>
         )}
       </div>
       <div
@@ -771,6 +802,8 @@ export function Canvas({
   onCrop,
   onCropDone,
   onDeletePage,
+  onRestorePage,
+  restorable,
   onAddPage,
   brand = false,
   dragging = null,
@@ -909,6 +942,8 @@ export function Canvas({
               dragging={dragging}
               onDragSource={onDragSource}
               onCanvasDrop={onCanvasDrop}
+              onRestorePage={onRestorePage}
+              restorable={restorable}
               onDeletePage={
                 onDeletePage === undefined
                   ? undefined
@@ -975,7 +1010,7 @@ function BrandCanvasPage({ page, label, note, number, formatId, width }: { page:
         <span aria-hidden="true" className="h-px flex-1 bg-border-strong" />
       </div>
       <div className={cn("mt-3.5 flex w-full items-center justify-between gap-2 font-label text-[12.5px] text-foreground-muted", width)}>
-        <span className="truncate">{fill(it.configurator.canvas.pageLabel, { n: number, name: page.name })}</span>
+        <span className="truncate">{fill(it.configurator.canvas.pageLabel, { n: number })}</span>
         <span className="shrink-0">{note}</span>
       </div>
       <div

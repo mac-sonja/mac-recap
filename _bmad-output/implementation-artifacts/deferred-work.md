@@ -394,3 +394,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-ai-writing-on-vercel.md`
   summary: A scheduled trigger (Vercel Cron, or kicking on any signed-in page load) so queued AI jobs and their backoff retries run even when no waiting page is open.
   evidence: Review (medium): inline runs only start from a kicking request; Vercel Hobby cron runs at most once a day, so a page-load kick may be the cheaper fix.
+- source_spec: `_bmad-output/implementation-artifacts/spec-configurator-polish-round.md`
+  summary: Restoring a Carosello Intro (Ripristina, formerly Pagine di default) can bring back Sfida/Idea past the format's page limit.
+  evidence: applyDefaultPage re-adds `{key}-…` extras with no MAX_PAGES_PER_FORMAT check; pre-existing behaviour.

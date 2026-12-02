@@ -322,14 +322,14 @@ describe("Configurator on a client's whole file (Story 4.12a)", () => {
     expect(pageNode("client_closing|results")).not.toBeNull();
     // Pages are numbered on through the file.
     const labels = [...canvas().querySelectorAll("span.truncate")].map((s) => s.textContent);
-    expect(labels[0]).toMatch(/^1 · /);
-    expect(labels.at(-1)).toMatch(new RegExp(`^${labels.length} · `));
+    expect(labels[0]).toBe("1");
+    expect(labels.at(-1)).toBe(String(labels.length));
     // MAC's intro opens the file once and MAC's outro closes it once, read-only.
     const brand = [...canvas().querySelectorAll<HTMLElement>("[data-brand-page]")];
     expect(brand.map((b) => b.dataset.brandPage)).toEqual(["mac-brand-intro", "mac-brand-outro"]);
     const order = [...canvas().querySelectorAll<HTMLElement>("[data-brand-page], [data-canvas-page]")].map((n) => n.dataset.brandPage ?? n.dataset.canvasPage);
     expect([order[0], order.at(-1)]).toEqual(["mac-brand-intro", "mac-brand-outro"]);
-    expect(labels[0]).toBe("1 · MAC · Our projects");
+    expect(labels[0]).toBe("1");
     expect(brand[0]!.querySelector("[contenteditable]")).toBeNull();
   });
 
@@ -455,13 +455,15 @@ describe("Configurator on a client's whole file (Story 4.12a)", () => {
     expect(sent.doc.formats.presentazione_16_9.pages.map((p) => p.pageKey)).toEqual(["intro", "results"]);
   });
 
-  it("deleting an intro page asks nothing, as before", async () => {
+  it("deleting a page of the client's intro asks nothing, as before; no part's intro page has Elimina (owner, 2026-12-02)", async () => {
     setup();
     await flush();
-    fireEvent.click(canvas().querySelector<HTMLElement>('[data-delete-page="client_intro|intro"]')!);
+    expect(canvas().querySelector('[data-delete-page="client_intro|intro"]')).toBeNull();
+    expect([...canvas().querySelectorAll<HTMLElement>("[data-delete-page]")].some((b) => b.dataset.deletePage!.endsWith("|intro"))).toBe(false);
+    fireEvent.click(canvas().querySelector<HTMLElement>('[data-delete-page="client_closing|results"]')!);
     await flush();
     expect(document.querySelector("dialog[open]")).toBeNull();
-    expect(pageNode("client_intro|intro")).toBeNull();
+    expect(pageNode("client_closing|results")).toBeNull();
     expect(status().textContent).toBe(dict.configurator.pages.deleted);
   });
 
@@ -598,13 +600,35 @@ describe("Configurator on a client's whole file (Story 4.12a)", () => {
     expect(onSaveCase).not.toHaveBeenCalled();
   });
 
+  it("Ripristina on a part's page rebuilds it from that part's template, with that part's rows (owner, 2026-12-02)", async () => {
+    const { onSaveIntro, onSaveCase } = setup();
+    await flush();
+    const restoreOf = (key: string) => canvas().querySelector<HTMLElement>(`[data-restore-page="${key}"]`);
+    expect(restoreOf("client_closing|results")).not.toBeNull();
+    expect(restoreOf(`case:${CASE_A}|content`)).not.toBeNull();
+    fireEvent.click(restoreOf("client_closing|results")!);
+    expect(status().textContent).toBe(dict.configurator.pages.restored);
+    await debounce();
+    expect(onSaveIntro).toHaveBeenCalledTimes(1);
+    const results = vi.mocked(onSaveIntro).mock.calls[0]![0].doc.formats.presentazione_16_9.pages.find((p: Page) => p.pageKey === "results")!;
+    // The client template's Risultati, with the client's one row.
+    expect(JSON.stringify(results).match(/"field":"resultValue"/g)).toHaveLength(1);
+    fireEvent.click(restoreOf(`case:${CASE_A}|content`)!);
+    expect(status().textContent).toBe(dict.configurator.pages.restored);
+    await debounce();
+    expect(onSaveCase).toHaveBeenCalledTimes(1);
+    const content = vi.mocked(onSaveCase).mock.calls[0]![0].doc.formats.presentazione_16_9.pages.find((p: Page) => p.pageKey === "content")!;
+    // The case template's 3 immagini.
+    expect(content.grid.layoutId).toBe("content_3");
+  });
+
   it("refuses an edit of a part that can't be edited here, changing nothing", async () => {
     const { onSaveIntro } = setup({ intro: introPart({ revision: { id: INTRO_REVISION, version: 4, editable: false, kind: "client_intro", fork: false } }) });
     await flush();
-    fireEvent.click(canvas().querySelector<HTMLElement>('[data-delete-page="client_intro|intro"]')!);
+    fireEvent.click(canvas().querySelector<HTMLElement>('[data-delete-page="client_closing|results"]')!);
     await flush();
     expect(status().textContent).toBe(dict.configurator.file.locked);
-    expect(pageNode("client_intro|intro")).not.toBeNull();
+    expect(pageNode("client_closing|results")).not.toBeNull();
     await debounce();
     expect(onSaveIntro).not.toHaveBeenCalled();
   });
@@ -631,7 +655,7 @@ describe("Configurator on a client's whole file (Story 4.12a)", () => {
       expect(status().textContent).toBe(u.updated);
     });
 
-    it("Scarta drops the intro's copy by clientIntroId, stays on the page and reads the intro alone again", async () => {
+    it("Scarta drops the intro's copy by clientIntroId and goes back to the client page (owner, 2026-12-02)", async () => {
       const onDiscard = vi.fn<NonNullable<ConfiguratorProps["onDiscard"]>>(async () => ({ ok: true, value: undefined }));
       const onReload = vi.fn<ClientFile["onReload"]>(async () => ({ ok: true, value: introPart({ status: "approved", revision: { id: INTRO_REVISION, version: 4, editable: true, kind: "client_intro", fork: true } }) }));
       setup({ intro: approvedIntro(), onDiscard, onReload, onUpdateApproved: vi.fn(), onForkIntro: vi.fn() });
@@ -640,11 +664,9 @@ describe("Configurator on a client's whole file (Story 4.12a)", () => {
       fireEvent.click(within(dialog()).getByRole("button", { name: u.discardConfirm, hidden: true }));
       await flush();
       expect(onDiscard).toHaveBeenCalledExactlyOnceWith({ clientIntroId: INTRO_ID, revisionId: COPY, expectedHeadVersion: 6 });
-      expect(onReload).toHaveBeenCalledExactlyOnceWith({ clientId: CLIENT_ID, part: "client_intro" });
-      expect(push).not.toHaveBeenCalled();
+      expect(push).toHaveBeenCalledExactlyOnceWith(`/clients/${CLIENT_ID}`);
+      expect(onReload).not.toHaveBeenCalled();
       expect(refresh).not.toHaveBeenCalled();
-      expect(groups()).toContain(`case:${CASE_A}`);
-      expect(within(header()).queryByRole("button", { name: u.discard, hidden: true })).toBeNull();
     });
 
     it("keeps the client's fields editable in the file: a new name saves through updateClient", async () => {
@@ -894,19 +916,14 @@ describe("Reordering the client's cases (Story 4.12b)", () => {
     expect(document.activeElement).toBe(row(CASE_B));
   });
 
-  it("while Cerca filters the rows, they neither drag nor move with Alt+↑/↓", async () => {
+  it("shows every row with no Cerca on Pagine (owner, 2026-12-02), each one movable", async () => {
     const onReorderCases = vi.fn<Reorder>(reorderedOk);
     setup({ cases: threeCases(), onReorderCases });
     await flush();
-    expect(row(CASE_B).getAttribute("aria-describedby")).toBeTruthy();
+    expect(within(rightPanel()).queryByRole("searchbox", { hidden: true })).toBeNull();
+    expect(rows()).toHaveLength(3);
+    expect(row(CASE_B).getAttribute("draggable")).toBe("true");
     expect(document.getElementById(row(CASE_B).getAttribute("aria-describedby")!)!.textContent).toBe(dict.configurator.file.projectMove);
-    fireEvent.change(within(rightPanel()).getByRole("searchbox", { hidden: true }), { target: { value: "Showroom" } });
-    await flush();
-    expect(rows()).toEqual([`case:${CASE_B}`]);
-    expect(row(CASE_B).getAttribute("draggable")).toBeNull();
-    fireEvent.keyDown(row(CASE_B), { key: "ArrowUp", altKey: true });
-    await flush();
-    expect(onReorderCases).not.toHaveBeenCalled();
   });
 
   it("without the order's save (a role that can't reorder), rows don't drag and Alt+↑ does nothing", async () => {

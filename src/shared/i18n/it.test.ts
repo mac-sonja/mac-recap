@@ -388,7 +388,12 @@ describe("configurator copy", () => {
     ]);
     expect(Object.values(it.configurator.newTexts)).toEqual(["Nuovo titolo", "Scrivi qui il testo.", "+00%", "«La citazione del cliente.»", "Etichetta", "Titolo"]);
     expect(t("configurator.trial.title")).toBe("Bozza di prova");
-    expect(fill(t("configurator.canvas.pageLabel"), { n: 2, name: "La sfida" })).toBe("2 · La sfida");
+    // Owner, 2026-12-02: a page's label is its number only.
+    expect(fill(t("configurator.canvas.pageLabel"), { n: 2 })).toBe("2");
+    expect([t("configurator.canvas.brandNote"), t("configurator.canvas.brandOutroNote")]).toEqual(["Pagina fissa di MAC.", "Pagina fissa di MAC."]);
+    expect([t("configurator.pages.restore"), t("configurator.pages.deleteText"), t("configurator.pages.addSide")]).toEqual(["Ripristina", "Elimina", "+ Nuova pagina"]);
+    expect([t("configurator.elements.group"), t("configurator.elementTypes.text_group")]).toEqual(["Blocco testi", "Blocco testi"]);
+    expect(t("caseStudies.delete.inReviewButton")).toBe("Scarta case");
     expect(t("configurator.canvas.move")).toBe("⠿ Sposta");
     // Story 4.5c-2: the client's images and videos in a case's Media tab.
     expect(t("configurator.media.clientGroup")).toBe("Del cliente");
@@ -396,11 +401,10 @@ describe("configurator copy", () => {
     expect(Object.values(it.configurator.sections)).toEqual(["Intro", "Output", "Risultati"]);
     expect([
       t("configurator.tools.layout"),
-      t("configurator.tools.defaultPages"),
       t("configurator.tools.elements"),
       t("configurator.tools.background"),
       t("configurator.tools.deletePage"),
-    ]).toEqual(["Layout", "Pagine di default", "Elementi", "Sfondo", "Elimina pagina"]);
+    ]).toEqual(["Layout", "Elementi", "Sfondo", "Elimina pagina"]);
     expect([t("configurator.tools.shuffle"), t("configurator.tools.colour"), t("configurator.tools.colourField")]).toEqual(["Mescola", "Colore", "Colore dello sfondo"]);
     expect(it.configurator.tools.swatches).toEqual({
       "#ffffff": "Bianco",
@@ -412,7 +416,7 @@ describe("configurator copy", () => {
     });
     expect(Object.values(it.configurator.elements)).toEqual([
       "Blocco",
-      "Testi",
+      "Blocco testi",
       "Titolo",
       "Testo",
       "Numero",

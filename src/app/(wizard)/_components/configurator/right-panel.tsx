@@ -85,6 +85,8 @@ export interface RightPanelProps {
   onSelectPage: (pageKey: string) => void;
   /** A thumbnail dropped on another (Story 4.13); undefined: thumbnails don't drag. */
   onMovePage?: (from: string, to: string) => void;
+  /** **+ Nuova pagina** after the last thumbnail (owner, 2026-12-02), as the canvas's + Aggiungi pagina; undefined: none. */
+  onAddPage?: () => void;
   /** Whose Media the tab lists and uploads to: the case (Story 4.5a), or in client mode the intro's client (Story 4.11a). */
   subject: Subject;
   /** How Pagine groups the pages: by section (a case), or by role (client mode, Story 4.11a). */
@@ -146,10 +148,10 @@ const Thumbnail = memo(function Thumbnail({
 
 /**
  * The right panel (224 px, mockup `.pane-r`): the tabs **Pagine** and **Media** (Story
- * 4.5a, `MediaTab`), **Cerca** (filters the pages by name, or the files by file name) and
- * the grid or list view, shared by both tabs. Pagine lists the format's pages as live thumbnails, grouped by
- * section and labelled "{n} · {name}"; clicking one selects that page and brings it
- * to the middle of the canvas.
+ * 4.5a, `MediaTab`), **Cerca** on Media only (filters the files by file name; owner, 2026-12-02)
+ * and the grid or list view, shared by both tabs. Pagine lists the format's pages as live
+ * thumbnails, grouped by section and labelled by number; clicking one selects that page and
+ * brings it to the middle of the canvas. **+ Nuova pagina** follows the last one.
  */
 export function RightPanel({
   hidden = false,
@@ -161,6 +163,7 @@ export function RightPanel({
   currentPageKey,
   onSelectPage,
   onMovePage,
+  onAddPage,
   subject,
   pageGroups = "section",
   file,
@@ -181,26 +184,21 @@ export function RightPanel({
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const searchId = useId();
-  const q = query.trim().toLocaleLowerCase("it");
   // As the canvas numbers them: in Presentazione MAC's intro is page 1, so the pages run on from 2.
   const offset = hasBrandPages(formatId) && pages.length > 0 ? 1 : 0;
-  const numbered = pages.map((page, i) => ({ page, number: i + 1 + offset }));
-  const shown = q === "" ? numbered : numbered.filter(({ page }) => page.name.toLocaleLowerCase("it").includes(q));
+  const shown = pages.map((page, i) => ({ page, number: i + 1 + offset }));
   const onPage = useMemo(() => pageAssetIds(pages), [pages]);
   /** The thumbnail a dragged page would land on (marked with an accent line). */
   const [dropOn, setDropOn] = useState<string | null>(null);
   /** The page being dragged. */
   const [dragging, setDragging] = useState<string | null>(null);
   const indexOf = (pageKey: string) => pages.findIndex((p) => p.pageKey === pageKey);
-  const matches = (name: string) => q === "" || name.toLocaleLowerCase("it").includes(q);
   /** Story 4.12b: the project row being dragged, and the one it would land on. */
   const [draggingProject, setDraggingProject] = useState<string | null>(null);
   const [projectDropOn, setProjectDropOn] = useState<string | null>(null);
   const projectIndex = (key: string) => file?.projects.findIndex((row) => row.key === key) ?? -1;
   /** The row moved with the keyboard: it keeps the focus once it has moved. */
   const refocus = useRef<string | null>(null);
-  /** Rows move only with every row shown: a filtered list would swap with a hidden row. */
-  const moveProject = q === "" ? onMoveProject : undefined;
   const moveHintId = useId();
   const projectsRef = useRef<HTMLDivElement>(null);
   const projectOrder = file?.projects.map((row) => row.key).join(",");
@@ -262,15 +260,16 @@ export function RightPanel({
                     <span className={cn("block", view === "grid" ? "w-full" : "w-[52px] shrink-0")}>
                       <Thumbnail formatId={formatId} template={template} page={page} number={number} assets={assets} values={values} />
                     </span>
-                    <small className="min-w-0 truncate font-label text-[12.5px] text-foreground-muted">
-                      {fill(it.configurator.canvas.pageLabel, { n: number, name: page.name })}
+                    <small aria-hidden="true" className="min-w-0 truncate font-label text-[12.5px] text-foreground-muted">
+                      {fill(it.configurator.canvas.pageLabel, { n: number })}
                     </small>
+                    <span className="sr-only">{fill(it.configurator.canvas.pageName, { n: number, name: page.name })}</span>
                   </button>
   );
 
   /** Story 4.12a: Introduzione or Chiusura of the client's file, as thumbnails. */
   const fileGroup = (group: PagineGroup) => {
-    const items = group.pages.map((page, i) => ({ page, number: group.start + i })).filter(({ page }) => matches(page.name));
+    const items = group.pages.map((page, i) => ({ page, number: group.start + i }));
     return (
       <div key={group.key} className="mb-4 last:mb-0">
         <p className={EYEBROW}>{group.label}</p>
@@ -303,21 +302,24 @@ export function RightPanel({
             <PanelRight aria-hidden="true" className="size-4" />
           </button>
         </div>
-        <div className="flex gap-2">
-          <div className="relative min-w-0 flex-1">
-            <label htmlFor={searchId} className="sr-only">
-              {tab === "media" ? it.configurator.search.mediaLabel : it.configurator.search.label}
-            </label>
-            <Search aria-hidden="true" className={SEARCH_ICON} />
-            <input
-              id={searchId}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={it.configurator.search.placeholder}
-              className={SEARCH_FIELD}
-            />
-          </div>
+        <div className="flex justify-end gap-2">
+          {/* Cerca on Media only (owner, 2026-12-02): Pagine has none. */}
+          {tab === "media" && (
+            <div className="relative min-w-0 flex-1">
+              <label htmlFor={searchId} className="sr-only">
+                {it.configurator.search.mediaLabel}
+              </label>
+              <Search aria-hidden="true" className={SEARCH_ICON} />
+              <input
+                id={searchId}
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={it.configurator.search.placeholder}
+                className={SEARCH_FIELD}
+              />
+            </div>
+          )}
           <div role="group" aria-label={it.configurator.view.label} className={SEG}>
             <button type="button" aria-pressed={view === "grid"} aria-label={it.configurator.view.grid} title={it.configurator.view.grid} onClick={() => setView("grid")} className={cn(SEG_BUTTON, "px-2")}>
               <LayoutGrid aria-hidden="true" className="size-[15px]" />
@@ -330,45 +332,42 @@ export function RightPanel({
       </div>
 
       <div hidden={tab !== "pages"} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3.5">
-        {shown.length === 0 && q !== "" && !(file?.projects.some((row) => matches(row.name) || matches(row.code)) ?? false) && <p className="font-label text-[12.5px] text-foreground-muted">{fill(it.configurator.noMatch, { query: query.trim() })}</p>}
         {file !== undefined && (
           <>
             {fileGroup(file.intro)}
             <div className="mb-4 last:mb-0">
               <p className={EYEBROW}>{it.configurator.file.projects}</p>
-              {moveProject !== undefined && (
+              {onMoveProject !== undefined && (
                 <span id={moveHintId} hidden>
                   {it.configurator.file.projectMove}
                 </span>
               )}
               <div ref={projectsRef} className="flex flex-col gap-1.5">
-                {file.projects
-                  .filter((row) => matches(row.name) || matches(row.code))
-                  .map((row) => (
+                {file.projects.map((row) => (
                     <button
                       key={row.key}
                       type="button"
                       data-project={row.key}
                       onClick={() => onSelectGroup?.(row.key)}
                       // Story 4.12b: dragged onto another row, or Alt+↑/↓, it moves to that place; saved at once.
-                      draggable={moveProject === undefined ? undefined : true}
-                      {...(moveProject === undefined
+                      draggable={onMoveProject === undefined ? undefined : true}
+                      {...(onMoveProject === undefined
                         ? {}
                         : { title: it.configurator.file.projectMove, "aria-describedby": moveHintId, "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown" })}
                       onKeyDown={(event) => {
-                        if (moveProject === undefined || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                        if (onMoveProject === undefined || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
                         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
                         event.preventDefault();
                         const to = projectIndex(row.key) + (event.key === "ArrowUp" ? -1 : 1);
                         if (to < 0 || to >= file.projects.length) return;
                         refocus.current = row.key;
                         // A failed save puts the row back: it keeps the focus there too.
-                        moveProject(row.key, to, () => {
+                        onMoveProject(row.key, to, () => {
                           refocus.current = row.key;
                         });
                       }}
                       onDragStart={(event) => {
-                        if (moveProject === undefined) return;
+                        if (onMoveProject === undefined) return;
                         setDraggingProject(row.key);
                         event.dataTransfer.setData(PROJECT_DRAG_TYPE, row.key);
                         event.dataTransfer.effectAllowed = "move";
@@ -378,19 +377,19 @@ export function RightPanel({
                         setProjectDropOn(null);
                       }}
                       onDragOver={(event) => {
-                        if (moveProject === undefined || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
+                        if (onMoveProject === undefined || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
                         event.preventDefault();
                         event.dataTransfer.dropEffect = "move";
                         if (projectDropOn !== row.key) setProjectDropOn(row.key);
                       }}
                       onDragLeave={() => setProjectDropOn((current) => (current === row.key ? null : current))}
                       onDrop={(event) => {
-                        if (moveProject === undefined || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
+                        if (onMoveProject === undefined || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
                         event.preventDefault();
                         setProjectDropOn(null);
                         const from = event.dataTransfer.getData(PROJECT_DRAG_TYPE) || draggingProject;
                         setDraggingProject(null);
-                        if (from && from !== row.key && projectIndex(from) >= 0) moveProject(from, projectIndex(row.key));
+                        if (from && from !== row.key && projectIndex(from) >= 0) onMoveProject(from, projectIndex(row.key));
                       }}
                       // Where the case lands: above this row when it comes from below, below it when it comes from above.
                       data-drop={
@@ -434,6 +433,16 @@ export function RightPanel({
             </div>
           );
         })}
+        {onAddPage !== undefined && (
+          <button
+            type="button"
+            data-add-page-side
+            onClick={onAddPage}
+            className="mt-1 h-9 w-full rounded-lg border-[1.5px] border-dashed border-border-strong font-label text-[12.5px] font-semibold text-foreground-muted transition-colors duration-150 hover:border-accent hover:text-foreground"
+          >
+            {it.configurator.pages.addSide}
+          </button>
+        )}
       </div>
       <MediaTab
         hidden={tab !== "media"}

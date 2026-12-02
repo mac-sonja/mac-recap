@@ -80,10 +80,6 @@ export function DocumentHeading({ header, back }: Pick<TopBarProps, "header" | "
         <ArrowLeft aria-hidden="true" className="size-[18px]" />
       </Link>
       <span className="ml-1 min-w-0 truncate font-label text-sm font-semibold text-foreground-strong">{header.name}</span>
-      <span className="shrink-0 font-mono text-xs text-foreground-muted">
-        <span className="sr-only">{`${it.configurator.codeLabel} `}</span>
-        {header.code}
-      </span>
       {header.status !== undefined && <StatusBadge status={header.status} className="shrink-0" />}
     </div>
   );
