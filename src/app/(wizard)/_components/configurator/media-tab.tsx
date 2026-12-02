@@ -458,7 +458,8 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
           <p className="font-label text-[12.5px] text-foreground-muted">{fill(copy.noMatch, { query: query.trim() })}</p>
         )}
         {clientShown.length > 0 && (
-          <div className={cn(shown.length > 0 || q === "" ? "mt-5" : undefined)}>
+          // A line between the project's media and the client's others (owner, 2026-12-02).
+          <div className={cn(shown.length > 0 || q === "" ? "mt-5" : undefined, shown.length > 0 && "border-t border-border pt-4")}>
             <h3 id={clientHeadingId} className={EYEBROW}>
               {clientMode ? copy.casesGroup : copy.clientGroup}
             </h3>

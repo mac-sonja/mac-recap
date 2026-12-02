@@ -10,6 +10,8 @@ import {
   filePages,
   fileSegments,
   INTRO_SEGMENT,
+  isIntroPage,
+  ownPageKey,
   mergePart,
   partsChanged,
   splitFile,
@@ -175,5 +177,14 @@ describe("withCaseOrder (Story 4.12b)", () => {
     const mounted = [intro, a, b];
     expect(withCaseOrder(mounted, ["case:a", "case:b"])).toBe(mounted);
     expect(withCaseOrder(mounted, ["case:a"])).toBe(mounted);
+  });
+});
+
+describe("isIntroPage (owner 2026-12-02)", () => {
+  it("is the page whose own key is intro, in a case, a client intro or each part of a client file", () => {
+    expect(["intro", "client_intro|intro", `case:abc|intro`].map(isIntroPage)).toEqual([true, true, true]);
+    expect(["intro-sfida", "content", "client_closing|results", "p-1", "case:abc|intro-idea"].map(isIntroPage)).toEqual([false, false, false, false, false]);
+    expect(ownPageKey("client_intro|intro")).toBe("intro");
+    expect(ownPageKey("p-1")).toBe("p-1");
   });
 });

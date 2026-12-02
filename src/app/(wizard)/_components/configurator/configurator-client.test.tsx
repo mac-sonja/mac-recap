@@ -229,10 +229,10 @@ afterEach(() => {
 });
 
 describe("Configurator in client mode (Story 4.11a)", () => {
-  it("shows the client's title and code, goes back to the client page, and groups the pages as Introduzione and Chiusura", () => {
+  it("shows the client's title (no code, owner 2026-12-02), goes back to the client page, and groups the pages as Introduzione and Chiusura", () => {
     setup();
     expect(screen.getByText("Lumen Srl · Pagine cliente")).toBeTruthy();
-    expect(screen.getByText("LUM")).toBeTruthy();
+    expect(screen.queryByText("LUM")).toBeNull();
     expect(screen.getByRole("link", { name: dict.configurator.clientBack, hidden: true }).getAttribute("href")).toBe(BACK);
     const labels = (root: HTMLElement) => [...new Set([...root.querySelectorAll("p, div")].map((n) => n.textContent ?? ""))];
     const thumbs = [...rightPanel().querySelectorAll("p")].map((p) => p.textContent);
@@ -289,16 +289,13 @@ describe("Configurator in client mode (Story 4.11a)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("Pagine di default on the Chiusura page keeps the client's result rows and testimonial (from the client's values)", async () => {
+  it("Ripristina on the Chiusura page keeps the client's result rows and testimonial (from the client's values)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     const onSave = vi.fn(savedOk);
     setup({ onSave });
-    fireEvent.click(rightPanel().querySelector<HTMLElement>('[data-thumb="results"]')!);
-    const section = within(document.querySelector<HTMLElement>(`aside[aria-label="${dict.configurator.panels.left}"]`)!).getByRole("region", {
-      name: dict.configurator.tools.defaultPages,
-      hidden: true,
-    });
-    fireEvent.click(button("Risultati e testimonial", section));
+    // The client's intro has no Elimina (owner, 2026-12-02).
+    expect(document.querySelector('[data-delete-page="intro"]')).toBeNull();
+    fireEvent.click(document.querySelector<HTMLElement>('[data-restore-page="results"]')!);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_000);
     });
@@ -451,7 +448,7 @@ describe("Configurator in client mode (Story 4.11a)", () => {
       expect(updateButton()).not.toBeNull();
     });
 
-    it("Scarta asks first, then drops the copy by clientIntroId and reads the intro again", async () => {
+    it("Scarta asks first, then drops the copy by clientIntroId and goes back to the client page", async () => {
       const { onDiscard } = approved();
       addPage();
       await tick();
@@ -461,7 +458,8 @@ describe("Configurator in client mode (Story 4.11a)", () => {
       fireEvent.click(button(u.discardConfirm, dialog()!));
       await tick();
       expect(onDiscard).toHaveBeenCalledExactlyOnceWith({ clientIntroId: INTRO_ID, revisionId: COPY_ID, expectedHeadVersion: 4 });
-      expect(refresh).toHaveBeenCalled();
+      expect(push).toHaveBeenCalledExactlyOnceWith(BACK);
+      expect(refresh).not.toHaveBeenCalled();
     });
 
     it("Annulla in the Scarta dialog changes nothing", async () => {

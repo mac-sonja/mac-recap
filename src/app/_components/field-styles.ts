@@ -3,7 +3,7 @@
  * (the caller places the icon). Focus draws the focus-ring border (globals.css).
  */
 export const SEARCH_FIELD =
-  "h-9 w-full rounded-full border border-transparent bg-surface-control pr-3 pl-9 font-body text-sm text-foreground transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-foreground-muted hover:bg-surface-selected focus-visible:bg-surface-raised [&::-webkit-search-cancel-button]:hidden";
+  "h-9 w-full min-w-0 text-ellipsis rounded-full border border-transparent bg-surface-control pr-3 pl-9 font-body text-sm text-foreground transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-foreground-muted hover:bg-surface-selected focus-visible:bg-surface-raised [&::-webkit-search-cancel-button]:hidden";
 
 /** The magnifier inside a `SEARCH_FIELD`. */
 export const SEARCH_ICON = "pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground-muted";

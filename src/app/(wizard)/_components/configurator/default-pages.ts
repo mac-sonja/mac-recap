@@ -206,3 +206,31 @@ export function applyDefaultPage(pages: readonly Page[], pageKey: string, defaul
   next.splice(at, 1, { ...first, ...keep }, ...extras);
   return { ok: true, pages: next, selection: { pageKey } };
 }
+
+/** Each default page list's pages by the key of the first page they build (built once per list). */
+const FIRST_KEYS = new WeakMap<readonly DefaultPage[], ReadonlyMap<string, DefaultPage>>();
+/** The shapes a page is probed with: the plainest first, then the fullest (a Risultati page builds only with rows or a testimonial). */
+const PROBE_SHAPES = [
+  { resultRows: 0, hasTestimonial: false },
+  { resultRows: MAX_RESULT_ROWS, hasTestimonial: true },
+];
+
+/**
+ * **Ripristina** (owner, 2026-12-02): the default page a page started as, by its own key
+ * (`ownKey`, without a file segment). It is the one whose first built page has that key (the
+ * Presentazione page `content` is "3 immagini"); undefined for a page added by hand (`p-…`)
+ * or one a template page brought along (Carosello's Sfida and Idea come back with their Intro).
+ */
+export function restorableAs(defaultPages: readonly DefaultPage[], ownKey: string): DefaultPage | undefined {
+  let byKey = FIRST_KEYS.get(defaultPages);
+  if (byKey === undefined) {
+    const found = new Map<string, DefaultPage>();
+    for (const dp of defaultPages) {
+      const first = PROBE_SHAPES.map((shape) => dp.build({ newId: throwawayIds(), texts: {}, images: [], ...shape })[0]).find((p) => p !== undefined);
+      if (first !== undefined && !found.has(first.pageKey)) found.set(first.pageKey, dp);
+    }
+    byKey = found;
+    FIRST_KEYS.set(defaultPages, byKey);
+  }
+  return byKey.get(ownKey);
+}

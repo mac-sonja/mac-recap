@@ -181,11 +181,11 @@ afterEach(() => {
 });
 
 describe("Configurator", () => {
-  it("shows the top bar: back, name, code, badge, formats, Salvato, undo, redo, Approva", () => {
+  it("shows the top bar: back, name, badge (no code, owner 2026-12-02), formats, Salvato, undo, redo, Approva", () => {
     setup();
     expect(screen.getByRole("link", { name: dict.configurator.back, hidden: true }).getAttribute("href")).toBe("/case-studies");
     expect(screen.getByText("Rebrand Lumen")).toBeTruthy();
-    expect(screen.getByText("LUM-2026-01")).toBeTruthy();
+    expect(screen.queryByText("LUM-2026-01")).toBeNull();
     const formatsGroup = screen.getByRole("group", { name: dict.configurator.formats.label, hidden: true });
     expect(within(formatsGroup).getAllByRole("button", { hidden: true }).map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
       ["Presentazione16:9", "true"],
@@ -199,10 +199,12 @@ describe("Configurator", () => {
     expect(screen.getByText(dict.configurator.narrowScreen)).toBeTruthy();
   });
 
-  it("draws Presentazione's pages grouped Intro, Output, Risultati and labelled {n} · {name}, between MAC's intro and outro", () => {
+  it("draws Presentazione's pages grouped Intro, Output, Risultati and labelled by number, between MAC's intro and outro", () => {
     setup();
     const text = canvas().textContent ?? "";
-    expect(text).toMatch(/Apertura MAC.*1 · MAC · Our projects.*Intro.*2 · Intro.*Output.*3 · Contenuti.*Risultati.*4 · Risultati e testimonial.*Chiusura MAC.*5 · MAC · Contatti/s);
+    expect(text).toMatch(/Apertura MAC.*1Pagina fissa di MAC\..*Intro.*2.*Output.*3.*Risultati.*4.*Chiusura MAC.*5Pagina fissa di MAC\./s);
+    // Owner, 2026-12-02: the labels show the number only, never the page's name.
+    expect(text).not.toContain("· Contenuti");
     expect(canvas().querySelectorAll(".mr-page")).toHaveLength(5);
   });
 
@@ -227,7 +229,10 @@ describe("Configurator", () => {
     expect(canvas().querySelector("[contenteditable]")).toBeNull();
     expect(canvas().querySelector("[data-selected], [data-frame]")).toBeNull();
     expect(brand[0]!.querySelector("[data-delete-page]")).toBeNull();
-    expect(canvas().querySelectorAll("[data-delete-page]")).toHaveLength(formats.presentazione_16_9.length);
+    // Every page of the case has Elimina, but its intro (owner, 2026-12-02).
+    expect([...canvas().querySelectorAll<HTMLElement>("[data-delete-page]")].map((b) => b.dataset.deletePage)).toEqual(
+      formats.presentazione_16_9.map((pg) => pg.pageKey).filter((key) => key !== "intro"),
+    );
     fireEvent.click(button(/Carosello/));
     expect(canvas().querySelector("[data-brand-page]")).toBeNull();
   });
@@ -278,7 +283,9 @@ describe("Configurator", () => {
     const page = formats.presentazione_16_9[2];
     const thumb = rightPanel().querySelector<HTMLElement>(`[data-thumb="${page.pageKey}"]`)!;
     // Numbered as on the canvas: MAC's intro is page 1.
-    expect(thumb.querySelector("small")?.textContent).toBe(`4 · ${page.name}`);
+    expect(thumb.querySelector("small")?.textContent).toBe("4");
+    // Read with its name: the number alone says little.
+    expect(thumb.textContent).toContain(fill(dict.configurator.canvas.pageName, { n: 4, name: page.name }));
     fireEvent.click(thumb);
     expect(thumb.getAttribute("aria-current")).toBe("true");
     expect(pageNode(page.pageKey).hasAttribute("data-selected")).toBe(true);
@@ -287,12 +294,11 @@ describe("Configurator", () => {
     expect(leftPanel().textContent?.startsWith(`${dict.configurator.crumbs.page}${page.name}`)).toBe(true);
   });
 
-  it("filters the thumbnails with Cerca", () => {
+  it("has no Cerca on Pagine, only on Media (owner, 2026-12-02)", () => {
     setup();
-    fireEvent.change(within(rightPanel()).getByRole("searchbox", { hidden: true }), { target: { value: "risultati" } });
-    expect([...rightPanel().querySelectorAll<HTMLElement>("[data-thumb]")].map((t) => t.dataset.thumb)).toEqual(["results"]);
-    fireEvent.change(within(rightPanel()).getByRole("searchbox", { hidden: true }), { target: { value: "zzz" } });
-    expect(rightPanel().textContent).toContain("Nessuna pagina per “zzz”.");
+    expect(within(rightPanel()).queryByRole("searchbox", { hidden: true })).toBeNull();
+    fireEvent.click(button(dict.configurator.tabs.media, rightPanel()));
+    expect(within(rightPanel()).getByRole("searchbox", { name: dict.configurator.search.mediaLabel, hidden: true })).toBeTruthy();
   });
 
   it("hides each panel from its own bar and reopens it from the canvas edge, moving focus", () => {
@@ -325,6 +331,7 @@ describe("Configurator", () => {
     setup();
     const page = formats.presentazione_16_9[0];
     fireEvent.click(pageNode(page.pageKey).querySelector(`[data-block-id="${page.blocks[0].blockId}"]`)!);
+    fireEvent.click(button(dict.configurator.tabs.media, rightPanel()));
     fireEvent.keyDown(within(rightPanel()).getByRole("searchbox", { hidden: true }), { key: "Escape" });
     expect(pageNode(page.pageKey).querySelector('[data-frame="block"]')).not.toBeNull();
   });
@@ -386,7 +393,9 @@ describe("Configurator", () => {
     vi.useFakeTimers();
     setup(false, formats, { editable: false });
     const panel = leftPanel();
-    for (const tool of ["Layout", "Pagine di default", "Elementi", "Sfondo", "Elimina pagina"]) expect(panel.textContent).toContain(tool);
+    for (const tool of ["Layout", "Elementi", "Sfondo", "Elimina pagina"]) expect(panel.textContent).toContain(tool);
+    // Owner, 2026-12-02: Pagine di default left the panel (Ripristina is on each page's label).
+    expect(panel.textContent).not.toContain("Pagine di default");
     expect(status().textContent).toBe("");
     const before = canvas().innerHTML;
     fireEvent.click(button(dict.configurator.tools.deletePage, panel));
@@ -447,7 +456,7 @@ describe("Configurator · Anteprima (Story 4.2b)", () => {
     const pages = [...canvas().querySelectorAll<HTMLElement>("[data-canvas-page]")];
     expect(pages.map((p) => p.dataset.canvasPage)).toEqual(formats.presentazione_16_9.map((p) => p.pageKey));
     for (const page of pages) expect(page.className).toContain("max-w-[1600px]");
-    expect(canvas().textContent).toMatch(/Apertura MAC.*1 · MAC · Our projects.*Intro.*2 · Intro.*Output.*3 · Contenuti.*Risultati.*4 · Risultati e testimonial.*Chiusura MAC/s);
+    expect(canvas().textContent).toMatch(/Apertura MAC.*1Pagina fissa di MAC\..*Intro.*2.*Output.*3.*Risultati.*4.*Chiusura MAC/s);
     expect(canvas().querySelector("[data-slideshow]")).toBeNull();
   });
 
@@ -690,6 +699,7 @@ describe("Configurator · Anteprima (Story 4.2b)", () => {
     setup();
     const page = formats.presentazione_16_9[0];
     fireEvent.click(pageNode(page.pageKey).querySelector(`[data-block-id="${page.blocks[0].blockId}"]`)!);
+    fireEvent.click(button(dict.configurator.tabs.media, rightPanel()));
     fireEvent.keyDown(within(rightPanel()).getByRole("searchbox", { hidden: true }), { key: "Escape" });
     expect(eye().getAttribute("aria-pressed")).toBe("false");
     expect(pageNode(page.pageKey).querySelector('[data-frame="block"]')).not.toBeNull();
@@ -1833,7 +1843,7 @@ describe("Configurator resize (Story 4.4b)", () => {
   });
 });
 
-describe("Configurator Pagine di default (Story 4.4c)", () => {
+describe("Configurator Ripristina (owner 2026-12-02, was Pagine di default, Story 4.4c)", () => {
   const draft = () =>
     buildTestDraft({
       images: [IMAGE],
@@ -1846,12 +1856,17 @@ describe("Configurator Pagine di default (Story 4.4c)", () => {
     });
   const TEXTS = testDraftTexts({ context: "Lumen non aveva una voce online.", solution: "" }, [IMAGE]);
   const pagesOf = (doc: ReturnType<typeof draft>) => Object.fromEntries(FORMAT_IDS.map((id) => [id, doc.formats[id]!.pages])) as Record<FormatId, Page[]>;
-  const tools = dict.configurator.tools;
-  const section = () => within(leftPanel()).getByRole("region", { name: tools.defaultPages, hidden: true });
-  const defaultButton = (name: string) => button(name, section());
+  const p = dict.configurator.pages;
+  const restoreOf = (pageKey: string) => canvas().querySelector<HTMLElement>(`[data-restore-page="${pageKey}"]`);
+  const restore = (pageKey: string) => fireEvent.click(restoreOf(pageKey)!);
   const pageKeys = () => [...canvas().querySelectorAll<HTMLElement>("[data-canvas-page]")].map((p) => p.dataset.canvasPage);
   const lastDoc = (onSave: ReturnType<typeof vi.fn<SaveFn>>) => onSave.mock.calls.at(-1)![0].doc;
   const carosello = () => fireEvent.click(button(/^Carosello/, screen.getByRole("group", { name: dict.configurator.formats.label, hidden: true })));
+  /** Presentazione with a Risultati page (the draft has neither rows nor a testimonial, so it starts without one). */
+  const withResults = (pages: Record<FormatId, Page[]>) => {
+    const content = pages.presentazione_16_9.find((pg) => pg.pageKey === "content")!;
+    return { ...pages, presentazione_16_9: [...pages.presentazione_16_9, { ...structuredClone(content), pageKey: "results", name: "Risultati e testimonial", section: "risultati" as const }] };
+  };
 
   async function settle() {
     await act(async () => {
@@ -1863,6 +1878,22 @@ describe("Configurator Pagine di default (Story 4.4c)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   });
 
+  it("shows Ripristina, left of Elimina, on the pages from a template page only; the intro has no Elimina", () => {
+    const doc = draft();
+    setup(false, pagesOf(doc), { generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
+    expect(pageKeys()).toEqual(["intro", "content"]);
+    for (const key of ["intro", "content"]) expect(restoreOf(key)?.textContent).toBe(p.restore);
+    expect(canvas().querySelector('[data-delete-page="intro"]')).toBeNull();
+    const content = restoreOf("content")!.parentElement!;
+    expect([...content.querySelectorAll("button")].map((b) => b.textContent)).toEqual([p.restore, p.deleteText]);
+    // A page added by hand has Elimina, and no Ripristina.
+    fireEvent.click(button(p.add, canvas()));
+    const added = pageKeys().find((key) => key !== "intro" && key !== "content")!;
+    expect(added).toMatch(/^p-/);
+    expect(restoreOf(added)).toBeNull();
+    expect(canvas().querySelector(`[data-delete-page="${added}"]`)).not.toBeNull();
+  });
+
   it("Carosello Intro brings back Sfida and Idea after the cover, in this format only, saved once; ⌘Z and ⇧⌘Z undo and redo it", async () => {
     const doc = draft();
     const pages = pagesOf(doc);
@@ -1870,11 +1901,13 @@ describe("Configurator Pagine di default (Story 4.4c)", () => {
     const onSave = vi.fn(savedOk);
     setup(false, pages, { onSave, generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
     carosello();
-    expect(section().textContent).not.toContain(dict.configurator.soon);
-    fireEvent.click(defaultButton("Intro"));
+    restore("intro");
+    expect(status().textContent).toBe(p.restored);
     expect(pageKeys()).toEqual(["intro", "intro-sfida", "intro-idea", "content", "closing"]);
     expect(pageNode("intro-sfida").textContent).toContain(TEXTS.challengeHead.text);
-    expect(leftPanel().textContent).toContain(dict.configurator.crumbs.page);
+    // Sfida and Idea come back with their Intro: they have no Ripristina of their own.
+    expect(restoreOf("intro-sfida")).toBeNull();
+    expect(pageNode("intro").hasAttribute("data-selected")).toBe(true);
     await settle();
     expect(onSave).toHaveBeenCalledTimes(1);
     const sent = lastDoc(onSave);
@@ -1889,7 +1922,7 @@ describe("Configurator Pagine di default (Story 4.4c)", () => {
     expect(pageKeys()).toEqual(["intro", "intro-sfida", "intro-idea", "content", "closing"]);
   });
 
-  it("puts the generated texts back on the selected page", async () => {
+  it("puts the generated texts back on the page", async () => {
     const doc = draft();
     const pages = pagesOf(doc);
     const edited = structuredClone(pages.presentazione_16_9);
@@ -1899,9 +1932,30 @@ describe("Configurator Pagine di default (Story 4.4c)", () => {
     pages.presentazione_16_9 = edited;
     setup(false, pages, { generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
     expect(pageNode("intro").textContent).toContain("Un titolo riscritto");
-    fireEvent.click(defaultButton("Intro"));
+    restore("intro");
     expect(pageNode("intro").textContent).not.toContain("Un titolo riscritto");
     expect(pageNode("intro").textContent).toContain(TEXTS.title.text);
+  });
+
+  it("lays the page `content` out again as 3 immagini, keeping its key, name and section, in one undo step", async () => {
+    const doc = draft();
+    const pages = pagesOf(doc);
+    const original = pages.presentazione_16_9.find((pg) => pg.pageKey === "content")!;
+    const emptied = { ...structuredClone(original), name: "La mia pagina", blocks: original.blocks.slice(0, 1) };
+    pages.presentazione_16_9 = pages.presentazione_16_9.map((pg) => (pg.pageKey === "content" ? emptied : pg));
+    const onSave = vi.fn(savedOk);
+    setup(false, pages, { onSave, generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
+    restore("content");
+    await settle();
+    const sent = lastDoc(onSave).formats.presentazione_16_9.pages as Page[];
+    const restored = sent.find((pg) => pg.pageKey === "content")!;
+    expect(restored.grid.layoutId).toBe("content_3");
+    expect(restored.blocks).toHaveLength(original.blocks.length);
+    expect({ name: restored.name, section: restored.section }).toEqual({ name: "La mia pagina", section: original.section });
+    expect(validateNewDocument(lastDoc(onSave))).toMatchObject({ ok: true });
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    await settle();
+    expect((lastDoc(onSave).formats.presentazione_16_9.pages as Page[]).find((pg) => pg.pageKey === "content")!.blocks).toHaveLength(1);
   });
 
   it("Risultati e testimonial takes the case's result rows", async () => {
@@ -1911,41 +1965,31 @@ describe("Configurator Pagine di default (Story 4.4c)", () => {
       { label: "richieste", value: "+38%" },
       { label: "visite", value: "2x" },
     ];
-    setup(false, pagesOf(doc), { onSave, generatedTexts: generatedTextsOf(doc), images: [IMAGE], values: { ...VALUES, case: { ...VALUES.case, results } } });
-    fireEvent.click(defaultButton("Risultati e testimonial"));
+    setup(false, withResults(pagesOf(doc)), { onSave, generatedTexts: generatedTextsOf(doc), images: [IMAGE], values: { ...VALUES, case: { ...VALUES.case, results } } });
+    restore("results");
     await settle();
-    const restored = JSON.stringify(lastDoc(onSave).formats.presentazione_16_9.pages[0]);
+    const restored = JSON.stringify((lastDoc(onSave).formats.presentazione_16_9.pages as Page[]).find((pg) => pg.pageKey === "results"));
     expect(restored.match(/"field":"resultValue"/g)).toHaveLength(2);
   });
 
-  it("Risultati e testimonial on a case with neither says so and changes nothing", async () => {
+  it("shows no Ripristina on a Risultati page of a case with neither rows nor a testimonial (it would lay out nothing)", () => {
     const doc = draft();
-    const onSave = vi.fn(savedOk);
-    setup(false, pagesOf(doc), { onSave, generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
-    fireEvent.click(defaultButton("Risultati e testimonial"));
-    expect(status().textContent).toBe(dict.configurator.edit.defaultEmpty);
-    await settle();
-    expect(onSave).not.toHaveBeenCalled();
+    setup(false, withResults(pagesOf(doc)), { generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
+    expect(restoreOf("results")).toBeNull();
+    expect(restoreOf("content")).not.toBeNull();
   });
 
-  it("when not editable, Pagine di default says it arrives soon and changes nothing", async () => {
+  it("shows no Ripristina when the case can't be edited, with no revision yet (Bozza di prova), or in Anteprima", () => {
     const doc = draft();
-    const onSave = vi.fn(savedOk);
-    setup(false, pagesOf(doc), { editable: false, onSave, generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
-    expect(section().textContent).toContain(dict.configurator.soon);
-    fireEvent.click(defaultButton("3 immagini"));
-    expect(status().textContent).toBe(`${tools.defaultPages} arriva presto.`);
-    await settle();
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it("with no revision yet (Bozza di prova), Pagine di default says it arrives soon and changes nothing", () => {
-    const doc = draft();
+    setup(false, pagesOf(doc), { editable: false, generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
+    expect(canvas().querySelector("[data-restore-page]")).toBeNull();
+    cleanup();
     setup(true, pagesOf(doc), { generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
-    const before = pageNode("intro").innerHTML;
-    fireEvent.click(defaultButton("Intro"));
-    expect(status().textContent).toBe(`${tools.defaultPages} arriva presto.`);
-    expect(pageNode("intro").innerHTML).toBe(before);
+    expect(canvas().querySelector("[data-restore-page]")).toBeNull();
+    cleanup();
+    setup(false, pagesOf(doc), { generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
+    fireEvent.click(button(dict.configurator.preview.enter));
+    expect(canvas().querySelector("[data-restore-page]")).toBeNull();
   });
 });
 
@@ -1998,7 +2042,7 @@ describe("Configurator Media tab (Story 4.5a)", () => {
     openMedia();
     fireEvent.click(button(dict.configurator.tabs.pages, rightPanel()));
     expect(rightPanel().querySelector("[data-thumb]")?.closest("[hidden]")).toBeNull();
-    expect(within(rightPanel()).getByLabelText(dict.configurator.search.label)).toBeTruthy();
+    expect(within(rightPanel()).queryByRole("searchbox", { hidden: true })).toBeNull();
   });
 
   it("says when the case has no images or videos yet", () => {
@@ -2873,7 +2917,7 @@ describe("Configurator pages (Story 4.13)", () => {
     expect(now[0]).toBe(keys[0]);
     expect(pageNode(now[1]!).hasAttribute("data-selected")).toBe(true);
     // Numbered after MAC's intro.
-    expect(canvas().textContent).toContain(fill(dict.configurator.canvas.pageLabel, { n: 3, name: p.newPage }));
+    expect(pageNode(now[1]!).previousElementSibling?.textContent).toContain(fill(dict.configurator.canvas.pageLabel, { n: 3 }));
     await settle();
     expect(savedKeys(onSave)).toHaveLength(keys.length + 1);
     expect(validateNewDocument(lastDoc(onSave))).toMatchObject({ ok: true });
@@ -2930,6 +2974,38 @@ describe("Configurator pages (Story 4.13)", () => {
     fireEvent.keyDown(document.body, { key: "z", metaKey: true });
     await settle();
     expect(savedKeys(onSave)).toEqual(keys);
+  });
+
+  it("the intro can't be deleted: no Elimina on its label, Elimina pagina inactive on it (owner, 2026-12-02)", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, formats, { onSave });
+    expect(formats.presentazione_16_9[0]!.pageKey).toBe("intro");
+    expect(canvas().querySelector('[data-delete-page="intro"]')).toBeNull();
+    fireEvent.click(pageNode("intro"));
+    const remove = button(dict.configurator.tools.deletePage, leftPanel());
+    expect(remove.getAttribute("aria-disabled")).toBe("true");
+    expect(remove.getAttribute("title")).toBe(p.introKept);
+    expect(document.getElementById(remove.getAttribute("aria-describedby")!)?.textContent).toBe(p.introKept);
+    fireEvent.click(remove);
+    await settle();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(pagesNow()).toEqual(formats.presentazione_16_9.map((pg) => pg.pageKey));
+  });
+
+  it("+ Nuova pagina at the foot of Pagine adds a page, as + Aggiungi pagina does", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, formats, { onSave });
+    const keys = formats.presentazione_16_9.map((pg) => pg.pageKey);
+    const side = button(p.addSide, rightPanel());
+    // After the last thumbnail.
+    expect(side.compareDocumentPosition(thumb(keys.at(-1)!)) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    fireEvent.click(side);
+    expect(pagesNow()).toHaveLength(keys.length + 1);
+    await settle();
+    expect(savedKeys(onSave)).toHaveLength(keys.length + 1);
+    cleanup();
+    setup(false, formats, { editable: false });
+    expect(within(rightPanel()).queryByRole("button", { name: p.addSide, hidden: true })).toBeNull();
   });
 
   it("a thumbnail dragged up lands before the target", async () => {
@@ -3379,7 +3455,7 @@ describe("Configurator on an approved case (Story 4.9)", () => {
     expect(updateButton()).not.toBeNull();
   });
 
-  it("Scarta asks first, then drops the copy and reads the case again", async () => {
+  it("Scarta asks first, then drops the copy and closes the configurator, as the back arrow (owner, 2026-12-02)", async () => {
     const { onDiscard, onUpdateApproved } = approved();
     addPage();
     await tick();
@@ -3390,7 +3466,8 @@ describe("Configurator on an approved case (Story 4.9)", () => {
     fireEvent.click(button(u.discardConfirm, dialog()!));
     await tick();
     expect(onDiscard).toHaveBeenCalledExactlyOnceWith({ caseId: CASE_ID, revisionId: COPY_ID, expectedHeadVersion: 8 });
-    expect(refresh).toHaveBeenCalled();
+    expect(push).toHaveBeenCalledExactlyOnceWith("/case-studies");
+    expect(refresh).not.toHaveBeenCalled();
     expect(onUpdateApproved).not.toHaveBeenCalled();
   });
 
@@ -3682,7 +3759,6 @@ describe("Configurator client and case fields", () => {
     await flush();
     expect(actions.updateCaseFields).toHaveBeenCalledExactlyOnceWith({ caseId: CASE_ID, year: 2025, businessLines: ["branding"] });
     expect(node(meta).textContent).toBe("Illuminazione · 2025");
-    expect(screen.getByText("LUM-2026-01")).toBeDefined();
   });
 
   it("a sector picked in the panel saves through updateClient with the client's other fields", async () => {

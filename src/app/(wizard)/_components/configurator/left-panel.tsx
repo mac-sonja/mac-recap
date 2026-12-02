@@ -7,13 +7,14 @@ import { ThemeSwitch } from "@/app/_components/theme-switch";
 import type { ThemeChoice } from "@/app/_lib/theme";
 import type { AnimationElement, AnimationId, Background, Block, DocumentElement, MediaFit, Page, TextGroupAlign } from "@/modules/generation";
 import type { ListedAsset } from "@/modules/material";
-import { defaultPages, layouts, textStyles, type DefaultPage, type FormatId, type Layout } from "@/modules/rendering";
+import { layouts, textStyles, type FormatId, type Layout } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { BACKGROUND_SWATCHES, NEW_BLOCK_COLOUR, parseBackground, shuffleChoices, swatchBackground } from "./page-editing";
 import { ASPECT, CHECKERBOARD, EYEBROW, ICON_BUTTON, PANEL_SECTION, SEG, SEG_BUTTON, SOON_ID } from "./styles";
 import type { TextSettings } from "./text-editing";
 import { GroupPanel, TextPanel } from "./text-panel";
+import { isIntroPage } from "./client-file";
 import { AnimationPanel } from "./animation-panel";
 import { MediaPanel } from "./media-panel";
 import { writeDrag, type CanvasDrag, type ElementKey } from "./canvas-drag";
@@ -59,8 +60,6 @@ export interface LeftPanelProps {
   onLayout: (layout: Layout) => void;
   /** **Mescola**: the page moves to the next layout with its number of blocks. */
   onShuffle: () => void;
-  /** A Pagine di default button (Story 4.4c). */
-  onDefaultPage: (defaultPage: DefaultPage) => void;
   /** A Sfondo swatch or typed colour: the selected block's background, else the page's. */
   onBackground: (background: Background) => void;
   /** Sfondo's field got something that isn't a colour. */
@@ -357,7 +356,6 @@ export function LeftPanel({
   onRemove,
   onLayout,
   onShuffle,
-  onDefaultPage,
   onBackground,
   onBadColour,
   onSoon,
@@ -379,6 +377,9 @@ export function LeftPanel({
   const t = it.configurator.tools;
   const soon = (tool: string) => () => onSoon(tool);
   const inactive = { "aria-disabled": true, "aria-describedby": SOON_ID, title: it.configurator.soon } as const;
+  // Where the page can't be edited at all, the button says it comes soon, as every tool does.
+  const introKept = editable && page !== undefined && isIntroPage(page.pageKey);
+  const introKeptId = useId();
   const background = block !== undefined ? block.background : page?.background;
   /** Where Sfondo's Immagine was pressed on a colour background: the grid shows there until a colour is set or the selection moves. */
   const target = `${formatId}:${page?.pageKey ?? ""}:${block?.blockId ?? ""}`;
@@ -489,26 +490,6 @@ export function LeftPanel({
                 </button>
               )}
             </section>
-
-            <section className={PANEL_SECTION} aria-label={t.defaultPages}>
-              {heading(t.defaultPages)}
-              <div className="grid grid-cols-2 gap-1.5">
-                {defaultPages(formatId, template).map((dp) => (
-                  <button
-                    key={dp.key}
-                    type="button"
-                    {...(editable ? {} : inactive)}
-                    onClick={editable ? () => onDefaultPage(dp) : soon(t.defaultPages)}
-                    className={cn(
-                      "min-h-9 rounded-md bg-surface-raised px-2.5 py-1.5 text-left font-label text-[12.5px] leading-tight text-foreground shadow-card",
-                      editable ? cn("hover:bg-surface-hover", PRESSABLE) : "cursor-default",
-                    )}
-                  >
-                    {dp.name}
-                  </button>
-                ))}
-              </div>
-            </section>
           </>
         )}
 
@@ -601,14 +582,20 @@ export function LeftPanel({
             </section>
 
             <section className={PANEL_SECTION}>
+              {/* The intro stays (owner, 2026-12-02): on it the button is inactive and says why. */}
               <button
                 type="button"
-                {...(editable ? {} : inactive)}
-                onClick={editable ? onDeletePage : soon(t.deletePage)}
-                className={cn(SECONDARY_ACTION, "h-7 w-full text-[12.5px]", !editable && "cursor-default aria-disabled:opacity-60")}
+                {...(introKept ? { "aria-disabled": true, "aria-describedby": introKeptId, title: it.configurator.pages.introKept } : editable ? {} : inactive)}
+                onClick={introKept ? undefined : editable ? onDeletePage : soon(t.deletePage)}
+                className={cn(SECONDARY_ACTION, "h-7 w-full text-[12.5px]", (!editable || introKept) && "cursor-default aria-disabled:opacity-60")}
               >
                 {t.deletePage}
               </button>
+              {introKept && (
+                <span id={introKeptId} hidden>
+                  {it.configurator.pages.introKept}
+                </span>
+              )}
             </section>
           </>
         )}

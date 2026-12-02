@@ -171,6 +171,8 @@ export const it = {
       barButton: "Elimina bozza",
       /** The button bottom left of an approved case's page (Owner and Amministratore). */
       approvedButton: "Elimina",
+      /** The button at the foot of a Da approvare case's configurator (owner, 2026-12-02). */
+      inReviewButton: "Scarta case",
       /** `{name}` is the case name (the Case list row). */
       title: "Eliminare {name}?",
       /** In an opened draft, whose name may be mid-edit. */
@@ -1332,13 +1334,15 @@ export const it = {
     },
     canvas: {
       label: "Pagine",
-      /** Above each page: its number and name. */
-      pageLabel: "{n} · {name}",
+      /** Above each page and under each Pagine thumbnail: its number only (owner, 2026-12-02). */
+      pageLabel: "{n}",
+      /** Read with each page's label and thumbnail: its number and name. */
+      pageName: "Pagina {n}, {name}",
       empty: "Nessuna pagina in questo formato.",
       /** MAC's own pages around every Presentazione: shown here, never edited (a collection may change their title). */
       brandIntro: "Apertura MAC",
       brandOutro: "Chiusura MAC",
-      brandNote: "Pagina fissa di MAC: il titolo si cambia solo in una raccolta.",
+      brandNote: "Pagina fissa di MAC.",
       brandOutroNote: "Pagina fissa di MAC.",
       /** Read on a MAC page: `{name}` the page. */
       brandPage: "{name}, pagina fissa di MAC",
@@ -1440,7 +1444,6 @@ export const it = {
       layout: "Layout",
       /** A layout thumbnail's accessible name. */
       layoutOption: "Layout {name}",
-      defaultPages: "Pagine di default",
       elements: "Elementi",
       background: "Sfondo",
       backgroundOf: "Sfondo · {what}",
@@ -1572,7 +1575,7 @@ export const it = {
     /** The Elementi list, in the mockup's order. */
     elements: {
       block: "Blocco",
-      group: "Testi",
+      group: "Blocco testi",
       title: "Titolo",
       text: "Testo",
       number: "Numero",
@@ -1585,7 +1588,7 @@ export const it = {
     /** A selected element's name, keyed by element type (a text shows its style's name). */
     elementTypes: {
       text: "Testo",
-      text_group: "Testi",
+      text_group: "Blocco testi",
       row: "Riga",
       image: "Immagine",
       video: "Video",
@@ -1599,9 +1602,8 @@ export const it = {
       pages: "Pagine",
       media: "Media",
     },
+    /** On the Media tab only (owner, 2026-12-02). */
     search: {
-      label: "Cerca tra le pagine",
-      /** On the Media tab. */
       mediaLabel: "Cerca tra i media",
       placeholder: "Cerca",
     },
@@ -1661,6 +1663,17 @@ export const it = {
       deleted: "Pagina eliminata. ⌘Z per annullare.",
       /** The bin on a page's label; `{n}` is its number. */
       deleteLabel: "Elimina la pagina {n}",
+      /** Beside the bin on a page's label (owner, 2026-12-02). */
+      deleteText: "Elimina",
+      /** Left of Elimina on a page from a template page: lays it out again as that page, with the generated texts. */
+      restore: "Ripristina",
+      /** `{n}` is the page's number. */
+      restoreLabel: "Ripristina la pagina {n}",
+      restored: "Pagina ripristinata. ⌘Z per annullare.",
+      /** At the foot of the right panel's Pagine list: does what + Aggiungi pagina does. */
+      addSide: "+ Nuova pagina",
+      /** Why the intro has no bin and Elimina pagina is inactive on it. */
+      introKept: "L’intro non si può eliminare.",
       /** `{n}` is the most pages a format holds. */
       formatFull: "Questo formato ha già {n} pagine.",
     },
@@ -1693,7 +1706,6 @@ export const it = {
       grid: "Anteprime",
       list: "Elenco",
     },
-    noMatch: "Nessuna pagina per “{query}”.",
     /**
      * Anteprima (Story 4.2b, C37): the top bar's eye, the Carosello and Video slideshow
      * and, on Video, Instagram's interface drawn over the page (C34).
