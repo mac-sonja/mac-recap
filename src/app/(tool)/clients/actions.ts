@@ -6,6 +6,7 @@ import * as caseStudy from "@/modules/case-study";
 import * as jobs from "@/modules/jobs";
 import * as material from "@/modules/material";
 import { kickAiJobs } from "@/server/ai-jobs";
+import { kickPhotoJobs } from "@/server/photo-jobs";
 import type {
   Client,
   ClientIntroStart,
@@ -192,6 +193,7 @@ export async function confirmClientMaterialUpload(input: unknown): Promise<Actio
   const confirmed = await caseStudy.confirmClientMaterialUpload(actor.value, input);
   if (!confirmed.ok) return failure(confirmed.error);
   await material.enqueueClientRenditions(confirmed.value, actor.value.id);
+  if (confirmed.value.kind === "image") kickPhotoJobs();
   return confirmed;
 }
 

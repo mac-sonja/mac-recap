@@ -134,6 +134,10 @@ beforeEach(() => {
   vi.mocked(caseStudyModule.setClientCaseOrder).mockResolvedValue(ok({ clientId: "c", caseIds: [] }));
   // Duplica reads whether the copy kept its post (AD-10 amended: only a new post kicks the AI run).
   vi.mocked(collectionModule.duplicateCollection).mockResolvedValue(ok({ collectionId: "c", version: 1, postCopied: true }));
+  // Upload confirmations and listings read the file's kind (photo previews on Vercel: only an image kicks the inline run).
+  vi.mocked(materialModule.confirmUpload).mockResolvedValue(ok({ kind: "document" }) as never);
+  vi.mocked(materialModule.listAssets).mockResolvedValue(ok([]) as never);
+  vi.mocked(caseStudyModule.confirmClientMaterialUpload).mockResolvedValue(ok({ kind: "document" }) as never);
 });
 
 describe("permission suite through the real actor resolver (Stories 6.4, 6.5)", () => {

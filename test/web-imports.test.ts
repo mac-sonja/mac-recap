@@ -18,20 +18,31 @@ const AI_JOBS_ENTRY = "src/server/ai-jobs.ts";
 const AI_JOBS_IMPORT = "@/server/ai-jobs";
 /** What the AI entry may reach of the worker-only code: the generation worker entry and its AI and document adapters. */
 const AI_WRITING = /^src\/modules\/generation\/(worker\.ts$|adapters\/(anthropic|documents)\/)/;
+/** Photo previews on Vercel (2026-12-02): the web app's one entry into image renditions, with sharp. */
+const PHOTO_JOBS_ENTRY = "src/server/photo-jobs.ts";
+const PHOTO_JOBS_IMPORT = "@/server/photo-jobs";
+/** What the photo entry may reach of the worker-only code: the material photo entry and its sharp adapter. */
+const PHOTOS = /^src\/modules\/material\/(photo-worker\.ts$|adapters\/sharp\/)/;
+/** Both inline-job entries, left external to check everything else in web code. */
+const INLINE_ENTRIES = [AI_JOBS_IMPORT, PHOTO_JOBS_IMPORT];
 
 describe("web code never imports worker-only packages (AD-10)", () => {
-  it("holds for src/app, src/proxy.ts and src/instrumentation*.ts, apart from the AI jobs entry", async () => {
+  it("holds for src/app, src/proxy.ts and src/instrumentation*.ts, apart from the inline jobs entries", async () => {
     for (const file of TOP_LEVEL_ENTRIES) expect(existsSync(`${root}${file}`), file).toBe(true);
     const entries = webEntries();
     expect(entries.filter((e) => e.includes("/src/app/")).length).toBeGreaterThan(10);
-    const found = await forbiddenImports(root, entries, { external: [AI_JOBS_IMPORT] });
+    const found = await forbiddenImports(root, entries, { external: INLINE_ENTRIES });
     expect(found, found.map((f) => `${f.importer} imports ${f.path}`).join("\n")).toEqual([]);
   });
 
-  it("through the AI jobs entry, web code reaches the Anthropic SDK from its adapter only: no sharp, Playwright or processes", async () => {
+  it("through the inline jobs entries, web code reaches the Anthropic SDK and sharp from their adapters only: no Playwright or processes", async () => {
     const found = await forbiddenImports(root, webEntries());
     expect(found.length).toBeGreaterThan(0);
-    expect(found.filter((f) => !(/^@anthropic-ai\/sdk(\/|$)/.test(f.path) && f.importer.startsWith("src/modules/generation/adapters/anthropic/")))).toEqual([]);
+    const allowed = (f: { path: string; importer: string }) =>
+      (/^@anthropic-ai\/sdk(\/|$)/.test(f.path) && f.importer.startsWith("src/modules/generation/adapters/anthropic/")) ||
+      (/^sharp(\/|$)/.test(f.path) && f.importer.startsWith("src/modules/material/adapters/sharp/"));
+    expect(found.filter((f) => !allowed(f))).toEqual([]);
+    expect(found.some((f) => f.path === "sharp")).toBe(true);
   });
 });
 
@@ -39,13 +50,14 @@ describe("worker-only module entries (Story 3.2)", () => {
   /** A module's worker entry and the adapters only it uses (sharp, ffmpeg; Story 3.6: Anthropic, document text). */
   const WORKER_ONLY = /^src\/modules\/[^/]+\/(worker\.ts$|adapters\/(sharp|ffmpeg|anthropic|documents|playwright|fonts)\/)/;
 
-  it("no web entry reaches src/modules/*/worker.ts or the sharp/ffmpeg adapters, apart from the AI jobs entry", async () => {
-    const reached = await reachedSources(root, webEntries(), { external: [AI_JOBS_IMPORT] });
+  it("no web entry reaches src/modules/*/worker.ts or the sharp/ffmpeg adapters, apart from the inline jobs entries", async () => {
+    const reached = await reachedSources(root, webEntries(), { external: INLINE_ENTRIES });
     expect(reached).toContain("src/modules/material/index.ts");
     // Story 3.3: the document schema and the format registry are pure and safe for web code.
     expect(reached).toContain("src/modules/generation/index.ts");
     expect(reached).toContain("src/modules/rendering/index.ts");
     expect(reached.filter((file) => WORKER_ONLY.test(file))).toEqual([]);
+    expect(reached).not.toContain("src/modules/material/photo-worker.ts");
   });
 
   it("the AI jobs entry reaches the generation worker entry and its AI and document adapters only (AD-10 amended)", async () => {
@@ -53,11 +65,24 @@ describe("worker-only module entries (Story 3.2)", () => {
     expect(reached).toContain(AI_JOBS_ENTRY);
     expect(reached).toContain("src/modules/generation/worker.ts");
     expect(reached).toContain("src/modules/generation/adapters/anthropic/narrative-generator.ts");
-    expect(reached.filter((file) => WORKER_ONLY.test(file) && !AI_WRITING.test(file))).toEqual([]);
+    expect(reached.filter((file) => WORKER_ONLY.test(file) && !AI_WRITING.test(file) && !PHOTOS.test(file))).toEqual([]);
     expect(reached).not.toContain("src/modules/material/worker.ts");
     expect(reached).not.toContain("src/modules/rendering/worker.ts");
     // One web-side entry only: nothing else imports the generation worker entry.
     expect(await importersOf(root, webEntries(), "src/modules/generation/worker.ts")).toEqual([AI_JOBS_ENTRY]);
+  });
+
+  it("the photo jobs entry reaches the material photo entry and sharp only: never ffmpeg, the worker entries or Playwright", async () => {
+    const reached = await reachedSources(root, webEntries());
+    expect(reached).toContain(PHOTO_JOBS_ENTRY);
+    expect(reached).toContain("src/modules/material/photo-worker.ts");
+    expect(reached).toContain("src/modules/material/adapters/sharp/image-processor.ts");
+    expect(reached).not.toContain("src/modules/material/adapters/ffmpeg/video-processor.ts");
+    expect(await importersOf(root, webEntries(), "src/modules/material/photo-worker.ts")).toEqual([PHOTO_JOBS_ENTRY]);
+    const source = readFileSync(`${root}${PHOTO_JOBS_ENTRY}`, "utf8");
+    expect(source).toContain("photoRenditionHandler()");
+    expect(source).toContain("runImageRenditionJobsOnce");
+    expect(source).not.toMatch(/generateHandler|exportHandler|renditionHandler\(|modules\/(material|rendering|generation)\/worker"/);
   });
 
   it("the AI jobs entry wires the generate handler only: never rendition or export", () => {

@@ -291,8 +291,13 @@ queue, lease, retries and handler as the worker, one job at a time, at most one 
 server instance, starting no job after 180 s. A job still running at 280 s is stopped and
 released before the route's 300 s limit (`maxDuration = 300`), attempt given back, so the
 next refresh runs it again. Without the key nothing runs inline and the jobs wait for a worker.
-A worker can run alongside: each job is claimed once. `rendition` and `export` jobs still
-need the worker.
+A worker can run alongside: each job is claimed once.
+
+Photo previews run inline the same way, with or without the key: after an image is
+uploaded, while the material step or the configurator waits on a preview, and on each
+load of a configurator, the web app makes pending image renditions with sharp. It claims
+through `jobs_claim_image_renditions()`, which never returns a video's job. Video
+renditions (ffmpeg) and `export` jobs still need the worker.
 
 What Vercel needs: `ANTHROPIC_API_KEY` in the project's Production environment, and
 Fluid compute on (for `maxDuration = 300`). Without the key nothing runs inline.

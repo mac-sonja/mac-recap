@@ -10,6 +10,8 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TEST_ACTOR_ID } from "../helpers/db-actor";
+import { createTestClient } from "../helpers/db-clients";
 
 const REQUIRED = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_DB_URL"] as const;
 const missing = REQUIRED.filter((name) => !process.env[name]);
@@ -134,7 +136,7 @@ describe("migration", () => {
         where n.nspname = 'public' and p.proname like 'jobs\\_%'
         order by p.proname`,
     );
-    expect(fns.map((f) => f.proname)).toEqual(["jobs_claim", "jobs_enqueue", "jobs_fail", "jobs_finish", "jobs_release", "jobs_renew"]);
+    expect(fns.map((f) => f.proname)).toEqual(["jobs_claim", "jobs_claim_image_renditions", "jobs_enqueue", "jobs_fail", "jobs_finish", "jobs_release", "jobs_renew"]);
     for (const f of fns) {
       expect(f, f.proname).toMatchObject({ definer: true, config: ['search_path=""'], service_role: true, anon: false, authenticated: false });
     }
@@ -322,6 +324,84 @@ describe("jobs_claim", () => {
       expect((await claim(c, ["rendition"])).map((j) => j.id)).not.toContain(job.id);
       expect((await jobById(c, job.id)).status).toBe("running");
     });
+  });
+});
+
+describe("jobs_claim_image_renditions (photo previews on Vercel)", () => {
+  const claimImages = (c: pg.ClientBase) => c.query<JobRow>("select * from public.jobs_claim_image_renditions()").then((r) => r.rows);
+
+  /** A client, a case and its assets of `kinds`, plus client files of `mimes`, inside the transaction. */
+  async function seed(c: pg.ClientBase, kinds: string[], mimes: string[]) {
+    const client = await createTestClient(c, TEST_ACTOR_ID);
+    const { rows } = await c.query<{ id: string }>(
+      "insert into public.case_study (name, client_id, number, code, year, locale, created_by) values ('Foto', $1, 9999, 'ZZZ-1', 2026, 'it', $2) returning id",
+      [client.id, TEST_ACTOR_ID],
+    );
+    const caseId = rows[0].id;
+    const assets: string[] = [];
+    for (const kind of kinds) {
+      const id = randomUUID();
+      const type = kind === "image" ? "image/png" : kind === "video" ? "video/mp4" : "application/pdf";
+      await c.query("select public.create_asset($1, $2, $3, 'f', $4, 10, $5, $6)", [id, caseId, kind, type, `cases/${caseId}/assets/${id}/original`, TEST_ACTOR_ID]);
+      assets.push(id);
+    }
+    const files: string[] = [];
+    for (const [i, mime] of mimes.entries()) {
+      const { rows: file } = await c.query<{ id: string }>(
+        "insert into public.client_asset (client_id, position, path, file_name, mime_type, size_bytes, width, height, created_by) values ($1, $2, $3, 'f', $4, 1, $5, $5, $6) returning id",
+        // An image carries its pixel size (client_asset_dimensions_check); other files none.
+        [client.id, i + 1, `clients/${client.id}/files/${randomUUID()}`, mime, mime.startsWith("image/") ? 10 : null, TEST_ACTOR_ID],
+      );
+      files.push(file[0].id);
+    }
+    return { assets, files };
+  }
+
+  it("claims a case image's and a client image's job, never a video's, a document's or another kind", async () => {
+    await inRolledBackTx(async (c) => {
+      const { assets, files } = await seed(c, ["video", "image", "document"], ["video/mp4", "image/jpeg"]);
+      const [video, image, document] = assets;
+      const [clientVideo, clientImage] = files;
+      // The video's job is the oldest: the plain claim would take it first.
+      const videoJob = await insertJob(c, { subject_id: video, created_at: "1999-01-01T00:00:00Z" });
+      const clientVideoJob = await insertJob(c, { subject_id: clientVideo, created_at: "1999-01-02T00:00:00Z" });
+      const documentJob = await insertJob(c, { subject_id: document });
+      const generateJob = await insertJob(c, { kind: "generate", subject_id: image });
+      const imageJob = await insertJob(c, { subject_id: image });
+      const clientImageJob = await insertJob(c, { subject_id: clientImage });
+      const ours = new Set([videoJob, clientVideoJob, documentJob, generateJob, imageJob, clientImageJob].map((j) => j.id));
+
+      const claimed: string[] = [];
+      for (let i = 0; i < 20; i++) {
+        const next = await claimImages(c);
+        if (next.length === 0) break;
+        expect(next[0]).toMatchObject({ kind: "rendition", status: "running", attempts: 1 });
+        if (ours.has(next[0].id)) claimed.push(next[0].id);
+      }
+      expect(claimed.sort()).toEqual([imageJob.id, clientImageJob.id].sort());
+      expect(await lockedFor(c, imageJob.id, "10 minutes")).toBe(true);
+      for (const left of [videoJob, clientVideoJob, documentJob, generateJob]) {
+        expect(await jobById(c, left.id)).toMatchObject({ status: "queued", attempts: 0 });
+      }
+      // The plain claim still hands the video's job to the worker.
+      expect((await claim(c, ["rendition"])).map((j) => j.id)).toEqual([videoJob.id]);
+    });
+  });
+
+  it("fails an expired image job that used its last attempt (LEASE_EXPIRED), as jobs_claim does", async () => {
+    await inRolledBackTx(async (c) => {
+      const { assets } = await seed(c, ["image"], []);
+      const job = await insertJob(c, { subject_id: assets[0], status: "running", attempts: 3, locked_until: OLD });
+      const claimed = await claimImages(c);
+      expect(claimed[0]).toMatchObject({ id: job.id, status: "failed", error: { code: "LEASE_EXPIRED" } });
+    });
+  });
+
+  it("is callable by service_role only", async () => {
+    for (const role of ["anon", "authenticated"]) {
+      await expect(inRolledBackTx((c) => claimImages(c), role)).rejects.toMatchObject({ code: "42501" });
+    }
+    await expect(inRolledBackTx((c) => claimImages(c), "service_role")).resolves.toBeDefined();
   });
 });
 

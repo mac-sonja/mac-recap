@@ -164,3 +164,24 @@ export function createSupabaseJobRepository(
     },
   };
 }
+
+/**
+ * The job repository with `claim` narrowed to `jobs_claim_image_renditions`: only
+ * `rendition` jobs of images (case or client files), never a video's (photo previews
+ * on Vercel, 2026-12-02). Everything else is the plain repository.
+ */
+export function createSupabaseImageRenditionJobRepository(
+  client: () => ReturnType<typeof createSupabaseAdminClient> = createSupabaseAdminClient,
+): JobRepository {
+  return {
+    ...createSupabaseJobRepository(client),
+    async claim() {
+      const { data, error } = await client().rpc("jobs_claim_image_renditions");
+      if (error) {
+        log.error(`jobs_claim_image_renditions failed: ${error.code}`);
+        return lookupFailed("claim an image rendition job");
+      }
+      return oneOrNone(data, { what: "claim" });
+    },
+  };
+}

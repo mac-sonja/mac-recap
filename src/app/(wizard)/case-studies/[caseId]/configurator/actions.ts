@@ -2,6 +2,7 @@
 
 import { failure, type ActionResult } from "@/app/_lib/action-result";
 import { authorize, getActor } from "@/modules/access";
+import { kickPhotoJobs } from "@/server/photo-jobs";
 import * as caseStudy from "@/modules/case-study";
 import * as material from "@/modules/material";
 import type { CaseResultsSaved, CaseTestimonialSaved } from "@/modules/material";
@@ -198,6 +199,7 @@ export async function getRenderAssets(input: unknown): Promise<ActionResult<Reco
   }
   const listed = await material.listAssets({ caseId });
   if (!listed.ok) return failure(listed.error);
+  if (listed.value.some((asset) => asset.kind === "image" && asset.thumbnailPending === true)) kickPhotoJobs();
   const wanted = new Set(assetIds.map((id) => id.toLowerCase()));
   const files = listed.value.filter((asset) => isMedia(asset) && wanted.has(asset.id.toLowerCase()));
   const read = (assetId: string, spec: string) => material.getRendition(assetId, spec);

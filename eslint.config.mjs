@@ -60,6 +60,12 @@ const MODULE_INTERNALS_BUT_GENERATION_WORKER = {
   regex: "^@/modules/(?!generation/worker$)[^/]+/.+",
   message: "Import a module only through its public index `@/modules/<module>`; only the generation worker entry `@/modules/generation/worker` is allowed here (AD-10).",
 };
+// Photo previews on Vercel (2026-12-02): src/server/photo-jobs.ts may also import the material
+// module's photo entry (sharp only, no ffmpeg). Nothing else in web code.
+const MODULE_INTERNALS_BUT_PHOTO_WORKER = {
+  regex: "^@/modules/(?!material/photo-worker$)[^/]+/.+",
+  message: "Import a module only through its public index `@/modules/<module>`; only the photo entry `@/modules/material/photo-worker` is allowed here (AD-10).",
+};
 const WORKER_ENTRY = {
   regex: "^(@/modules/[^/]+/|\\./)worker$",
   message: "A module's worker entry (`worker.ts`) is imported only by src/worker (AD-10).",
@@ -184,6 +190,14 @@ const AI_JOBS = [
   RELATIVE_INTO_MODULES,
   ALIAS_DOTDOT,
 ];
+const PHOTO_JOBS = [
+  VENDOR_SDK,
+  RESERVED_INTEGRATION,
+  DB_TYPES,
+  MODULE_INTERNALS_BUT_PHOTO_WORKER,
+  RELATIVE_INTO_MODULES,
+  ALIAS_DOTDOT,
+];
 const WORKER = [
   VENDOR_SDK,
   RESERVED_INTEGRATION,
@@ -239,6 +253,9 @@ export default defineConfig(
 
   // The web app's AI jobs entry (AD-10 amended): the same, plus the generation worker entry only.
   layer(["src/server/ai-jobs.ts"], AI_JOBS),
+
+  // The web app's photo jobs entry (AD-10 amended): the same, plus the material photo entry only.
+  layer(["src/server/photo-jobs.ts"], PHOTO_JOBS),
 
   // Worker entry: the same, plus each module's worker-only entry (`@/modules/<module>/worker`).
   layer([`src/worker/${SOURCE}`], WORKER),

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSupabaseJobRepository } from "./job-repository";
+import { createSupabaseImageRenditionJobRepository, createSupabaseJobRepository } from "./job-repository";
 
 const ID = "aaaaaaaa-0000-4000-8000-000000000001";
 const SUBJECT = "bbbbbbbb-0000-4000-8000-000000000001";
@@ -78,6 +78,34 @@ describe("claim", () => {
     const result = await stub({ data: [row({ status: "paused" })], error: null }).repo.claim(["rendition"]);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("JOB_INVALID");
+  });
+});
+
+describe("image rendition claim (photo previews on Vercel)", () => {
+  function imageStub(rpcResponse: { data: unknown; error: unknown }) {
+    const rpc = vi.fn(async () => rpcResponse);
+    const factory = (() => ({ rpc })) as unknown as Parameters<typeof createSupabaseImageRenditionJobRepository>[0];
+    return { repo: createSupabaseImageRenditionJobRepository(factory), rpc };
+  }
+
+  it("claims through jobs_claim_image_renditions, whatever kinds it is given", async () => {
+    const { repo, rpc } = imageStub({ data: [row()], error: null });
+    expect(await repo.claim(["rendition"])).toEqual({ ok: true, value: domain });
+    expect(rpc).toHaveBeenCalledWith("jobs_claim_image_renditions");
+    expect(rpc).not.toHaveBeenCalledWith("jobs_claim", expect.anything());
+  });
+
+  it("is null when no image job is claimable, JOB_LOOKUP_FAILED on a database error", async () => {
+    expect(await imageStub({ data: [], error: null }).repo.claim(["rendition"])).toEqual({ ok: true, value: null });
+    const failed = await imageStub({ data: null, error: { code: "08006", message: "down" } }).repo.claim(["rendition"]);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) expect(failed.error.code).toBe("JOB_LOOKUP_FAILED");
+  });
+
+  it("keeps the plain repository's lease calls", async () => {
+    const { repo, rpc } = imageStub({ data: true, error: null });
+    expect(await repo.finish({ id: ID, attempts: 1 })).toEqual({ ok: true, value: true });
+    expect(rpc).toHaveBeenCalledWith("jobs_finish", { p_id: ID, p_attempts: 1 });
   });
 });
 

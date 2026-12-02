@@ -9,6 +9,7 @@ import { generateInputHash } from "@/modules/generation";
 import * as jobs from "@/modules/jobs";
 import * as material from "@/modules/material";
 import { kickAiJobs } from "@/server/ai-jobs";
+import { kickPhotoJobs } from "@/server/photo-jobs";
 import type {
   Asset,
   CaseResultsSaved,
@@ -126,7 +127,10 @@ export async function confirmAssetUpload(input: unknown): Promise<ActionResult<A
   const decision = authorize(actor.value, "upload");
   if (!decision.ok) return failure(decision.error);
   const confirmed = await material.confirmUpload(actor.value, input);
-  return confirmed.ok ? confirmed : failure(confirmed.error);
+  if (!confirmed.ok) return failure(confirmed.error);
+  // An image's previews are made right away on Vercel (no always-on worker).
+  if (confirmed.value.kind === "image") kickPhotoJobs();
+  return confirmed;
 }
 
 /**
@@ -142,7 +146,10 @@ export async function listAssets(input: unknown): Promise<ActionResult<ListedAss
   const decision = authorize(actor.value, "upload");
   if (!decision.ok) return failure(decision.error);
   const listed = await material.listAssets(input);
-  return listed.ok ? listed : failure(listed.error);
+  if (!listed.ok) return failure(listed.error);
+  // The material step polls this while a preview is pending: each poll may pick it up.
+  if (listed.value.some((asset) => asset.kind === "image" && asset.thumbnailPending === true)) kickPhotoJobs();
+  return listed;
 }
 
 /** Removes (soft-deletes) one asset: `{ caseId, assetId }`. 404 `NOT_FOUND` when unknown or already removed. */
