@@ -19,7 +19,8 @@ export const envSchema = z.object({
   // stay private, prod sets neither. An empty value counts as unset.
   BASIC_AUTH_USER: optionalNonEmpty,
   BASIC_AUTH_PASSWORD: optionalNonEmpty,
-  // The AI narrative (Story 3.6), worker only. Unset: generate writes the marked test text.
+  // The AI narrative (Story 3.6). Unset: the worker's generate writes the marked test text and
+  // the web app runs no AI writing inline (src/server/ai-jobs.ts, AD-10 amended 2026-12-02).
   ANTHROPIC_API_KEY: optionalNonEmpty,
   NODE_ENV: z.string().optional(),
 });

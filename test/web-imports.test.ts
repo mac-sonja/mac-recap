@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { FORBIDDEN_IN_WEB, forbiddenImports, reachedSources, sourceFiles } from "./helpers/web-imports";
+import { FORBIDDEN_IN_WEB, forbiddenImports, importersOf, reachedSources, sourceFiles } from "./helpers/web-imports";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const fixtures = "test/fixtures/web-imports";
@@ -13,13 +13,25 @@ function webEntries(): string[] {
   return [...sourceFiles(`${root}src/app`), ...TOP_LEVEL_ENTRIES.map((f) => `${root}${f}`)];
 }
 
+/** AD-10 amended (2026-12-02): the web app's one entry into AI writing, run inline on Vercel. */
+const AI_JOBS_ENTRY = "src/server/ai-jobs.ts";
+const AI_JOBS_IMPORT = "@/server/ai-jobs";
+/** What the AI entry may reach of the worker-only code: the generation worker entry and its AI and document adapters. */
+const AI_WRITING = /^src\/modules\/generation\/(worker\.ts$|adapters\/(anthropic|documents)\/)/;
+
 describe("web code never imports worker-only packages (AD-10)", () => {
-  it("holds for src/app, src/proxy.ts and src/instrumentation*.ts", async () => {
+  it("holds for src/app, src/proxy.ts and src/instrumentation*.ts, apart from the AI jobs entry", async () => {
     for (const file of TOP_LEVEL_ENTRIES) expect(existsSync(`${root}${file}`), file).toBe(true);
     const entries = webEntries();
     expect(entries.filter((e) => e.includes("/src/app/")).length).toBeGreaterThan(10);
-    const found = await forbiddenImports(root, entries);
+    const found = await forbiddenImports(root, entries, { external: [AI_JOBS_IMPORT] });
     expect(found, found.map((f) => `${f.importer} imports ${f.path}`).join("\n")).toEqual([]);
+  });
+
+  it("through the AI jobs entry, web code reaches the Anthropic SDK from its adapter only: no sharp, Playwright or processes", async () => {
+    const found = await forbiddenImports(root, webEntries());
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.filter((f) => !(/^@anthropic-ai\/sdk(\/|$)/.test(f.path) && f.importer.startsWith("src/modules/generation/adapters/anthropic/")))).toEqual([]);
   });
 });
 
@@ -27,13 +39,31 @@ describe("worker-only module entries (Story 3.2)", () => {
   /** A module's worker entry and the adapters only it uses (sharp, ffmpeg; Story 3.6: Anthropic, document text). */
   const WORKER_ONLY = /^src\/modules\/[^/]+\/(worker\.ts$|adapters\/(sharp|ffmpeg|anthropic|documents|playwright|fonts)\/)/;
 
-  it("no web entry reaches src/modules/*/worker.ts or the sharp/ffmpeg adapters", async () => {
-    const reached = await reachedSources(root, webEntries());
+  it("no web entry reaches src/modules/*/worker.ts or the sharp/ffmpeg adapters, apart from the AI jobs entry", async () => {
+    const reached = await reachedSources(root, webEntries(), { external: [AI_JOBS_IMPORT] });
     expect(reached).toContain("src/modules/material/index.ts");
     // Story 3.3: the document schema and the format registry are pure and safe for web code.
     expect(reached).toContain("src/modules/generation/index.ts");
     expect(reached).toContain("src/modules/rendering/index.ts");
     expect(reached.filter((file) => WORKER_ONLY.test(file))).toEqual([]);
+  });
+
+  it("the AI jobs entry reaches the generation worker entry and its AI and document adapters only (AD-10 amended)", async () => {
+    const reached = await reachedSources(root, webEntries());
+    expect(reached).toContain(AI_JOBS_ENTRY);
+    expect(reached).toContain("src/modules/generation/worker.ts");
+    expect(reached).toContain("src/modules/generation/adapters/anthropic/narrative-generator.ts");
+    expect(reached.filter((file) => WORKER_ONLY.test(file) && !AI_WRITING.test(file))).toEqual([]);
+    expect(reached).not.toContain("src/modules/material/worker.ts");
+    expect(reached).not.toContain("src/modules/rendering/worker.ts");
+    // One web-side entry only: nothing else imports the generation worker entry.
+    expect(await importersOf(root, webEntries(), "src/modules/generation/worker.ts")).toEqual([AI_JOBS_ENTRY]);
+  });
+
+  it("the AI jobs entry wires the generate handler only: never rendition or export", () => {
+    const source = readFileSync(`${root}${AI_JOBS_ENTRY}`, "utf8");
+    expect(source).toContain("generateHandler()");
+    expect(source).not.toMatch(/renditionHandler|exportHandler|modules\/(material|rendering)\/worker/);
   });
 
   it("the worker entry does reach them, with sharp and child_process (positive control)", async () => {

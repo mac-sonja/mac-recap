@@ -8,6 +8,9 @@ import { log } from "@/shared/log";
 import { CollectionsTable, type CollectionRow } from "./_components/collections-table";
 import { approvedCandidates } from "./_lib/candidates";
 
+/** AI writing runs in the background of this page's actions (AD-10 amended): up to 300 s. */
+export const maxDuration = 300;
+
 /**
  * The Raccolte list (Story 5.10a; laid out like Case history, owner 2026-12-01): every collection,
  * for every role (`manage collections`; admin included), newest update first, each with its

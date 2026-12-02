@@ -17,6 +17,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/app/_lib/surface", () => ({ requireSurface: (action: string) => requireSurface(action) }));
 vi.mock("@/modules/case-study", () => ({ list: (scope: ListScope) => list(scope) }));
+const kickAiJobs = vi.hoisted(() => vi.fn());
+vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
 
 const { default: CaseStudiesPage } = await import("./page");
 const { default: Loading } = await import("./loading");
@@ -52,12 +54,23 @@ const renderPage = async () => renderToStaticMarkup(await CaseStudiesPage());
 beforeEach(() => {
   requireSurface.mockReset();
   list.mockReset();
+  kickAiJobs.mockReset();
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe("CaseStudiesPage", () => {
+  it("runs pending AI writing on each render while a case is generating, and not otherwise (AD-10 amended)", async () => {
+    requireSurface.mockResolvedValue(shell("owner_designer"));
+    list.mockResolvedValue(ok([caseStudy({})]));
+    await renderPage();
+    expect(kickAiJobs).not.toHaveBeenCalled();
+    list.mockResolvedValue(ok([caseStudy({}), caseStudy({ id: "aaaaaaaa-0000-4000-8000-000000000002", status: "generating" })]));
+    await renderPage();
+    expect(kickAiJobs).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the Tabella / Libreria switch to an owner/designer, Tabella current (Story 5.1)", async () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     list.mockResolvedValue(ok([caseStudy({})]));

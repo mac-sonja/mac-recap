@@ -8,6 +8,7 @@ import type { CaseStudy } from "@/modules/case-study";
 import { generateInputHash } from "@/modules/generation";
 import * as jobs from "@/modules/jobs";
 import * as material from "@/modules/material";
+import { kickAiJobs } from "@/server/ai-jobs";
 import type {
   Asset,
   CaseResultsSaved,
@@ -268,11 +269,16 @@ export async function generateCaseStudy(input: unknown): Promise<ActionResult<{ 
   if (!enqueued.ok) return failure(enqueued.error);
 
   const moved = await caseStudy.transition(found.value.id, "generate", actor.value);
-  if (moved.ok) return { ok: true, value: { jobId: enqueued.value.id } };
+  if (moved.ok) {
+    // No always-on worker on Vercel: the web app writes the draft after the response (AD-10 amended).
+    kickAiJobs();
+    return { ok: true, value: { jobId: enqueued.value.id } };
+  }
   // A double click: the other press already moved the case and the job it returned is still live.
   if (moved.error.code === "INVALID_TRANSITION" || moved.error.code === "STALE_STATUS") {
     const again = await caseStudy.get(found.value.id);
     if (again.ok && again.value.status === "generating" && ["queued", "running"].includes(enqueued.value.status)) {
+      kickAiJobs();
       return { ok: true, value: { jobId: enqueued.value.id } };
     }
   }

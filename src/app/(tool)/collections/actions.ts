@@ -3,6 +3,7 @@
 import { failure, type ActionResult } from "@/app/_lib/action-result";
 import { authorize, getActor } from "@/modules/access";
 import * as collection from "@/modules/collection";
+import { kickAiJobs } from "@/server/ai-jobs";
 
 // Story 5.10a: collections from the library and the Raccolte list. Every role may manage every
 // collection (`manage collections`, owner 2026-11-10); each action resolves the actor and
@@ -20,7 +21,10 @@ export async function createCollection(input: unknown): Promise<ActionResult<col
   const decision = authorize(actor.value, "manage collections");
   if (!decision.ok) return failure(decision.error);
   const created = await collection.createCollection(actor.value, input);
-  return created.ok ? { ok: true, value: created.value } : failure(created.error);
+  if (!created.ok) return failure(created.error);
+  // Its summary post is written by the web app after the response (AD-10 amended).
+  kickAiJobs();
+  return { ok: true, value: created.value };
 }
 
 /**
@@ -62,5 +66,8 @@ export async function duplicateCollection(input: unknown): Promise<ActionResult<
   const decision = authorize(actor.value, "manage collections");
   if (!decision.ok) return failure(decision.error);
   const copied = await collection.duplicateCollection(actor.value, input);
-  return copied.ok ? { ok: true, value: copied.value } : failure(copied.error);
+  if (!copied.ok) return failure(copied.error);
+  // A copy without its post gets a new one, written after the response (AD-10 amended).
+  if (!copied.value.postCopied) kickAiJobs();
+  return { ok: true, value: copied.value };
 }

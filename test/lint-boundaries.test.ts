@@ -52,6 +52,23 @@ describe("module boundaries (I/O matrix)", () => {
       expect(await ruleIds(file, `import "@/modules/material/worker";\n`)).toContain("no-restricted-imports");
     });
 
+    // AD-10 amended (2026-12-02): AI writing runs inline on Vercel through one web entry.
+    it("src/server/ai-jobs.ts may import the generation worker entry, statically or dynamically", async () => {
+      expect(await ruleIds("src/server/ai-jobs.ts", `import "@/modules/generation/worker";\n`)).toEqual([]);
+      expect(await ruleIds("src/server/ai-jobs.ts", `export const m = import("@/modules/generation/worker");\n`)).toEqual([]);
+    });
+
+    it.each([
+      ["src/server/ai-jobs.ts", "@/modules/material/worker"],
+      ["src/server/ai-jobs.ts", "@/modules/rendering/worker"],
+      ["src/server/ai-jobs.ts", "@/modules/generation/adapters/anthropic/narrative-generator"],
+      ["src/server/ai-jobs.ts", "@anthropic-ai/sdk"],
+      ["src/server/other.ts", "@/modules/generation/worker"],
+      ["src/app/x.ts", "@/modules/generation/worker"],
+    ])("%s importing %s fails", async (file, path) => {
+      expect(await ruleIds(file, `import "${path}";\n`)).toContain("no-restricted-imports");
+    });
+
     it.each([
       ["src/modules/material/index.ts", "@/modules/material/worker"],
       ["src/modules/material/index.ts", "./worker"],

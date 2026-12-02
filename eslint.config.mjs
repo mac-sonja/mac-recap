@@ -54,6 +54,12 @@ const MODULE_INTERNALS_BUT_WORKER = {
   regex: "^@/modules/[^/]+/(?!worker$).+",
   message: "Import a module only through its public index `@/modules/<module>`, or its worker entry `@/modules/<module>/worker` (AD-1).",
 };
+// AD-10 amended (2026-12-02): src/server/ai-jobs.ts, the web app's one entry for running AI
+// writing inline on Vercel, may also import the generation worker entry. Nothing else in web code.
+const MODULE_INTERNALS_BUT_GENERATION_WORKER = {
+  regex: "^@/modules/(?!generation/worker$)[^/]+/.+",
+  message: "Import a module only through its public index `@/modules/<module>`; only the generation worker entry `@/modules/generation/worker` is allowed here (AD-10).",
+};
 const WORKER_ENTRY = {
   regex: "^(@/modules/[^/]+/|\\./)worker$",
   message: "A module's worker entry (`worker.ts`) is imported only by src/worker (AD-10).",
@@ -170,6 +176,14 @@ const APP = [
   RELATIVE_INTO_MODULES,
   ALIAS_DOTDOT,
 ];
+const AI_JOBS = [
+  VENDOR_SDK,
+  RESERVED_INTEGRATION,
+  DB_TYPES,
+  MODULE_INTERNALS_BUT_GENERATION_WORKER,
+  RELATIVE_INTO_MODULES,
+  ALIAS_DOTDOT,
+];
 const WORKER = [
   VENDOR_SDK,
   RESERVED_INTEGRATION,
@@ -222,6 +236,9 @@ export default defineConfig(
   layer([`src/app/${SOURCE}`, `src/*.{ts,tsx}`], OUTSIDE_MODULES),
   // Server actions may also use a module's server entry (`@/modules/<module>/server`).
   layer([`src/app/**/actions.ts`, `src/app/**/*-actions.ts`], APP),
+
+  // The web app's AI jobs entry (AD-10 amended): the same, plus the generation worker entry only.
+  layer(["src/server/ai-jobs.ts"], AI_JOBS),
 
   // Worker entry: the same, plus each module's worker-only entry (`@/modules/<module>/worker`).
   layer([`src/worker/${SOURCE}`], WORKER),

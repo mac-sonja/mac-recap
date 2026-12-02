@@ -64,6 +64,8 @@ vi.mock("@/modules/case-study", () => ({
 
 vi.mock("@/modules/material", () => ({ enqueueClientRenditions }));
 vi.mock("@/modules/jobs", () => ({ enqueue: enqueueJob }));
+const kickAiJobs = vi.hoisted(() => vi.fn());
+vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
 
 const actions = await import("./actions");
 const {
@@ -176,6 +178,17 @@ describe("client actions", () => {
     const input = { clientId: LUMEN.id };
     expect(await startClientIntro(input)).toEqual({ ok: true, value: started });
     expect(startIntroUseCase).toHaveBeenCalledExactlyOnceWith(actor("owner_designer"), input, enqueueJob);
+  });
+
+  it("startClientIntro kicks the inline AI run after a success only (AD-10 amended)", async () => {
+    getActor.mockResolvedValue(ok(actor("owner_designer")));
+    kickAiJobs.mockClear();
+    startIntroUseCase.mockResolvedValue(ok({ outcome: "started", introId: ASSET_ID, jobId: LOGO_ID }));
+    await startClientIntro({ clientId: LUMEN.id });
+    expect(kickAiJobs).toHaveBeenCalledTimes(1);
+    startIntroUseCase.mockResolvedValue(err({ code: "NO_CLIENT_IMAGES", message: "m" }));
+    await startClientIntro({ clientId: LUMEN.id });
+    expect(kickAiJobs).toHaveBeenCalledTimes(1);
   });
 
   it("startClientIntro maps NO_CLIENT_IMAGES to 409", async () => {

@@ -1,6 +1,8 @@
-// Worker-only entry of the generation module (Story 3.7). Only src/worker imports
-// this file (AD-10; test/web-imports.test.ts); index.ts never imports it. It wires
-// Story 3.6's narrative generator, the only importer path of the Anthropic SDK.
+// Worker entry of the generation module (Story 3.7). Only src/worker and, since AD-10 was
+// amended on 2026-12-02, src/server/ai-jobs.ts (the web app's one entry for running
+// `generate` jobs inline on Vercel) import this file (test/web-imports.test.ts); index.ts
+// never imports it. It wires Story 3.6's narrative generator, the only importer path of the
+// Anthropic SDK.
 import { randomUUID } from "node:crypto";
 import { getSystemActor } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";

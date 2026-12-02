@@ -8,6 +8,7 @@ import { requireSurface } from "@/app/_lib/surface";
 import { authorize, can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import { formatDateTime } from "@/shared/i18n/format";
+import { kickAiJobs } from "@/server/ai-jobs";
 import { fill, it } from "@/shared/i18n/it";
 import { CaseStudiesTable } from "../../case-studies/_components/case-studies-table";
 import type { CaseStudyRow } from "../../case-studies/_components/filter-sort";
@@ -20,6 +21,9 @@ import { EditClientButton } from "../_components/edit-client-button";
 import { LogoTile } from "../_components/logo-tile";
 import { clientLimits, clientMaterialLimits } from "../_lib/client-limits";
 import { CLIENTS_SURFACE, clientsAccess } from "../_lib/clients-surface";
+
+/** AI writing runs in the background of this page's requests and actions (AD-10 amended): up to 300 s. */
+export const maxDuration = 300;
 
 export interface ClientPageProps {
   params: Promise<{ clientId: string }>;
@@ -79,6 +83,9 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
   // The sector labels (the pill here and the panel's Settore) come from the shared list.
   const sectors = await caseStudy.listClientSectors();
   if (!sectors.ok) throw new Error(`Client sectors could not be listed: ${sectors.error.code}`);
+
+  // While the intro or a case is generating the page refreshes; each refresh also runs pending AI writing.
+  if (intro.value?.status === "generating" || listed.value.some((c) => c.status === "generating")) kickAiJobs();
 
   // Read-only, approved cases only (the list is already scoped; this keeps it so).
   const cases = readOnly ? listed.value.filter((c) => c.status === "approved") : listed.value;

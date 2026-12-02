@@ -30,6 +30,9 @@ import {
   type SearchParams,
 } from "./_lib/library-data";
 
+/** AI writing runs in the background of this page's actions (AD-10 amended): up to 300 s. */
+export const maxDuration = 300;
+
 /** The library lists approved cases only, for every role: the `list cases` scope it asks for. */
 const APPROVED: ListScope = { status: "approved" };
 

@@ -5,6 +5,7 @@ import { authorize, getActor } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import * as jobs from "@/modules/jobs";
 import * as material from "@/modules/material";
+import { kickAiJobs } from "@/server/ai-jobs";
 import type {
   Client,
   ClientIntroStart,
@@ -239,5 +240,8 @@ export async function startClientIntro(input: unknown): Promise<ActionResult<Cli
   const decision = authorize(actor.value, "manage clients");
   if (!decision.ok) return failure(decision.error);
   const started = await caseStudy.startClientIntro(actor.value, input, jobs.enqueue);
-  return started.ok ? started : failure(started.error);
+  if (!started.ok) return failure(started.error);
+  // A queued intro is written by the web app after the response (AD-10 amended).
+  kickAiJobs();
+  return started;
 }

@@ -6,6 +6,7 @@ import { authorize, can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import * as jobs from "@/modules/jobs";
 import * as material from "@/modules/material";
+import { kickAiJobs } from "@/server/ai-jobs";
 import { currentYear } from "@/shared/i18n/format";
 import { CaseDetailsStep } from "../../_components/case-details-step";
 import { GenerateStep } from "../../_components/generate-step";
@@ -13,6 +14,9 @@ import { GeneratingScreen } from "../../_components/generating-screen";
 import { MaterialStep } from "../../_components/material-step";
 import { NewCaseDialog } from "../../_components/new-case-dialog";
 import { WizardFrame } from "../../_components/wizard-frame";
+
+/** AI writing runs in the background of this page's requests and actions (AD-10 amended): up to 300 s. */
+export const maxDuration = 300;
 
 export interface NewCaseStudyPageProps {
   searchParams: Promise<{ caseId?: string | string[]; step?: string | string[]; clientId?: string | string[] }>;
@@ -69,6 +73,8 @@ export default async function NewCaseStudyPage({ searchParams }: NewCaseStudyPag
   const wizardCase = { id, code, name, status, clientName: client.name };
   // A generating case waits here; the screen refreshes itself until the case leaves `generating`.
   if (status === "generating") {
+    // Each refresh also runs any pending AI writing (a retry, or a run cut off), after the response.
+    kickAiJobs();
     return (
       <WizardFrame caseStudy={wizardCase} current={3}>
         <GeneratingScreen />

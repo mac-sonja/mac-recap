@@ -5,6 +5,7 @@ import { authorize, getActor } from "@/modules/access";
 import * as collection from "@/modules/collection";
 import * as rendering from "@/modules/rendering/server";
 import type { ExportTicket } from "@/modules/rendering/server";
+import { kickAiJobs } from "@/server/ai-jobs";
 
 // Story 5.10a: one collection's Pagine panel and top bar; 5.11a: its own text edits, hidden
 // pages and page orders. Every change is a compare-and-set on
@@ -148,7 +149,10 @@ export async function regenerateCollectionPost(input: unknown): Promise<ActionRe
   const decision = authorize(actor.value, "manage collections");
   if (!decision.ok) return failure(decision.error);
   const done = await collection.requestCollectionPost(actor.value, input);
-  return done.ok ? { ok: true, value: done.value } : failure(done.error);
+  if (!done.ok) return failure(done.error);
+  // The post is written by the web app after the response (AD-10 amended).
+  kickAiJobs();
+  return { ok: true, value: done.value };
 }
 
 /**

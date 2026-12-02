@@ -223,6 +223,7 @@ UI labels follow whichever OP 8 option is chosen. `[ASSUMPTION]` Interim, from E
   - A job's result is accepted only if its `targetRevisionId` or head check still holds (AD-17).
   - Web requests never call the LLM, Chromium or ffmpeg.
   - The UI reads job outcomes through `jobs.getJobsFor(subjectId)` and the lifecycle through case status. Export failures never change case status.
+  - **Amended 2026-12-02 (AI writing on Vercel).** The hosted web app has no always-on worker, so it runs `generate` jobs itself: `src/server/ai-jobs.ts`, the one web-side entry allowed to reach `generation/worker.ts`, its `anthropic` and `documents` adapters and `@anthropic-ai/sdk`, claims `generate` jobs only, as the `system` actor, through `jobs.runJobsOnce` (the worker loop's own per-job path: lease renewal, retry with backoff, `job_failed`, `onPermanentFailure`). It runs in Next.js `after()` right after a `generate` job is queued and on each server render of a page showing a subject being generated, only with `ANTHROPIC_API_KEY` set, one run per server instance, starting no job after 240 s (`maxDuration = 300`). The worker keeps running alongside (claims are atomic). `rendition` and `export` never run in the web app; sharp, ffmpeg, Playwright, fonts and the `material`/`rendering` worker entries stay out of web code.
 
 ### AD-11 — Authorization through one policy seam with fixed role permissions
 

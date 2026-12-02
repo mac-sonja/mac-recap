@@ -6,9 +6,13 @@ import * as caseStudy from "@/modules/case-study";
 import { PageHeader } from "@/app/_components/page-header";
 import { it } from "@/shared/i18n/it";
 import { formatDateTime } from "@/shared/i18n/format";
+import { kickAiJobs } from "@/server/ai-jobs";
 import { CaseStudiesTable } from "./_components/case-studies-table";
 import { CaseViewsToggle } from "./_components/case-views-toggle";
 import { parseStatusFilter, type CaseStudyRow } from "./_components/filter-sort";
+
+/** AI writing runs in the background of this page's requests and actions (AD-10 amended): up to 300 s. */
+export const maxDuration = 300;
 
 /**
  * The Case studies table. The scope comes from the `list cases` policy (every
@@ -37,6 +41,8 @@ export default async function CaseStudiesPage({
 
   const listed = await caseStudy.list(scope);
   if (!listed.ok) throw new Error(`Case studies could not be listed: ${listed.error.code}`);
+  // While a case is generating the table refreshes; each refresh also runs pending AI writing.
+  if (listed.value.some((c) => c.status === "generating")) kickAiJobs();
 
   const rows: CaseStudyRow[] = listed.value.map((c) => ({
     id: c.id,
