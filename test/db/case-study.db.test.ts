@@ -638,11 +638,12 @@ describe("listActivity (the Dashboard's Attività)", () => {
     const { recordEvent, listActivity } = await loadCaseStudy();
     await recordEvent(actor, { caseId: created.id, type: "asset_uploaded", data: { assetId: "a1" } });
     await recordEvent(actor, { caseId: created.id, type: "asset_favourited", data: { assetId: "a1" } });
+    await recordEvent(actor, { caseId: created.id, type: "transition", data: { event: "submit" } });
     const result = await listActivity({});
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const mine = result.value.filter((e) => e.case.id === created.id);
-    expect(mine.map((e) => e.type)).toEqual(["asset_uploaded", "case_created"]);
+    expect(mine.map((e) => e.type)).toEqual(["transition", "case_created"]);
     expect(mine[0]).toMatchObject({ actorName: TEST_ACTOR_NAME, case: { name: "Activity case", code: created.code, status: "draft" } });
     // An approved-only scope (account/sales/social) never sees a draft's events.
     const approvedOnly = await listActivity({ status: "approved" });
@@ -664,7 +665,7 @@ describe("listCaseActivity (the approved case page's Attività)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.every((e) => e.case.id === created.id)).toBe(true);
-    expect(result.value.map((e) => e.type)).toEqual(["transition", "asset_uploaded", "case_created"]);
+    expect(result.value.map((e) => e.type)).toEqual(["transition", "case_created"]);
     expect(result.value[0]).toMatchObject({ actorName: TEST_ACTOR_NAME, data: { event: "approve" }, case: { name: "One case's activity" } });
   });
 
