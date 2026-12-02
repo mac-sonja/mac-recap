@@ -1081,7 +1081,7 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "jobs_claim_image_renditions":
-{ Args: never; Returns: {
+{ Args: Record<PropertyKey, never>; Returns: {
               "attempts": number,
 "created_at": string,
 "error": Json | null,

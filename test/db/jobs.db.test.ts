@@ -136,7 +136,7 @@ describe("migration", () => {
         where n.nspname = 'public' and p.proname like 'jobs\\_%'
         order by p.proname`,
     );
-    expect(fns.map((f) => f.proname)).toEqual(["jobs_claim", "jobs_enqueue", "jobs_fail", "jobs_finish", "jobs_release", "jobs_renew"]);
+    expect(fns.map((f) => f.proname)).toEqual(["jobs_claim", "jobs_claim_image_renditions", "jobs_enqueue", "jobs_fail", "jobs_finish", "jobs_release", "jobs_renew"]);
     for (const f of fns) {
       expect(f, f.proname).toMatchObject({ definer: true, config: ['search_path=""'], service_role: true, anon: false, authenticated: false });
     }
@@ -348,8 +348,9 @@ describe("jobs_claim_image_renditions (photo previews on Vercel)", () => {
     const files: string[] = [];
     for (const [i, mime] of mimes.entries()) {
       const { rows: file } = await c.query<{ id: string }>(
-        "insert into public.client_asset (client_id, position, path, file_name, mime_type, size_bytes, created_by) values ($1, $2, $3, 'f', $4, 1, $5) returning id",
-        [client.id, i + 1, `clients/${client.id}/files/${randomUUID()}`, mime, TEST_ACTOR_ID],
+        "insert into public.client_asset (client_id, position, path, file_name, mime_type, size_bytes, width, height, created_by) values ($1, $2, $3, 'f', $4, 1, $5, $5, $6) returning id",
+        // An image carries its pixel size (client_asset_dimensions_check); other files none.
+        [client.id, i + 1, `clients/${client.id}/files/${randomUUID()}`, mime, mime.startsWith("image/") ? 10 : null, TEST_ACTOR_ID],
       );
       files.push(file[0].id);
     }
