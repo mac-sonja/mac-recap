@@ -187,7 +187,7 @@ describe("LibraryPage", () => {
     expect(requireSurface).toHaveBeenCalledWith("list cases", { status: "approved" });
     expect(list).toHaveBeenCalledExactlyOnceWith({ status: "approved" });
     expect(cardIds(html)).toEqual([idOf(1)]);
-    expect(html).toMatch(/<h1[^>]*>Libreria<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>Galleria<\/h1>/);
     // No status badge or filter, no Share or Export on cards; no selection bar until a card is picked.
     expect(html).not.toContain("data-status=");
     expect(html).not.toContain("Approvato");
@@ -220,7 +220,7 @@ describe("LibraryPage", () => {
     list.mockResolvedValue(ok(Array.from({ length: 30 }, (_, i) => listedCase(i + 1))));
     const first = await render();
     expect(cardIds(first)).toEqual(Array.from({ length: 24 }, (_, i) => idOf(30 - i)));
-    expect(first).toContain('aria-label="Pagine della libreria"');
+    expect(first).toContain('aria-label="Pagine della galleria"');
     expect(first).toMatch(/<a href="\/library\?pagina=2" aria-label="Pagina 2"/);
     expect(first).toMatch(/aria-label="Pagina 1" aria-current="page"/);
     const second = await render({ pagina: "2" });
@@ -366,12 +366,12 @@ describe("LibraryPage", () => {
     expect(html).not.toMatch(/<a [^>]*href="\/library/);
   });
 
-  it("shows the Tabella / Libreria switch to an owner/designer, and none to account/sales/social", async () => {
+  it("shows the Tabella / Galleria switch to an owner/designer, and none to account/sales/social", async () => {
     requireSurface.mockResolvedValue(shellFor("owner_designer"));
     const owner = await render();
     expect(owner).toContain('aria-label="Vista"');
     expect(owner).toMatch(/<a href="\/case-studies"[^>]*>Tabella<\/a>/);
-    expect(owner).toMatch(/<a href="\/library" aria-current="page"[^>]*>Libreria<\/a>/);
+    expect(owner).toMatch(/<a href="\/library" aria-current="page"[^>]*>Galleria<\/a>/);
     // The owner sees the same approved-only list.
     expect(list).toHaveBeenCalledWith({ status: "approved" });
     requireSurface.mockResolvedValue(shellFor("account_sales_social"));

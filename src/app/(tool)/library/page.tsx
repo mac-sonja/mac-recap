@@ -105,7 +105,7 @@ function Selectable({ on, options, cases, children }: { on: boolean; options: Se
 
 /**
  * The library of approved cases (Story 5.1): the account/sales/social landing, and the
- * owner/designer's **Libreria** view (with the Tabella / Libreria switch). A role that may not
+ * owner/designer's **Galleria** view (with the Tabella / Galleria switch). A role that may not
  * list approved cases goes to its landing. Lists the approved cases only (the `list cases`
  * scope `{ status: "approved" }`), newest approval first, as cards of 24 per page. Search
  * (the table's rules), the Cliente and Anno facets and the page come from the address and

@@ -16,7 +16,7 @@ export interface CreateCollectionDialogProps {
   onClose: () => void;
   /**
    * Where the cases come from: every approved case, which step 1's tags filter (Raccolte); or
-   * the cases already picked, in the order they were picked (Libreria, Clienti).
+   * the cases already picked, in the order they were picked (Galleria, Clienti).
    */
   source: CreateSource;
   options: TagOptions;

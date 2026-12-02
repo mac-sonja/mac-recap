@@ -60,7 +60,7 @@ describe("ToolLayout", () => {
     expect(html).toContain("content");
   });
 
-  it("shows account/sales/social (Editor) Libreria and Clienti, but not Nuova case or Case (Story 5.9b)", async () => {
+  it("shows account/sales/social (Editor) Galleria and Clienti, but not Nuova case or Case (Story 5.9b)", async () => {
     getActor.mockResolvedValue(ok(actor("account_sales_social")));
     const html = await renderLayout();
     expect(html).not.toContain("Nuova case");
@@ -70,7 +70,7 @@ describe("ToolLayout", () => {
     expect(html).toContain("Editor");
   });
 
-  it("shows the admin every owner page plus Organizzazione, and Libreria only to account/sales/social", async () => {
+  it("shows the admin every owner page plus Organizzazione, and Galleria only to account/sales/social", async () => {
     getActor.mockResolvedValue(ok(actor("admin")));
     const admin = await renderLayout();
     expect(admin).toContain("Nuova case history");

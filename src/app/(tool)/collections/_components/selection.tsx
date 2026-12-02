@@ -1,12 +1,50 @@
 "use client";
 
 import { Check } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
+import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
+import { ITEMS_MAX } from "./collection-fields";
 
 /**
- * The bar a selection mode shows once something is ticked (Libreria, Clienti): how many, an
+ * Cases ticked for a new collection, in the order they were ticked (Galleria, Case history table).
+ * A tick past what a collection holds adds nothing and sets `full`, which the bar says.
+ */
+export function usePickedCases() {
+  const [ids, setIds] = useState<readonly string[]>([]);
+  const [full, setFull] = useState(false);
+  const toggle = (id: string) => {
+    if (ids.includes(id)) {
+      setIds(ids.filter((x) => x !== id));
+      setFull(false);
+    } else if (ids.length >= ITEMS_MAX) setFull(true);
+    else setIds([...ids, id]);
+  };
+  const clear = () => {
+    setIds([]);
+    setFull(false);
+  };
+  return { ids, full, toggle, clear };
+}
+
+/** The bar for picked cases: "{n} selezionate", the too-many note, **Annulla selezione** and **Crea raccolta**. */
+export function PickedCasesBar({ count, full, onClear, onCreate }: { count: number; full: boolean; onClear: () => void; onCreate: () => void }) {
+  const copy = it.library.select;
+  return (
+    <SelectionBar
+      count={count === 1 ? copy.countOne : fill(copy.count, { n: count })}
+      note={full && <span className="ml-3 font-normal text-danger">{fill(copy.tooMany, { max: ITEMS_MAX })}</span>}
+      clearLabel={copy.clear}
+      createLabel={copy.create}
+      onClear={onClear}
+      onCreate={onCreate}
+    />
+  );
+}
+
+/**
+ * The bar a selection mode shows once something is ticked (Galleria, Case history, Clienti): how many, an
  * optional note, **Annulla selezione** and **Crea raccolta**.
  */
 export function SelectionBar({
@@ -73,6 +111,37 @@ export function SelectBox({
     >
       <input type="checkbox" {...data} checked={checked} onChange={onChange} aria-label={label} className="peer sr-only" />
       <Check aria-hidden="true" className={cn("size-4 text-primary-foreground", !checked && "opacity-0")} strokeWidth={2.5} />
+    </label>
+  );
+}
+
+/**
+ * A table row's tick box, in its own first cell: hidden until the row is hovered (the row has
+ * `group`), shown while ticked, focused or `shown` (something is already ticked).
+ */
+export function RowSelectBox({
+  checked,
+  onChange,
+  label,
+  shown,
+  data,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+  shown: boolean;
+  data?: Record<`data-${string}`, string>;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex size-5 cursor-pointer items-center justify-center rounded-[5px] bg-surface-control shadow-control transition-[opacity,background-color] duration-150",
+        "has-[:focus-visible]:opacity-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring",
+        checked ? "bg-primary opacity-100 hover:bg-primary-hover" : shown ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+      )}
+    >
+      <input type="checkbox" {...data} checked={checked} onChange={onChange} aria-label={label} className="peer sr-only" />
+      <Check aria-hidden="true" className={cn("size-3.5 text-primary-foreground", !checked && "opacity-0")} strokeWidth={2.75} />
     </label>
   );
 }

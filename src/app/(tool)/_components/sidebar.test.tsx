@@ -72,7 +72,7 @@ describe("Sidebar", () => {
     expect(html.indexOf('href="/organization"')).toBeGreaterThan(html.indexOf('href="/clients"'));
   });
 
-  it("shows Libreria only when asked (account/sales/social)", () => {
+  it("shows Galleria only when asked (account/sales/social)", () => {
     expect(render({ showNewCaseStudy: false, showCaseStudies: false, showLibrary: true })).toContain('href="/library"');
     expect(render({ showNewCaseStudy: true, showCaseStudies: true })).not.toContain('href="/library"');
   });
