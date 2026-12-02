@@ -132,6 +132,8 @@ beforeEach(() => {
   vi.mocked(caseStudyModule.getClientIntroById).mockResolvedValue(ok({ status: "in_review" } as never));
   // The case order's save returns the saved ids (Story 4.12b).
   vi.mocked(caseStudyModule.setClientCaseOrder).mockResolvedValue(ok({ clientId: "c", caseIds: [] }));
+  // Duplica reads whether the copy kept its post (AD-10 amended: only a new post kicks the AI run).
+  vi.mocked(collectionModule.duplicateCollection).mockResolvedValue(ok({ collectionId: "c", version: 1, postCopied: true }));
 });
 
 describe("permission suite through the real actor resolver (Stories 6.4, 6.5)", () => {

@@ -47,6 +47,8 @@ vi.mock("@/modules/material", () => ({
   ALLOWED_CONTENT_TYPES: ["image/png", "application/pdf"],
 }));
 vi.mock("@/modules/jobs", () => ({ getJobsFor: (subjectId: unknown) => getJobsFor(subjectId) }));
+const kickAiJobs = vi.hoisted(() => vi.fn());
+vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
 vi.mock("@/app/(tool)/case-studies/actions", () => ({
   generateCaseStudy: vi.fn(),
   createCaseStudy: vi.fn(),
@@ -114,6 +116,7 @@ const render = async (params: { caseId?: string | string[]; step?: string | stri
 const combobox = (html: string) => html.match(/<input [^>]*role="combobox"[^>]*>/)?.[0] ?? "";
 
 beforeEach(() => {
+  kickAiJobs.mockReset();
   requireSurface.mockReset();
   get.mockReset();
   listAssets.mockReset();
@@ -490,6 +493,16 @@ describe("NewCaseStudyPage", () => {
     expect(html).not.toContain(">Genera</button>");
     expect(hasMaterial).not.toHaveBeenCalled();
     expect(getJobsFor).not.toHaveBeenCalled();
+    // Each refresh of the waiting screen also runs pending AI writing (AD-10 amended).
+    expect(kickAiJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it("a draft runs no AI writing", async () => {
+    get.mockResolvedValue(ok(draft));
+    hasMaterial.mockResolvedValue(ok(false));
+    listAssets.mockResolvedValue(ok([]));
+    await render({ caseId: ID, step: "1" });
+    expect(kickAiJobs).not.toHaveBeenCalled();
   });
 
   it.each([

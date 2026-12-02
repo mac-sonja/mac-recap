@@ -33,6 +33,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/app/_lib/surface", () => ({ requireSurface: mocks.requireSurface }));
+const kickAiJobs = vi.hoisted(() => vi.fn());
+vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
 vi.mock("./actions", () => ({
   moveCollectionGroup: vi.fn(),
   moveCollectionItem: vi.fn(),
@@ -214,11 +216,15 @@ describe("CollectionPage (Story 5.10a)", () => {
     const source = { caseIds: ["a1"], tags: { businessLines: ["branding"], industries: ["moda"] } };
     const base = { model: null, promptVersion: null, errorCode: null, requestedAt: "2026-12-01T10:00:00Z" };
     mocks.getCollectionPost.mockResolvedValue(ok({ ...base, status: "ready", doc, source, writtenAt: "2026-12-01T10:01:00Z" }));
+    kickAiJobs.mockClear();
     const ready = (await props()).post;
+    expect(kickAiJobs).not.toHaveBeenCalled();
     expect(ready).toMatchObject({ status: "ready", source });
     expect(ready.part?.formats.carosello_1_1.map((p) => p.pageKey)).toEqual(["intro", "theme-1", "theme-2", "closing"]);
     mocks.getCollectionPost.mockResolvedValue(ok({ ...base, status: "generating", doc: null, source: { caseIds: [], tags: { businessLines: [], industries: [] } }, writtenAt: null }));
     expect((await props()).post).toEqual({ status: "generating", part: null, source: null, requestedAt: "2026-12-01T10:00:00Z" });
+    // While the post is being written each refresh also runs pending AI writing (AD-10 amended).
+    expect(kickAiJobs).toHaveBeenCalledTimes(1);
     mocks.getCollectionPost.mockResolvedValue(err({ code: "COLLECTION_LOOKUP_FAILED", message: "m" }));
     await expect(CollectionPage({ params: params() })).rejects.toThrow("COLLECTION_LOOKUP_FAILED");
   });

@@ -15,6 +15,9 @@ import type { ClientRow } from "./_components/filter-sort";
 import { clientLimits, clientMaterialLimits } from "./_lib/client-limits";
 import { CLIENTS_SURFACE, clientsAccess } from "./_lib/clients-surface";
 
+/** AI writing runs in the background of this page's actions (AD-10 amended): up to 300 s. */
+export const maxDuration = 300;
+
 export interface ClientsPageProps {
   searchParams?: Promise<{ nuovo?: string | string[] }>;
 }

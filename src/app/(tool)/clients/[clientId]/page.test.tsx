@@ -27,6 +27,8 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/app/_lib/surface", () => ({ requireSurface: (...args: Parameters<typeof RequireSurface>) => requireSurface(...args) }));
+const kickAiJobs = vi.hoisted(() => vi.fn());
+vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
 vi.mock("@/modules/case-study", () => ({
   getClient: (id: unknown) => getClient(id),
   list: (scope: ListScope) => list(scope),
@@ -125,6 +127,7 @@ beforeEach(() => {
   listClientSectors.mockResolvedValue(ok(SECTORS));
   getClientIntro.mockReset();
   getClientIntro.mockResolvedValue(ok(null));
+  kickAiJobs.mockReset();
 });
 
 const intro = (status: ClientIntro["status"]): ClientIntro => ({
@@ -142,6 +145,26 @@ const intro = (status: ClientIntro["status"]): ClientIntro => ({
 const NEW_HREF = `/case-studies/new?clientId=${LUMEN.id}`;
 
 describe("ClientPage", () => {
+  describe("AI writing inline (AD-10 amended)", () => {
+    it("runs pending AI writing on each render while the intro is generating", async () => {
+      getClientIntro.mockResolvedValue(ok(intro("generating")));
+      await renderPage();
+      expect(kickAiJobs).toHaveBeenCalledTimes(1);
+    });
+
+    it("runs it while one of the client's cases is generating", async () => {
+      list.mockResolvedValue(ok([caseStudy({ status: "generating" })]));
+      await renderPage();
+      expect(kickAiJobs).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["in_review", "draft", null] as const)("runs nothing with the intro %s and no case generating", async (status) => {
+      getClientIntro.mockResolvedValue(ok(status === null ? null : intro(status)));
+      await renderPage();
+      expect(kickAiJobs).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Scarica, the client's pack (Story 5.9a)", () => {
     const PACK = `aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`;
 

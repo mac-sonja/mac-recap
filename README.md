@@ -36,7 +36,7 @@ Supabase directly.
 | `SUPABASE_SECRET_KEY` | Secret key from `npx supabase status` (server only) |
 | `BASIC_AUTH_USER` | Optional basic-auth gate user, staging only (web only; see below) |
 | `BASIC_AUTH_PASSWORD` | Optional basic-auth gate password, staging only (web only; see below) |
-| `ANTHROPIC_API_KEY` | Optional, worker only: the AI writes a generated case's texts (Story 3.6). Unset: the marked test text. A client's intro and outro are always test text (Story 3.11) |
+| `ANTHROPIC_API_KEY` | Optional: the AI writes a generated case's texts (Story 3.6). Unset: the worker writes the marked test text. A client's intro and outro are always test text (Story 3.11). Set on the web app too (Vercel), it runs AI writing inline (see Run) |
 
 #### File storage
 
@@ -236,8 +236,11 @@ and ffprobe on the PATH and is skipped without them (CI installs them).
 
 Web code never loads the worker-only packages: `test/web-imports.test.ts`
 bundles `src/app/**`, `src/proxy.ts` and `src/instrumentation*.ts` with esbuild
-and fails if they reach `@anthropic-ai/sdk`, Playwright, `sharp` or `child_process`,
-or any `src/modules/*/worker.ts`.
+and fails if they reach Playwright, `sharp` or `child_process`, or any
+`src/modules/*/worker.ts`. One exception (AD-10 amended 2026-12-02):
+`src/server/ai-jobs.ts`, the only web file that may import
+`src/modules/generation/worker.ts`, reaches `@anthropic-ai/sdk` through the
+generation module's Anthropic adapter, so the web app can run AI writing inline.
 
 ## Deploy
 
@@ -279,6 +282,20 @@ the basic-auth pair):
 docker run --env-file staging.env -p 3000:3000 mac-recap:<version>
 docker run --env-file staging.env mac-recap:<version> node dist/worker.js
 ```
+
+**On Vercel** there is no always-on worker. When `ANTHROPIC_API_KEY` is set, the web
+app runs queued `generate` jobs (case drafts, client intros, collection summary posts)
+itself, in the background of the request that queued them (Next.js `after()`), and again
+on each refresh of a page waiting on AI writing, which picks up retries. It uses the same
+queue, lease, retries and handler as the worker, one job at a time, at most one run per
+server instance, starting no job after 180 s. A job still running at 280 s is stopped and
+released before the route's 300 s limit (`maxDuration = 300`), attempt given back, so the
+next refresh runs it again. Without the key nothing runs inline and the jobs wait for a worker.
+A worker can run alongside: each job is claimed once. `rendition` and `export` jobs still
+need the worker.
+
+What Vercel needs: `ANTHROPIC_API_KEY` in the project's Production environment, and
+Fluid compute on (for `maxDuration = 300`). Without the key nothing runs inline.
 
 ### Environments
 

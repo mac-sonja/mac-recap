@@ -3,6 +3,7 @@ import { collectionsHref } from "@/app/_lib/routes";
 import { requireSurface } from "@/app/_lib/surface";
 import * as caseStudy from "@/modules/case-study";
 import * as collection from "@/modules/collection";
+import { kickAiJobs } from "@/server/ai-jobs";
 import {
   addCollectionItems,
   moveCollectionGroup,
@@ -17,6 +18,9 @@ import {
 } from "./actions";
 import { candidatesOf, collectionGroupsOf, exportCountsOf, viewEditsOf, viewPostOf } from "./collection-data";
 import { CollectionView, type CollectionActions } from "./_components/collection-view";
+
+/** AI writing runs in the background of this page's requests and actions (AD-10 amended): up to 300 s. */
+export const maxDuration = 300;
 
 export interface CollectionPageProps {
   params: Promise<{ collectionId: string }>;
@@ -70,6 +74,8 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
   if (!candidates.ok) throw new Error(`Approved cases could not be listed: ${candidates.error.code}`);
   if (!edits.ok) throw new Error(`Collection edits could not be loaded: ${edits.error.code}`);
   if (!post.ok) throw new Error(`Collection post could not be loaded: ${post.error.code}`);
+  // While the post is being written the page refreshes; each refresh also runs pending AI writing.
+  if (post.value?.status === "generating") kickAiJobs();
 
   return (
     <CollectionView

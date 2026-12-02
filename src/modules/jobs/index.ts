@@ -6,11 +6,18 @@ import { recordEvent } from "@/modules/case-study";
 import { createSupabaseJobRepository } from "@/modules/jobs/adapters/supabase/job-repository";
 import { makeEnqueue } from "@/modules/jobs/application/enqueue";
 import { makeGetJobsFor, makeLiveSubjects } from "@/modules/jobs/application/get-jobs-for";
-import { makeStartJobLoop, type JobLoop, type JobLoopOptions } from "@/modules/jobs/application/run-loop";
+import {
+  makeRunJobsOnce,
+  makeStartJobLoop,
+  type JobLoop,
+  type JobLoopOptions,
+  type RunJobsOnceOptions,
+  type RunJobsOnceResult,
+} from "@/modules/jobs/application/run-loop";
 import type { Job, JobSummary } from "@/modules/jobs/domain/job";
 import type { Result } from "@/shared/result";
 
-export type { JobLoop, JobLoopOptions } from "@/modules/jobs/application/run-loop";
+export type { JobLoop, JobLoopOptions, RunJobsOnceOptions, RunJobsOnceResult } from "@/modules/jobs/application/run-loop";
 export { JOB_ABORTED, JOB_FAILED, JOB_KINDS, JOB_STATUSES } from "@/modules/jobs/domain/job";
 export type {
   EnqueueInput,
@@ -61,4 +68,14 @@ export function liveSubjects(input: unknown): Promise<Result<string[]>> {
  */
 export function startJobLoop(options: JobLoopOptions): JobLoop {
   return makeStartJobLoop({ jobs: createSupabaseJobRepository(), authorize, recordEvent })(options);
+}
+
+/**
+ * Runs queued jobs of the handlers' kinds in this process, one at a time, as
+ * `actor` (the `system` actor), through the worker loop's own per-job path,
+ * until none is claimable or `budgetMs` has passed (no job starts after it).
+ * The web app uses it for `generate` jobs only (src/server/ai-jobs.ts). Never throws.
+ */
+export function runJobsOnce(options: RunJobsOnceOptions): Promise<RunJobsOnceResult> {
+  return makeRunJobsOnce({ jobs: createSupabaseJobRepository(), authorize, recordEvent })(options);
 }

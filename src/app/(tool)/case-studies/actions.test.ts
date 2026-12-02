@@ -56,6 +56,8 @@ vi.mock("@/modules/case-study", () => ({
   transition: transitionUseCase,
 }));
 vi.mock("@/modules/jobs", () => ({ enqueue: enqueueUseCase }));
+const kickAiJobs = vi.hoisted(() => vi.fn());
+vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
 vi.mock("@/modules/material", () => ({
   presignUpload,
   confirmUpload,
@@ -566,6 +568,22 @@ describe("generateCaseStudy action (Story 3.7a)", () => {
     expect(enqueueUseCase.mock.invocationCallOrder[0]).toBeLessThan(transitionUseCase.mock.invocationCallOrder[0]);
   });
 
+  it("kicks the inline AI run once the job is queued and the case moved (AD-10 amended)", async () => {
+    kickAiJobs.mockClear();
+    await generateCaseStudy({ caseId: CASE_ID });
+    expect(kickAiJobs).toHaveBeenCalledTimes(1);
+    expect(transitionUseCase.mock.invocationCallOrder[0]).toBeLessThan(kickAiJobs.mock.invocationCallOrder[0]);
+  });
+
+  it("does not kick the inline AI run on an error", async () => {
+    kickAiJobs.mockClear();
+    transitionUseCase.mockResolvedValueOnce(err({ code: "CASE_STUDY_WRITE_FAILED", message: "m" }));
+    await generateCaseStudy({ caseId: CASE_ID });
+    hasMaterialUseCase.mockResolvedValueOnce(ok(false));
+    await generateCaseStudy({ caseId: CASE_ID });
+    expect(kickAiJobs).not.toHaveBeenCalled();
+  });
+
   it("gives the same input hash to the same case, head and manifest, and another one when any changes", async () => {
     const hashOf = async () => {
       enqueueUseCase.mockClear();
@@ -591,22 +609,28 @@ describe("generateCaseStudy action (Story 3.7a)", () => {
   });
 
   it("INVALID_TRANSITION with the case generating and the job live is success too", async () => {
+    kickAiJobs.mockClear();
     transitionUseCase.mockResolvedValue(err({ code: "INVALID_TRANSITION", message: "m" }));
     getCaseUseCase.mockResolvedValueOnce(ok(draft)).mockResolvedValueOnce(ok({ ...draft, status: "generating" }));
     expect(await generateCaseStudy({ caseId: CASE_ID })).toEqual({ ok: true, value: { jobId: job().id } });
+    expect(kickAiJobs).toHaveBeenCalledTimes(1);
   });
 
   it("a failed transition with the case not generating is the error", async () => {
+    kickAiJobs.mockClear();
     transitionUseCase.mockResolvedValue(err({ code: "STALE_STATUS", message: "m" }));
     getCaseUseCase.mockResolvedValueOnce(ok(draft)).mockResolvedValueOnce(ok({ ...draft, status: "in_review" }));
     expect(await generateCaseStudy({ caseId: CASE_ID })).toEqual({ ok: false, status: 409, error: { code: "STALE_STATUS", message: "m" } });
+    expect(kickAiJobs).not.toHaveBeenCalled();
   });
 
   it("a failed transition with a finished job is the error, not success", async () => {
     enqueueUseCase.mockResolvedValue(ok(job("succeeded")));
     transitionUseCase.mockResolvedValue(err({ code: "STALE_STATUS", message: "m" }));
     getCaseUseCase.mockResolvedValueOnce(ok(draft)).mockResolvedValueOnce(ok({ ...draft, status: "generating" }));
+    kickAiJobs.mockClear();
     expect((await generateCaseStudy({ caseId: CASE_ID })).ok).toBe(false);
+    expect(kickAiJobs).not.toHaveBeenCalled();
   });
 
   it("other transition errors are returned", async () => {

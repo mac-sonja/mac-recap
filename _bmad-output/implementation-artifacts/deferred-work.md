@@ -388,3 +388,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-raccolta-duplica.md`
   summary: Test that duplicateCollection still returns the copy when asking for its summary post fails right after the copy.
   evidence: Review gap (medium): changing the branch to return the failure passes every test; needs the same DB failure seam as createCollection's post request.
+- source_spec: `_bmad-output/implementation-artifacts/spec-ai-writing-on-vercel.md`
+  summary: Run `export` jobs (Presentazione PDF, Carosello PNG ZIP) and image `rendition` jobs inline on Vercel too, with a serverless Chromium for Playwright; video renditions (ffmpeg) after, or left to a real worker if unreliable.
+  evidence: Owner chose on 2026-12-02 "AI first, then downloads"; Vercel has no always-on worker, so downloads never finish there. Risks: Vercel's 300 s limit on large raccolte, bundle size, ffmpeg on 50 MB videos.
+- source_spec: `_bmad-output/implementation-artifacts/spec-ai-writing-on-vercel.md`
+  summary: A scheduled trigger (Vercel Cron, or kicking on any signed-in page load) so queued AI jobs and their backoff retries run even when no waiting page is open.
+  evidence: Review (medium): inline runs only start from a kicking request; Vercel Hobby cron runs at most once a day, so a page-load kick may be the cheaper fix.
