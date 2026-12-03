@@ -99,7 +99,7 @@ export default async function ClientConfiguratorPage({ params }: ClientConfigura
 
   const clientListed = clientMediaFiles(clientMaterial.value);
   const [clientAssets, caseAssets] = await Promise.all([
-    clientRenderAssetsOf(clientListed, (assetId, spec) => material.getClientRendition(assetId, spec)),
+    clientRenderAssetsOf(clientListed, (assetId, spec) => material.getClientRendition(assetId, spec), material.getClientVideoOriginal),
     caseMediaRenderAssets(caseMedia.value),
   ]);
   const intro = await introPartOf(client, sector, clientAssets);

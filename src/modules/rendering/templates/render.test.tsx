@@ -423,7 +423,7 @@ describe("review follow-ups", () => {
     expect(texts).toEqual(["clienti nuovi", "+52%", "«Ci conoscono come pochi.»", "Paolo L."]);
   });
 
-  it("still: a video without a poster is missing — no <img>, no src=\"\", no photo styling, an empty cell", () => {
+  it("still: a video without a poster shows its first frame — a paused muted <video>, no <img>, no src=\"\"", () => {
     const NO_POSTER = "bbbbbbbb-0000-4000-8000-000000000002";
     const assets = { ...ASSETS, [NO_POSTER]: { url: "https://cdn.test/raw.mp4", kind: "video" as const } };
     const page = pageOf(
@@ -433,10 +433,26 @@ describe("review follow-ups", () => {
     const markup = html("carosello_1_1", inputOf([page], { assets, options: { still: true } }));
     const root = dom(markup);
     expect(root.querySelector("img")).toBeNull();
-    expect(root.querySelector("video")).toBeNull();
     expect(markup).not.toMatch(/src=""/);
-    expect(root.querySelector(".mr-on-photo,.mr-bgimg,.mr-page-bg")).toBeNull();
-    expect(root.querySelector(".mr-img")?.hasAttribute("data-empty")).toBe(true);
+    const videos = Array.from(root.querySelectorAll("video"));
+    expect(videos.length).toBeGreaterThan(0);
+    for (const video of videos) {
+      expect(video.getAttribute("src")).toBe("https://cdn.test/raw.mp4#t=0.1");
+      expect(video.getAttribute("preload")).toBe("metadata");
+      expect(video.hasAttribute("autoplay")).toBe(false);
+      expect(video.hasAttribute("loop")).toBe(false);
+      expect(video.hasAttribute("poster")).toBe(false);
+    }
+    expect(root.querySelector(".mr-img video")).not.toBeNull();
+    expect(root.querySelector(".mr-img")?.hasAttribute("data-empty")).toBe(false);
+  });
+
+  it("still: a poster-less video URL that already has a #fragment gets a single #t=0.1", () => {
+    const NO_POSTER = "bbbbbbbb-0000-4000-8000-000000000003";
+    const assets = { ...ASSETS, [NO_POSTER]: { url: "https://cdn.test/raw.mp4?sig=1#t=5", kind: "video" as const } };
+    const page = pageOf([block([{ elementId: ids(), type: "video", assetId: NO_POSTER, fit: "fit" }])]);
+    const video = dom(html("carosello_1_1", inputOf([page], { assets, options: { still: true } }))).querySelector("video");
+    expect(video?.getAttribute("src")).toBe("https://cdn.test/raw.mp4?sig=1#t=0.1");
   });
 
   it("a lone Riempi video goes edge to edge too", () => {

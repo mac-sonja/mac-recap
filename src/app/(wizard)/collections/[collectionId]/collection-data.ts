@@ -52,7 +52,7 @@ async function caseOf(item: CollectionItem, client: ClientDetail): Promise<{ par
       log.warn(`collection case not read: ${failed?.code}: ${failed?.message}`, { caseId });
       return null;
     }
-    const assets = await renderAssetsOf(listed.value, (assetId, spec) => material.getRendition(assetId, spec));
+    const assets = await renderAssetsOf(listed.value, (assetId, spec) => material.getRendition(assetId, spec), material.getVideoOriginal);
     return {
       part: { template: revision.doc.template, formats: pagesOfDocument(revision.doc.formats), values: boundValuesOf(item.case, info.value, client.logoUrl, form.value) },
       assets,
@@ -87,7 +87,7 @@ export async function collectionGroupsOf(
         caseStudy.listClientMaterial({ clientId }),
       ]);
       // A case or the intro may show the client's images and videos; without them their cells stay empty.
-      const clientAssets = clientMaterial.ok ? await clientRenderAssetsOf(clientMaterial.value, (assetId, spec) => material.getClientRendition(assetId, spec)) : {};
+      const clientAssets = clientMaterial.ok ? await clientRenderAssetsOf(clientMaterial.value, (assetId, spec) => material.getClientRendition(assetId, spec), material.getClientVideoOriginal) : {};
       Object.assign(assets, clientAssets, ...cases.map((c) => c?.assets ?? {}));
       const group: CollectionGroup = {
         clientId,

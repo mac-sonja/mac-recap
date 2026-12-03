@@ -69,6 +69,7 @@ async function coverOf(c: ListedCaseStudy, logoOf: LogoOf): Promise<LibraryCover
       renderAssetsOf(
         listed.value.filter((asset) => used.has(asset.id.toLowerCase())),
         (assetId, spec) => material.getRendition(assetId, spec),
+        material.getVideoOriginal,
       ),
     ]);
     return { template: doc.template, page, assets, values: boundValuesOf(c, info.value, logoUrl, form.value) };

@@ -71,6 +71,8 @@ vi.mock("@/modules/material", () => ({
   listAssets: mocks.listAssets,
   getRendition: vi.fn(),
   getClientRendition: vi.fn(),
+  getVideoOriginal: async () => ({ ok: false as const, error: { code: "NOT_FOUND", message: "No such file." } }),
+  getClientVideoOriginal: async () => ({ ok: false as const, error: { code: "NOT_FOUND", message: "No such file." } }),
 }));
 
 const { default: CollectionPage } = await import("./page");

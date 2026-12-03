@@ -18,6 +18,9 @@ const listAssets = vi.fn<(input: unknown) => Promise<Result<ListedAsset[]>>>();
 const getRendition = vi.fn<(assetId: unknown, spec: unknown) => Promise<Result<RenditionLink>>>();
 const getClientRendition = vi.fn<(assetId: unknown, spec: unknown) => Promise<Result<RenditionLink>>>();
 const listClientMaterial = vi.fn<(input: unknown) => Promise<Result<unknown[]>>>();
+const notFound = async (): Promise<Result<{ url: string }>> => err({ code: "NOT_FOUND", message: "No such file." });
+const getVideoOriginal = vi.fn<(assetId: unknown) => Promise<Result<{ url: string }>>>(notFound);
+const getClientVideoOriginal = vi.fn<(assetId: unknown) => Promise<Result<{ url: string }>>>(notFound);
 /** The props the page gives `CaseView` (Story 4.5c-2: the client's render assets). */
 const caseViewProps = vi.fn<(props: Record<string, unknown>) => void>();
 /** What the case view was last given. */
@@ -53,6 +56,8 @@ vi.mock("@/modules/material", () => ({
   listAssets: (input: unknown) => listAssets(input),
   getRendition: (assetId: unknown, spec: unknown) => getRendition(assetId, spec),
   getClientRendition: (assetId: unknown, spec: unknown) => getClientRendition(assetId, spec),
+  getVideoOriginal: (assetId: unknown) => getVideoOriginal(assetId),
+  getClientVideoOriginal: (assetId: unknown) => getClientVideoOriginal(assetId),
 }));
 vi.mock("../_components/case-view", async () => {
   const actual = await vi.importActual<typeof import("../_components/case-view")>("../_components/case-view");
@@ -304,6 +309,16 @@ describe("CaseViewPage", () => {
     getLiveRevision.mockResolvedValue(ok({ ...revision, doc: withVideo(revision.doc, VIDEO) }));
     await render();
     expect(assetsGiven()[VIDEO]).toMatchObject({ url: `https://cdn.test/${VIDEO}/video.display`, posterUrl: `https://cdn.test/${VIDEO}/video.poster` });
+  });
+
+  it("plays a video from its original while its display copy is not ready", async () => {
+    listAssets.mockResolvedValue(ok([listed(VIDEO, "video")]));
+    getRendition.mockResolvedValue(err({ code: "RENDITION_NOT_READY", message: "Not ready." }));
+    getVideoOriginal.mockResolvedValueOnce(ok({ url: "https://cdn.test/original.mp4" }));
+    getLiveRevision.mockResolvedValue(ok({ ...revision, doc: withVideo(revision.doc, VIDEO) }));
+    await render();
+    expect(getVideoOriginal).toHaveBeenCalledWith(VIDEO);
+    expect((caseViewProps.mock.calls.at(-1)![0].assets as Record<string, unknown>)[VIDEO]).toEqual({ url: "https://cdn.test/original.mp4", kind: "video" });
   });
 
   it("draws the client's images and videos a page shows from the client renditions (Story 4.5c-2)", async () => {
