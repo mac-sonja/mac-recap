@@ -110,7 +110,7 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
 
   const [client, assets, clientMaterial, sectorList] = await Promise.all([
     caseStudy.getClient(info.value.clientId),
-    renderAssetsOf(listed.value, (assetId, spec) => material.getRendition(assetId, spec)),
+    renderAssetsOf(listed.value, (assetId, spec) => material.getRendition(assetId, spec), material.getVideoOriginal),
     caseStudy.listClientMaterial({ clientId: info.value.clientId }),
     caseStudy.listClientSectors(),
   ]);
@@ -119,7 +119,7 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
   const clientFiles = clientMaterial.ok ? clientMaterial.value.map((file) => ({ id: file.id, name: file.fileName })) : [];
   // Their images and videos draw from their renditions; a failed read leaves them undrawn, never fails the page.
   const clientListed = clientMaterial.ok ? clientMediaFiles(clientMaterial.value) : [];
-  const clientAssets = await clientRenderAssetsOf(clientListed, (assetId, spec) => material.getClientRendition(assetId, spec));
+  const clientAssets = await clientRenderAssetsOf(clientListed, (assetId, spec) => material.getClientRendition(assetId, spec), material.getClientVideoOriginal);
 
   const head = revision.value;
   const doc = head?.doc ?? null;

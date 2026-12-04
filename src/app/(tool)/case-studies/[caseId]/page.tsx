@@ -63,14 +63,14 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
 
   const [client, caseAssets, clientMaterial] = await Promise.all([
     caseStudy.getClient(info.value.clientId),
-    renderAssetsOf(listed.value, (assetId, spec) => material.getRendition(assetId, spec)),
+    renderAssetsOf(listed.value, (assetId, spec) => material.getRendition(assetId, spec), material.getVideoOriginal),
     // Story 4.5c-2: a page may show the client's images and videos; reading them is read-only.
     caseStudy.listClientMaterial({ clientId: info.value.clientId }),
   ]);
   if (!client.ok) throw new Error(`Client could not be loaded: ${client.error.code}`);
   // Without the client's files their cells stay empty; the rest of the page still draws.
   const clientAssets = clientMaterial.ok
-    ? await clientRenderAssetsOf(clientMaterial.value, (assetId, spec) => material.getClientRendition(assetId, spec))
+    ? await clientRenderAssetsOf(clientMaterial.value, (assetId, spec) => material.getClientRendition(assetId, spec), material.getClientVideoOriginal)
     : {};
   const assets = { ...caseAssets, ...clientAssets };
 

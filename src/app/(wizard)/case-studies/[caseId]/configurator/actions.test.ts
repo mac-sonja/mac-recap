@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/modules/access";
 import { err, ok } from "@/shared/result";
 
-const { getActor, saveRevisionDocUseCase, approveUseCase, forkHeadUseCase, discardHeadUseCase, updateCaseFieldsUseCase, listCases, liveAssetIds, listAssets, getRendition, getCase, saveResultsUseCase, saveTestimonialUseCase, listClientMaterial, getClientRendition } = vi.hoisted(() => ({
+const { getActor, saveRevisionDocUseCase, approveUseCase, forkHeadUseCase, discardHeadUseCase, updateCaseFieldsUseCase, listCases, liveAssetIds, listAssets, getRendition, getCase, saveResultsUseCase, saveTestimonialUseCase, listClientMaterial, getClientRendition, getVideoOriginal, getClientVideoOriginal } = vi.hoisted(() => ({
+  getVideoOriginal: vi.fn<(assetId: string) => Promise<{ ok: boolean; value?: { url: string }; error?: { code: string; message: string } }>>(async () => ({ ok: false, error: { code: "NOT_FOUND", message: "No such file." } })),
+  getClientVideoOriginal: vi.fn<(assetId: string) => Promise<{ ok: boolean; value?: { url: string }; error?: { code: string; message: string } }>>(async () => ({ ok: false, error: { code: "NOT_FOUND", message: "No such file." } })),
   listClientMaterial: vi.fn(),
   getClientRendition: vi.fn(),
   getActor: vi.fn(),
@@ -26,7 +28,7 @@ vi.mock("@/modules/access", async (importOriginal) => ({
   getActor,
 }));
 vi.mock("@/modules/case-study", () => ({ saveRevisionDoc: saveRevisionDocUseCase, approve: approveUseCase, forkHead: forkHeadUseCase, discardHead: discardHeadUseCase, list: listCases, updateCaseFields: updateCaseFieldsUseCase, get: getCase, listClientMaterial }));
-vi.mock("@/modules/material", () => ({ liveAssetIds, listAssets, getRendition, getClientRendition, saveCaseResults: saveResultsUseCase, saveCaseTestimonial: saveTestimonialUseCase }));
+vi.mock("@/modules/material", () => ({ liveAssetIds, listAssets, getRendition, getClientRendition, getVideoOriginal, getClientVideoOriginal, saveCaseResults: saveResultsUseCase, saveCaseTestimonial: saveTestimonialUseCase }));
 
 const { approveCase, discardCaseChanges, forkCaseHead, getRenderAssets, saveCaseResults, saveCaseTestimonial, saveRevisionDoc, updateApprovedVersion, updateCaseFields } =
   await import("./actions");
@@ -138,6 +140,23 @@ describe("getRenderAssets", () => {
     getActor.mockResolvedValue(ok(actor("owner_designer")));
     expect(await getRenderAssets({ caseId: input.caseId, assetIds: "x" })).toMatchObject({ ok: false, status: 400, error: { code: "INVALID_INPUT" } });
     expect(listAssets).not.toHaveBeenCalled();
+  });
+
+  it("a case video without its display copy plays from its original", async () => {
+    getRendition.mockImplementation(async (id: string, spec: string) =>
+      id === VIDEO ? err({ code: "RENDITION_NOT_READY", message: "m" }) : ok({ url: `https://x/${id}/${spec}` }),
+    );
+    getVideoOriginal.mockResolvedValueOnce(ok({ url: "https://x/original.mp4" }));
+    expect(await getRenderAssets({ caseId: input.caseId, assetIds: [VIDEO] })).toEqual({ ok: true, value: { [VIDEO]: { kind: "video", url: "https://x/original.mp4" } } });
+    expect(getVideoOriginal).toHaveBeenCalledWith(VIDEO);
+  });
+
+  it("a client video without its display copy plays from its client original", async () => {
+    listClientMaterial.mockResolvedValue(ok([clientFile(C_VIDEO, "video")]));
+    getClientRendition.mockImplementation(async () => err({ code: "RENDITION_NOT_READY", message: "m" }));
+    getClientVideoOriginal.mockResolvedValueOnce(ok({ url: "https://client/original.mov" }));
+    expect(await getRenderAssets({ caseId: input.caseId, assetIds: [C_VIDEO] })).toEqual({ ok: true, value: { [C_VIDEO]: { kind: "video", url: "https://client/original.mov" } } });
+    expect(getClientVideoOriginal).toHaveBeenCalledWith(C_VIDEO);
   });
 
   it("leaves out a file whose rendition can't be read, and returns the others", async () => {

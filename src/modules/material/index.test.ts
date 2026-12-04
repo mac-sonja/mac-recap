@@ -4,6 +4,7 @@ import { err, ok } from "@/shared/result";
 
 const m = vi.hoisted(() => ({
   get: vi.fn(),
+  getClientAsset: vi.fn(),
   recordEvent: vi.fn(),
   createSupabaseObjectStorage: vi.fn(),
   repo: {
@@ -39,6 +40,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@/modules/case-study", () => ({
   get: m.get,
+  getClientAsset: m.getClientAsset,
   recordEvent: m.recordEvent,
   // A case's Risultati and Testimonial take the client's limits (Story 2.21).
   CLIENT_RESULTS_MAX: 3,
@@ -301,6 +303,24 @@ describe("generation reads (Story 3.6)", () => {
     m.storage.download.mockResolvedValueOnce(ok(bytes));
     expect(await material.readAssetBytes({ caseId: CASE_ID, assetId: ASSET_ID, variant: "original" })).toEqual(ok({ bytes, contentType: "image/png" }));
     expect(m.storage.download).toHaveBeenCalledWith(`cases/${CASE_ID}/assets/${ASSET_ID}/original.png`);
+  });
+
+  it("getVideoOriginal signs a case video's original by its key for 15 minutes", async () => {
+    m.repo.getById.mockResolvedValueOnce(
+      ok({ id: ASSET_ID, caseId: CASE_ID, kind: "video", originalFileName: "a.mp4", contentType: "video/mp4", sizeBytes: 10, createdBy: actor.id, createdAt: "t", deletedAt: null, isFavourite: false }),
+    );
+    m.storage.presignKeys.mockResolvedValueOnce(ok(["https://storage.test/o"]));
+    expect(await material.getVideoOriginal(ASSET_ID)).toEqual(ok({ url: "https://storage.test/o" }));
+    expect(m.storage.presignKeys).toHaveBeenCalledExactlyOnceWith([`cases/${CASE_ID}/assets/${ASSET_ID}/original.mp4`], 900);
+  });
+
+  it("getClientVideoOriginal signs a client video's original by its client key", async () => {
+    const CLIENT_ID = "cccccccc-0000-4000-8000-000000000001";
+    m.getClientAsset.mockResolvedValueOnce(ok({ id: ASSET_ID, clientId: CLIENT_ID, kind: "video", contentType: "video/mp4", deletedAt: null }));
+    m.storage.presignKeys.mockResolvedValueOnce(ok(["https://storage.test/c"]));
+    expect(await material.getClientVideoOriginal(ASSET_ID)).toEqual(ok({ url: "https://storage.test/c" }));
+    expect(m.getClientAsset).toHaveBeenCalledWith(ASSET_ID);
+    expect(m.storage.presignKeys).toHaveBeenCalledExactlyOnceWith([`clients/${CLIENT_ID}/material/${ASSET_ID}.mp4`], 900);
   });
 
   it("readAssetBytes reads an image's display rendition, or says it is not ready", async () => {

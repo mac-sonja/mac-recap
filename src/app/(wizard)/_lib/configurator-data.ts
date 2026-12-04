@@ -127,21 +127,34 @@ type GetRendition = (assetId: string, specName: string) => Promise<Result<Rendit
 /** Renditions that may be missing without failing the page: not made yet, or the asset just went. */
 const SKIPPABLE = new Set(["RENDITION_NOT_READY", "NOT_FOUND"]);
 
+/** A signed link to a video's original upload, read when its `video.display` copy isn't ready. */
+type GetVideoOriginal = (assetId: string) => Promise<Result<{ url: string }>>;
+
 /**
  * The render assets of a case's images and videos: an image's `image.display`, a
  * video's `video.display` with its `video.poster`. A rendition that isn't ready leaves
- * its asset out (an empty cell; a video without its poster keeps no poster). Any other
- * failure throws into the error boundary.
+ * its asset out (an empty cell; a video without its poster keeps no poster), except a
+ * video without its display copy: with `getVideoOriginal` it plays from its original
+ * upload (no worker on the live site). An original that is gone (`NOT_FOUND`) leaves the
+ * video out. Any other failure throws into the error boundary.
  */
 export async function renderAssetsOf(
   assets: readonly Pick<ListedAsset, "id" | "kind">[],
   getRendition: GetRendition,
+  getVideoOriginal?: GetVideoOriginal,
 ): Promise<Record<string, RenderAsset>> {
   const read = async (assetId: string, spec: string): Promise<string | null> => {
     const link = await getRendition(assetId, spec);
     if (link.ok) return link.value.url;
     if (SKIPPABLE.has(link.error.code)) return null;
     throw new Error(`Rendition could not be loaded: ${link.error.code}`);
+  };
+  const readOriginal = async (assetId: string): Promise<string | null> => {
+    if (getVideoOriginal === undefined) return null;
+    const link = await getVideoOriginal(assetId);
+    if (link.ok) return link.value.url;
+    if (link.error.code === "NOT_FOUND") return null;
+    throw new Error(`Video could not be loaded: ${link.error.code}`);
   };
   const entries = await Promise.all(
     assets.map(async (asset): Promise<[string, RenderAsset] | null> => {
@@ -150,7 +163,8 @@ export async function renderAssetsOf(
         return url === null ? null : [asset.id, { url, kind: "image" }];
       }
       if (asset.kind === "video") {
-        const [url, posterUrl] = await Promise.all([read(asset.id, "video.display"), read(asset.id, "video.poster")]);
+        const [display, posterUrl] = await Promise.all([read(asset.id, "video.display"), read(asset.id, "video.poster")]);
+        const url = display ?? (await readOriginal(asset.id));
         if (url === null) return null;
         return [asset.id, posterUrl === null ? { url, kind: "video" } : { url, kind: "video", posterUrl }];
       }
@@ -170,15 +184,17 @@ export const clientMediaFiles = <F extends Pick<ListedClientAsset, "kind">>(file
 /**
  * The render assets of a client's images and videos (Story 4.5c-2), from the client
  * renditions, one file at a time: a file whose rendition can't be read is left out (logged
- * with its ids only) and never drops the others.
+ * with its ids only) and never drops the others. A video without its display copy plays
+ * from its original with `getClientVideoOriginal`, as in `renderAssetsOf`.
  */
 export async function clientRenderAssetsOf(
   files: readonly Pick<ListedClientAsset, "id" | "kind" | "clientId">[],
   getClientRendition: GetRendition,
+  getClientVideoOriginal?: GetVideoOriginal,
 ): Promise<Record<string, RenderAsset>> {
   const each = await Promise.all(
     clientMediaFiles(files).map((file) =>
-      renderAssetsOf([file], getClientRendition).catch(() => {
+      renderAssetsOf([file], getClientRendition, getClientVideoOriginal).catch(() => {
         log.warn("client rendition not read", { clientId: file.clientId });
         return {};
       }),
