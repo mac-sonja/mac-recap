@@ -228,7 +228,7 @@ function assetIdsOf(assetIds: unknown): Set<string> | null {
 async function clientRenderAssets(clientId: string, wanted: Set<string>): Promise<Record<string, RenderAsset>> {
   const ofClient = await caseStudy.listClientMaterial({ clientId });
   const clientFiles = ofClient.ok ? clientMediaFiles(ofClient.value).filter((file) => wanted.has(file.id.toLowerCase())) : [];
-  const fromClient = await clientRenderAssetsOf(clientFiles, (assetId, spec) => material.getClientRendition(assetId, spec));
+  const fromClient = await clientRenderAssetsOf(clientFiles, (assetId, spec) => material.getClientRendition(assetId, spec), material.getClientVideoOriginal);
   for (const file of clientFiles) wanted.delete(file.id.toLowerCase());
 
   // What's left may be one of the client's cases' files.

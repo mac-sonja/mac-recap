@@ -203,7 +203,7 @@ export async function getRenderAssets(input: unknown): Promise<ActionResult<Reco
   const wanted = new Set(assetIds.map((id) => id.toLowerCase()));
   const files = listed.value.filter((asset) => isMedia(asset) && wanted.has(asset.id.toLowerCase()));
   const read = (assetId: string, spec: string) => material.getRendition(assetId, spec);
-  const each = await Promise.all(files.map((file) => renderAssetsOf([file], read).catch(() => ({}))));
+  const each = await Promise.all(files.map((file) => renderAssetsOf([file], read, material.getVideoOriginal).catch(() => ({}))));
   for (const file of files) wanted.delete(file.id.toLowerCase());
   // What's left may be the client's: only files of this case's client, read from the client renditions.
   const ofClient = wanted.size === 0 ? {} : await clientAssetsOf(caseId, wanted);
@@ -217,5 +217,5 @@ async function clientAssetsOf(caseId: unknown, wanted: ReadonlySet<string>): Pro
   const listed = await caseStudy.listClientMaterial({ clientId: found.value.client.id });
   if (!listed.ok) return {};
   const files = clientMediaFiles(listed.value).filter((file) => wanted.has(file.id.toLowerCase()));
-  return clientRenderAssetsOf(files, (assetId, spec) => material.getClientRendition(assetId, spec));
+  return clientRenderAssetsOf(files, (assetId, spec) => material.getClientRendition(assetId, spec), material.getClientVideoOriginal);
 }

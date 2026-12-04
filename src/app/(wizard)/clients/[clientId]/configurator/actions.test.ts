@@ -58,7 +58,7 @@ vi.mock("@/modules/case-study", () => ({
   setClientCaseOrder,
 }));
 vi.mock("./file-parts", () => ({ casePartOf, introPartOf }));
-vi.mock("@/modules/material", () => ({ liveAssetIds, listAssets, getRendition, getClientRendition }));
+vi.mock("@/modules/material", () => ({ liveAssetIds, listAssets, getRendition, getClientRendition, getVideoOriginal: async () => ({ ok: false as const, error: { code: "NOT_FOUND", message: "No such file." } }), getClientVideoOriginal: async () => ({ ok: false as const, error: { code: "NOT_FOUND", message: "No such file." } }) }));
 
 const {
   approveIntro,

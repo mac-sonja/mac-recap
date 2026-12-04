@@ -34,7 +34,7 @@ export async function caseMediaOfClient(clientId: string): Promise<Result<Listed
 export async function caseMediaRenderAssets(files: readonly Pick<ListedAsset, "id" | "kind">[]): Promise<Record<string, RenderAsset>> {
   const each = await Promise.all(
     files.map((file) =>
-      renderAssetsOf([file], (assetId, spec) => material.getRendition(assetId, spec)).catch(() => {
+      renderAssetsOf([file], (assetId, spec) => material.getRendition(assetId, spec), material.getVideoOriginal).catch(() => {
         log.warn("case rendition not read");
         return {};
       }),

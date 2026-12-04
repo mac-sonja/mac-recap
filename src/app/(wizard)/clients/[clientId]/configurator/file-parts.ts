@@ -37,7 +37,7 @@ export async function introPartOf(client: ClientDetail, sector: string, assets?:
   const listed = await caseStudy.listClientMaterial({ clientId: client.id });
   const media = listed.ok ? clientMediaFiles(listed.value) : [];
   const images = media.filter((file) => file.kind === "image").map((file) => file.id);
-  const drawn = assets ?? (await clientRenderAssetsOf(media, (assetId, spec) => material.getClientRendition(assetId, spec)));
+  const drawn = assets ?? (await clientRenderAssetsOf(media, (assetId, spec) => material.getClientRendition(assetId, spec), material.getClientVideoOriginal));
   const fork = intro.status === "approved" && head.status === "approved" && head.id === intro.approvedRevisionId;
   const pendingCopy = intro.status === "approved" && intro.approvedRevisionId !== null && head.status === "working" && head.id !== intro.approvedRevisionId;
   const editable = (intro.status === "in_review" && head.status === "working") || fork || pendingCopy;

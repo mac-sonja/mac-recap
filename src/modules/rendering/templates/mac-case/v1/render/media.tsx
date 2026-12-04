@@ -30,22 +30,31 @@ export function assetOf(assetId: string | null, assets: Readonly<Record<string, 
 }
 
 /**
- * The asset as this render shows it: `undefined` also for a still render of a video
- * without a poster (nothing to show, so no photo styling and an empty cell).
+ * The asset as this render shows it (`undefined` when it is missing). A still render of a
+ * video without a poster keeps it: `Media` shows its first frame.
  */
 export function shownAsset(assetId: string | null, ctx: Pick<RenderContext, "assets" | "still">): RenderAsset | undefined {
-  const asset = assetOf(assetId, ctx.assets);
-  return asset !== undefined && ctx.still && asset.kind === "video" && !asset.posterUrl ? undefined : asset;
+  return assetOf(assetId, ctx.assets);
 }
 
+/** A video's URL at its first frame (`#t=0.1`), for a still render without a poster. */
+const firstFrameOf = (url: string) => `${url.split("#")[0]}#t=0.1`;
+
 /**
- * An asset's media tag: an image, a muted looping video, or (still) the video's poster.
- * `null` for a missing asset or a still video without a poster: never an `<img>` with an empty src.
+ * An asset's media tag: an image, a muted looping video, or (still) the video's poster,
+ * else its first frame (a paused muted video: no poster before the worker makes one).
+ * `null` for a missing asset: never an `<img>` with an empty src.
  */
 export function Media({ asset, still, style }: { asset: RenderAsset | undefined; still: boolean; style?: CSSProperties }): ReactNode {
   if (asset === undefined) return null;
   if (asset.kind === "video") {
-    if (still) return asset.posterUrl ? <img src={asset.posterUrl} alt="" style={style} /> : null;
+    if (still) {
+      return asset.posterUrl ? (
+        <img src={asset.posterUrl} alt="" style={style} />
+      ) : (
+        <video src={firstFrameOf(asset.url)} muted playsInline preload="metadata" style={style} />
+      );
+    }
     return <video src={asset.url} poster={asset.posterUrl || undefined} muted autoPlay loop playsInline style={style} />;
   }
   return <img src={asset.url} alt="" style={style} />;

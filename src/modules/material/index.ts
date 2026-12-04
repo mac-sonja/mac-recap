@@ -22,6 +22,7 @@ import { makeReadClientFileBytes } from "@/modules/material/application/read-cli
 import type { MaterialDeps } from "@/modules/material/application/deps";
 import { makeGetDetailsForm } from "@/modules/material/application/get-details-form";
 import { makeGetRendition } from "@/modules/material/application/get-rendition";
+import { makeGetClientVideoOriginal, makeGetVideoOriginal, type VideoOriginalLink } from "@/modules/material/application/get-video-original";
 import { makeHasMaterial, makeLiveAssetIds } from "@/modules/material/application/has-material";
 import { makeListAssets } from "@/modules/material/application/list-assets";
 import {
@@ -76,6 +77,7 @@ export type { AllowedContentType, AssetKind } from "@/modules/material/domain/fi
 export { RENDITION_NOT_READY, RENDITION_SPEC_NAMES } from "@/modules/material/domain/rendition";
 export type { RenditionLink, RenditionSpecName } from "@/modules/material/domain/rendition";
 export type { MaterialManifest } from "@/modules/material/application/build-manifest";
+export type { VideoOriginalLink } from "@/modules/material/application/get-video-original";
 export { ASSET_BYTES_VARIANTS } from "@/modules/material/application/read-for-generation";
 export type { AssetBytesVariant, GenerationAsset } from "@/modules/material/application/read-for-generation";
 export type { PresignedAssetUpload } from "@/modules/material/application/presign-upload";
@@ -293,6 +295,18 @@ export function getRendition(assetId: unknown, specName: unknown): Promise<Resul
   return makeGetRendition(deps())(assetId, specName);
 }
 
+/**
+ * A signed GET (valid 15 minutes) for the original upload (mp4/mov) of a live case video:
+ * `{ url }`. Renders a video whose `video.display` copy is not ready yet (no worker); the
+ * display copy wins whenever it exists. Call only after authorizing access to the asset's
+ * case. Errors: `INVALID_INPUT`, `NOT_FOUND` (unknown, soft-deleted or non-video asset, or a
+ * deleted case), `STORAGE_NOT_CONFIGURED`, `ASSET_LOOKUP_FAILED`, the case lookup's errors
+ * (e.g. `CASE_LOOKUP_FAILED`), `STORAGE_FAILED`.
+ */
+export function getVideoOriginal(assetId: unknown): Promise<Result<VideoOriginalLink>> {
+  return makeGetVideoOriginal(deps(), (asset) => assetKey(asset.caseId, asset.id, asset.contentType))(assetId);
+}
+
 /** The client files the client renditions read, through the case-study module (Story 4.5c-2). */
 const clientFiles = (): ClientFiles => ({ get: caseStudy.getClientAsset });
 
@@ -331,4 +345,16 @@ export function getClientRendition(assetId: unknown, specName: unknown): Promise
     assetId,
     specName,
   );
+}
+
+/**
+ * A signed GET (valid 15 minutes) for the original upload of a live client video: `{ url }`,
+ * as `getVideoOriginal` for case files. Call only after authorizing access. Errors:
+ * `INVALID_INPUT`, `NOT_FOUND` (unknown, removed or non-video file, or a deleted client's),
+ * `STORAGE_NOT_CONFIGURED`, `CLIENT_LOOKUP_FAILED`, `STORAGE_FAILED`.
+ */
+export function getClientVideoOriginal(assetId: unknown): Promise<Result<VideoOriginalLink>> {
+  return makeGetClientVideoOriginal({ files: clientFiles(), storage: configuredStorage() }, (file) =>
+    clientAssetKey(file.clientId, file.id, file.contentType),
+  )(assetId);
 }
