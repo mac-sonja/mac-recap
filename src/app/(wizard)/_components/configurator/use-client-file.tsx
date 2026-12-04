@@ -42,6 +42,8 @@ export interface ClientFileState {
   refusedOf: (key: string) => readonly string[] | null;
   /** Part `key`'s whole pages now (those the file doesn't show included): what its own limits count. */
   partFormats: (key: string) => Formats | undefined;
+  /** Whether part `key` can be edited here: its revision editable and its document running. */
+  canEdit: (key: string) => boolean;
   /** Whether part `key` has a working copy not yet published (an approved case or intro edited, Story 4.9). */
   copyPending: (key: string) => boolean;
   /** Part `key` read again alone; its unsaved edits go, the others' stay. `quiet`: no message (the caller said why). */
@@ -237,6 +239,18 @@ export function useClientFile(file: ClientFile | undefined, { say, reloadPage, o
     return formatId;
   }, []);
 
+  /** Every part rewritten (its history too, with no step of its own): a deleted file leaves the whole file. */
+  const scrub = useCallback((transform: (formats: Formats) => Formats): boolean => {
+    group.current = { key: undefined, mapped: undefined };
+    let changed = false;
+    // Only parts that can be edited here: a read-only or not running part is never rewritten.
+    for (const part of latest.current.parts) {
+      if (part.revision.editable !== true) continue;
+      if (latest.current.docOf(part.key)?.scrub(transform) === true) changed = true;
+    }
+    return changed;
+  }, []);
+
   const undo = useCallback(() => step(past, future, true), [step]);
   const redo = useCallback(() => step(future, past, false), [step]);
 
@@ -397,6 +411,7 @@ export function useClientFile(file: ClientFile | undefined, { say, reloadPage, o
     canUndo: history.undo > 0,
     canRedo: history.redo > 0,
     change,
+    scrub,
     flush,
     settle,
     version: intro?.version ?? (() => 0),
@@ -426,6 +441,7 @@ export function useClientFile(file: ClientFile | undefined, { say, reloadPage, o
     return part === undefined ? undefined : formatsOf(part);
   };
   const refusedOf = (key: string) => docOf(key)?.refused ?? null;
+  const canEdit = (key: string) => parts.find((p) => p.key === key)?.revision.editable === true && docOf(key) !== undefined;
   return {
     doc,
     intro,
@@ -435,6 +451,7 @@ export function useClientFile(file: ClientFile | undefined, { say, reloadPage, o
     partOf,
     partFormats,
     refusedOf,
+    canEdit,
     copyPending,
     reload,
     ...(onReorderCases === undefined ? {} : { moveCase }),

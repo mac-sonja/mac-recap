@@ -397,7 +397,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-configurator-polish-round.md`
   summary: Restoring a Carosello Intro (Ripristina, formerly Pagine di default) can bring back Sfida/Idea past the format's page limit.
   evidence: applyDefaultPage re-adds `{key}-…` extras with no MAX_PAGES_PER_FORMAT check; pre-existing behaviour.
-
-- source_spec: none
-  summary: Let users delete uploaded media (images/videos) from the configurator media library.
-  evidence: Split from the 2026-12-03 request "videos not visible in the configurator / no way to delete uploaded media"; owner chose to fix video playback first in its own PR.
+- source_spec: `_bmad-output/implementation-artifacts/spec-configurator-media-delete.md`
+  summary: Deleting a media file in one configurator doesn't clean other documents that use it (a case file placed on the client intro, a client file placed on cases not loaded in view).
+  evidence: Review finding; same pre-existing behaviour as deletes from Materiale and Clienti; those documents then hit the save-refused "Togli dalla pagina" message.

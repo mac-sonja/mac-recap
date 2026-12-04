@@ -21,6 +21,7 @@ import {
   BACKGROUND_SWATCHES,
   clearAssets,
   COLUMN_LAYOUT_ID,
+  forgetAssets,
   deletePage,
   insertAnimation,
   insertNewElement,
@@ -540,6 +541,25 @@ describe("placeMedia (Story 4.5b)", () => {
     expect(next[0]!.background).toEqual({ kind: "colour", value: "#ffffff" });
     expect(next[0]!.blocks[0]!.background).toEqual({ kind: "colour", value: NEW_BLOCK_COLOUR });
     expect(() => pageSchema.parse(next[0])).not.toThrow();
+  });
+
+  it("forgetAssets also takes a deleted file out of animations and texts' source refs, and leaves pages that never name it", () => {
+    const before = pages();
+    const block = before[0]!.blocks[0]!;
+    block.elements = [
+      ...block.elements.slice(0, 2),
+      { elementId: "cccccccc-0000-4000-8000-000000000101", type: "animation", animation: "carousel_04", assetIds: [OLD, FILE], fit: "fit" },
+      { elementId: "cccccccc-0000-4000-8000-000000000102", type: "text", style: "text", text: "Ciao", provenance: "generated", sourceRefs: [{ kind: "asset", id: OLD }, { kind: "asset", id: FILE }] },
+    ] as DocumentElement[];
+    const next = forgetAssets(before, [OLD.toUpperCase()]);
+    const els = next[0]!.blocks[0]!.elements;
+    expect(els[1]).toMatchObject({ elementId: IMG, assetId: null });
+    expect(els[2]).toMatchObject({ assetIds: [FILE] });
+    expect(els[3]).toMatchObject({ sourceRefs: [{ kind: "asset", id: FILE }] });
+    expect(els[0]).toBe(before[0]!.blocks[0]!.elements[0]);
+    expect(() => pageSchema.parse(next[0])).not.toThrow();
+    const clean = forgetAssets(before, ["cccccccc-0000-4000-8000-0000000009ff"]);
+    expect(clean).toBe(before);
   });
 });
 

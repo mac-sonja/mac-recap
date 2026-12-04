@@ -412,6 +412,15 @@ describe("ClientConfiguratorPage: the client's whole file (Story 4.12a)", () => 
     expect(props.assets).toMatchObject({ [IMAGE_1]: { url: "https://cdn.test/client" }, [CASE_IMAGE]: { url: "https://cdn.test/case" } });
   });
 
+  it("offers the Media tab's bin, with the client's minimum images, for a role that may manage clients, and none otherwise (owner 2026-12-04)", async () => {
+    const { CLIENT_MATERIAL_MIN_IMAGES } = await vi.importActual<typeof import("@/modules/case-study/domain/client-material")>("@/modules/case-study/domain/client-material");
+    await render();
+    expect(lastProps().mediaRemoval).toEqual({ minImages: CLIENT_MATERIAL_MIN_IMAGES });
+    requireSurface.mockResolvedValue({ ...shell, actor: { ...shell.actor, role: "account_sales_social" } });
+    await render();
+    expect(lastProps().mediaRemoval).toBeUndefined();
+  });
+
   it("edits the client's fields through the client's actions; Pagine di default fills the intro from the client template's texts", async () => {
     await render();
     const props = lastProps();

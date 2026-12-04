@@ -96,6 +96,13 @@ export interface DocumentState {
    * client's file returns false for an edit it refuses (a page moved into another part).
    */
   change: (next: Formats, formatId: FormatId, group?: string) => boolean | void;
+  /**
+   * Rewrites the document with `transform` everywhere: what is shown (saved like an edit) and
+   * every undo and redo step, with no step of its own, so ⌘Z never brings back what it took
+   * out (owner 2026-12-04: a file deleted from the Media leaves every page). True when what is
+   * shown changed.
+   */
+  scrub: (transform: (formats: Formats) => Formats) => boolean;
   /** Saves the latest document now (e.g. when a text editing session ends). */
   flush: () => void;
   /**
@@ -343,6 +350,25 @@ export function useDocument({ subject, revision, base, initial, save, onStale, f
     [show],
   );
 
+  const scrub = useCallback(
+    (transform: (formats: Formats) => Formats): boolean => {
+      if (stopped.current) return false;
+      const fix = (steps: Step[]) =>
+        steps.map((s) => {
+          const formats = transform(s.formats);
+          return formats === s.formats ? s : { ...s, formats };
+        });
+      past.current = fix(past.current);
+      future.current = fix(future.current);
+      group.current = undefined;
+      const next = transform(current.current);
+      if (next === current.current) return false;
+      show(next);
+      return true;
+    },
+    [show],
+  );
+
   const step = useCallback(
     (from: { current: Step[] }, to: { current: Step[] }): FormatId | undefined => {
       if (stopped.current) return undefined;
@@ -437,6 +463,7 @@ export function useDocument({ subject, revision, base, initial, save, onStale, f
     canUndo: history.undo > 0,
     canRedo: history.redo > 0,
     change,
+    scrub,
     flush,
     settle,
     version: currentVersion,

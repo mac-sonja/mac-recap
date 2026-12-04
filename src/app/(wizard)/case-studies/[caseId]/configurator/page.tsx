@@ -156,6 +156,8 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
       media={listed.value.filter(isMedia)}
       clientMedia={clientMediaOf(clientListed, clientAssets)}
       mediaRules={MEDIA_RULES}
+      // Owner 2026-12-04: the Media tab's bin on the case's files, for a role that may remove them (`upload`, as removeAsset).
+      mediaRemoval={can(shell.actor, "upload") ? {} : undefined}
       onRenderAssets={getRenderAssets}
       onApprove={approveCase}
       headVersion={current.headVersion}

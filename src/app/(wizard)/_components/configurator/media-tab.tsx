@@ -1,9 +1,11 @@
 "use client";
 
-import { Film, ImageIcon, Star } from "lucide-react";
+import { Film, ImageIcon, Star, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { confirmAssetUpload, listAssets, presignAssetUpload, setAssetFavourite } from "@/app/(tool)/case-studies/actions";
-import { confirmClientMaterialUpload, listClientMaterial, requestClientMaterialUpload } from "@/app/(tool)/clients/actions";
+import { DANGER_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
+import { Dialog } from "@/app/_components/dialog";
+import { confirmAssetUpload, listAssets, presignAssetUpload, removeAsset, setAssetFavourite } from "@/app/(tool)/case-studies/actions";
+import { confirmClientMaterialUpload, listClientMaterial, removeClientMaterial, requestClientMaterialUpload } from "@/app/(tool)/clients/actions";
 import type { ListedAsset } from "@/modules/material";
 import type { RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
@@ -53,6 +55,7 @@ function MediaTile({
   onPage,
   videoUrl,
   onStar,
+  onRemove,
   onPick,
 }: {
   file: ListedAsset;
@@ -61,6 +64,8 @@ function MediaTile({
   videoUrl: string | undefined;
   /** The favourite star; undefined for a client file (Story 4.5c-2: no star there). */
   onStar?: (file: ListedAsset) => void;
+  /** The bin (owner 2026-12-04); undefined on a file the tab doesn't own, or for a role that may not remove it. */
+  onRemove?: (file: ListedAsset) => void;
   /** A click: the file goes on the page (Story 4.5b); undefined while nothing can be placed. */
   onPick: ((file: ListedAsset) => void) | undefined;
 }) {
@@ -124,22 +129,43 @@ function MediaTile({
           {notes.length > 0 && <span className="sr-only">{`, ${notes.join(", ")}`}</span>}
         </small>
       </Pick>
-      {onStar !== undefined && (
-      <button
-        type="button"
-        aria-pressed={file.isFavourite}
-        aria-label={`${star}: ${file.originalFileName}`}
-        title={star}
-        onClick={() => onStar(file)}
-        className={cn(
-          "grid size-6 shrink-0 place-items-center rounded-full transition-opacity duration-150 active:scale-[0.97]",
-          grid
-            ? "absolute top-3 right-3 bg-scrim/60 text-surface-inverse-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100 aria-pressed:text-primary"
-            : "text-foreground-muted hover:text-foreground aria-pressed:text-foreground-strong",
-        )}
-      >
-        <Star aria-hidden="true" className={cn("size-3", file.isFavourite && "fill-current")} />
-      </button>
+      {(onStar !== undefined || onRemove !== undefined) && (
+        <span className={cn("flex shrink-0 items-center gap-1", grid && "absolute top-3 right-3")}>
+          {onRemove !== undefined && (
+            <button
+              type="button"
+              aria-label={fill(copy.remove.label, { name: file.originalFileName })}
+              title={copy.remove.confirm}
+              data-remove
+              onClick={() => onRemove(file)}
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-full transition-[opacity,color] duration-150 active:scale-[0.97]",
+                grid
+                  ? "bg-scrim/60 text-surface-inverse-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                  : "text-foreground-muted hover:text-danger",
+              )}
+            >
+              <Trash2 aria-hidden="true" className="size-3" />
+            </button>
+          )}
+          {onStar !== undefined && (
+            <button
+              type="button"
+              aria-pressed={file.isFavourite}
+              aria-label={`${star}: ${file.originalFileName}`}
+              title={star}
+              onClick={() => onStar(file)}
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-full transition-opacity duration-150 active:scale-[0.97]",
+                grid
+                  ? "bg-scrim/60 text-surface-inverse-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100 aria-pressed:text-primary"
+                  : "text-foreground-muted hover:text-foreground aria-pressed:text-foreground-strong",
+              )}
+            >
+              <Star aria-hidden="true" className={cn("size-3", file.isFavourite && "fill-current")} />
+            </button>
+          )}
+        </span>
       )}
     </li>
   );
@@ -152,6 +178,19 @@ type Attempt =
   | { kind: "rejected"; message: string }
   /** `unconfirmed`: confirm threw or answered 5xx, so this asset may have been stored anyway. */
   | { kind: "retry"; unconfirmed?: string };
+
+/** The Media tab's bin (owner 2026-12-04), given only for a role that may remove the tab's own files. */
+export interface MediaRemoval {
+  /** Client mode: the client's minimum images; an image removal going below it is asked about first. */
+  minImages?: number;
+  /**
+   * Where the file is on the pages, any format: `page` asks first; `locked` (a page that can't be
+   * edited here, in the client's file) refuses the removal, since the file couldn't be taken off.
+   */
+  usedOnPage: (assetId: string) => "none" | "page" | "locked";
+  /** The server removed it (or it was already gone): it leaves the pages too. */
+  onRemoved: (file: ListedAsset) => void;
+}
 
 export interface MediaTabProps {
   hidden: boolean;
@@ -182,6 +221,8 @@ export interface MediaTabProps {
   onPick?: (file: ListedAsset) => void;
   /** The case's images and videos as read again (after an upload, or while thumbnails are made). */
   onListed?: (files: readonly ListedAsset[]) => void;
+  /** The bin on the tab's own files (never on the second group's); undefined: no bin. */
+  removal?: MediaRemoval;
 }
 
 /**
@@ -202,8 +243,14 @@ export interface MediaTabProps {
  * star; the drop zone uploads to the client's material within its file limit ("Finiscono nei
  * Media di questo cliente."). Below them, under "Dalle sue case", its cases' images and videos:
  * placed like the others, never uploaded to or starred.
+ *
+ * Removal (owner 2026-12-04): for a role that may, a bin on each of the tab's own files (the
+ * case's; client mode: the client's), never on the second group's. The file leaves the list at
+ * once and is soft-deleted, with no undo; already gone counts as removed; a failure puts the tile
+ * back with a message. A file on any page, or a client image that would leave fewer than the
+ * minimum, is asked about first in a dialog; once removed it leaves every page too.
  */
-export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES, rules, assets, onPage, query, view, say, onPick, onListed }: MediaTabProps) {
+export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES, rules, assets, onPage, query, view, say, onPick, onListed, removal }: MediaTabProps) {
   const [files, setFiles] = useState<readonly ListedAsset[]>(initialFiles);
   const [uploading, setUploading] = useState(0);
   const [storageOff, setStorageOff] = useState(false);
@@ -212,6 +259,22 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
   const input = useRef<HTMLInputElement>(null);
   const depth = useRef(0);
   const favouriteBusy = useRef(new Set<string>());
+  /** Ids being removed: a second press sends nothing. */
+  const removeBusy = useRef(new Set<string>());
+  /** Ids removed or being removed: a listing that crosses the removal doesn't bring them back. */
+  const removedIds = useRef(new Set<string>());
+  /** The removal being asked about: the file, and why (on a page, below the client's minimum). */
+  const [asking, setAsking] = useState<{ file: ListedAsset; onPage: boolean; belowMin: boolean } | null>(null);
+  /** After a removal, where focus goes once the tile has left: the next tile's bin, else the previous one's, else the list (`id` null). */
+  const focusAfter = useRef<{ id: string | null } | null>(null);
+  const listRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = focusAfter.current;
+    if (target === null) return;
+    focusAfter.current = null;
+    const bin = target.id === null ? null : listRoot.current?.querySelector<HTMLElement>(`[data-media="${target.id}"] [data-remove]`);
+    (bin ?? listRoot.current)?.focus();
+  });
   const unmounted = useRef(false);
   const hintId = useId();
   const clientHeadingId = useId();
@@ -241,7 +304,9 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
     const fresh = await listClientMaterial({ clientId });
     if (!fresh.ok || unmounted.current) return null;
     // A file not drawn yet keeps the tab polling (as a case file waiting for its thumbnail), so its rendition is read once made.
-    const media = clientMediaOf(fresh.value, assetsNow.current).map((f) => ({ ...f, thumbnailPending: !(f.id in assetsNow.current) }));
+    const media = clientMediaOf(fresh.value, assetsNow.current)
+      .filter((f) => !removedIds.current.has(f.id))
+      .map((f) => ({ ...f, thumbnailPending: !(f.id in assetsNow.current) }));
     setFiles(media);
     onListed?.(media);
     return media;
@@ -253,7 +318,7 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
       if (subject.kind !== "case") return await relistClient(subject.clientId);
       const fresh = await listAssets({ caseId: subject.id });
       if (!fresh.ok || unmounted.current) return null;
-      const media = fresh.value.filter(isMedia);
+      const media = fresh.value.filter((f) => isMedia(f) && !removedIds.current.has(f.id));
       // A star still saving keeps the value it shows.
       setFiles((current) => {
         const shownStar = new Map(current.map((f) => [f.id, f.isFavourite]));
@@ -304,6 +369,57 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
     } finally {
       favouriteBusy.current.delete(file.id);
     }
+  }
+
+  /** The bin: removes at once, or asks first when the file is on a page or a client image would go below the minimum. */
+  function askRemove(file: ListedAsset) {
+    if (removal === undefined || removeBusy.current.has(file.id)) return;
+    const where = removal.usedOnPage(file.id);
+    if (where === "locked") {
+      say(copy.remove.locked);
+      return;
+    }
+    const onPageNow = where === "page";
+    const images = files.filter((f) => f.kind === "image").length;
+    const belowMin = clientMode && removal.minImages !== undefined && file.kind === "image" && images - 1 < removal.minImages;
+    if (onPageNow || belowMin) setAsking({ file, onPage: onPageNow, belowMin });
+    else void remove(file);
+  }
+
+  async function remove(file: ListedAsset) {
+    if (removal === undefined || removeBusy.current.has(file.id)) return;
+    removeBusy.current.add(file.id);
+    removedIds.current.add(file.id);
+    const index = files.findIndex((f) => f.id === file.id);
+    const at = shown.findIndex((f) => f.id === file.id);
+    focusAfter.current = { id: (shown[at + 1] ?? shown[at - 1])?.id ?? null };
+    setFiles((current) => current.filter((f) => f.id !== file.id));
+    let ok: boolean;
+    try {
+      const removed =
+        subject.kind !== "case"
+          ? await removeClientMaterial({ clientId: subject.clientId, assetId: file.id })
+          : await removeAsset({ caseId: subject.id, assetId: file.id });
+      // NOT_FOUND: it is already gone, which is what was asked.
+      ok = removed.ok || removed.error.code === "NOT_FOUND";
+    } catch {
+      ok = false;
+    }
+    removeBusy.current.delete(file.id);
+    if (ok) {
+      removal.onRemoved(file);
+      if (!unmounted.current) say(fill(materialCopy.announce.removed, { name: file.originalFileName }));
+      return;
+    }
+    removedIds.current.delete(file.id);
+    if (unmounted.current) return;
+    setFiles((current) => {
+      if (current.some((f) => f.id === file.id)) return current;
+      const next = [...current];
+      next.splice(Math.min(Math.max(index, 0), next.length), 0, file);
+      return next;
+    });
+    say(materialCopy.errors.remove);
   }
 
   const rejections: Readonly<Record<string, string>> = {
@@ -427,105 +543,137 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
     if (dropped.length > 0) void upload(dropped);
   }
 
+  const closeAsking = () => setAsking(null);
   return (
-    // Files dropped anywhere on the tab upload too: the browser never opens them in place of the configurator.
-    <div hidden={hidden} onDragOver={onDragOver} onDrop={onDrop} className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3.5">
-        {shown.length > 0 ? (
-          <>
-            {clientMode && (
-              <h3 id={ownHeadingId} className={EYEBROW}>
-                {copy.clientGroup}
-              </h3>
-            )}
-            <ul {...(clientMode ? { "aria-labelledby": ownHeadingId } : { "aria-label": copy.label })} className={listClass(view)}>
-              {shown.map((file) => (
-                <MediaTile
-                  key={file.id}
-                  file={file}
-                  view={view}
-                  onPage={onPage.has(file.id.toLowerCase())}
-                  videoUrl={videoUrlOf(assets, file.id)}
-                  onStar={clientMode ? undefined : (f) => void star(f)}
-                  onPick={onPick}
-                />
-              ))}
-            </ul>
-          </>
-        ) : q !== "" && clientShown.length > 0 ? null : files.length === 0 && (q === "" || clientFiles.length === 0) ? (
-          <p className="font-label text-[12.5px] text-foreground-muted">{copy.empty}</p>
-        ) : (
-          <p className="font-label text-[12.5px] text-foreground-muted">{fill(copy.noMatch, { query: query.trim() })}</p>
-        )}
-        {clientShown.length > 0 && (
-          // A line between the project's media and the client's others (owner, 2026-12-02).
-          <div className={cn(shown.length > 0 || q === "" ? "mt-5" : undefined, shown.length > 0 && "border-t border-border pt-4")}>
-            <h3 id={clientHeadingId} className={EYEBROW}>
-              {clientMode ? copy.casesGroup : copy.clientGroup}
-            </h3>
-            <ul aria-labelledby={clientHeadingId} className={listClass(view)}>
-              {clientShown.map((file) => (
-                <MediaTile
-                  key={file.id}
-                  file={file}
-                  view={view}
-                  onPage={onPage.has(file.id.toLowerCase())}
-                  videoUrl={videoUrlOf(assets, file.id)}
-                  onPick={onPick}
-                />
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-      <div className="shrink-0 border-t border-border bg-surface-sidebar px-3.5 py-3">
-        <div
-          role="button"
-          tabIndex={storageOff ? -1 : 0}
-          aria-label={`${copy.drop.lead}, ${copy.drop.choose}`}
-          aria-describedby={hintId}
-          aria-disabled={storageOff || undefined}
-          data-drag-over={over ? "" : undefined}
-          onClick={browse}
-          onKeyDown={onKeyDown}
-          onDragEnter={(event) => {
-            if (event.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
-            depth.current += 1;
-            if (!storageOff) setOver(true);
-          }}
-          onDragLeave={(event) => {
-            if (event.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
-            // Enter/leave also fire on children; only the last leave ends the drag.
-            depth.current = Math.max(0, depth.current - 1);
-            if (depth.current === 0) setOver(false);
-          }}
-          className={cn(
-            "cursor-pointer rounded-2xl border-[1.5px] border-dashed border-border-strong bg-surface-hover p-3.5 text-center transition-[border-color,background-color] duration-150",
-            over && "border-accent bg-accent/5",
-            storageOff && "cursor-not-allowed opacity-60",
+    <>
+      {/* Files dropped anywhere on the tab upload too: the browser never opens them in place of the configurator. */}
+      <div hidden={hidden} onDragOver={onDragOver} onDrop={onDrop} className="flex min-h-0 flex-1 flex-col">
+        <div ref={listRoot} tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3.5 outline-none">
+          {shown.length > 0 ? (
+            <>
+              {clientMode && (
+                <h3 id={ownHeadingId} className={EYEBROW}>
+                  {copy.clientGroup}
+                </h3>
+              )}
+              <ul {...(clientMode ? { "aria-labelledby": ownHeadingId } : { "aria-label": copy.label })} className={listClass(view)}>
+                {shown.map((file) => (
+                  <MediaTile
+                    key={file.id}
+                    file={file}
+                    view={view}
+                    onPage={onPage.has(file.id.toLowerCase())}
+                    videoUrl={videoUrlOf(assets, file.id)}
+                    onStar={clientMode ? undefined : (f) => void star(f)}
+                    onRemove={removal === undefined ? undefined : askRemove}
+                    onPick={onPick}
+                  />
+                ))}
+              </ul>
+            </>
+          ) : q !== "" && clientShown.length > 0 ? null : files.length === 0 && (q === "" || clientFiles.length === 0) ? (
+            <p className="font-label text-[12.5px] text-foreground-muted">{copy.empty}</p>
+          ) : (
+            <p className="font-label text-[12.5px] text-foreground-muted">{fill(copy.noMatch, { query: query.trim() })}</p>
           )}
-        >
-          <b className="block font-label text-[13.5px] font-semibold text-foreground">{copy.drop.lead}</b>
-          <span id={hintId} aria-live="polite" className="font-label text-[12.5px] text-foreground-muted">
-            {uploading > 0 ? fill(copy.drop.uploading, { n: uploading }) : clientMode ? copy.drop.clientHint : copy.drop.hint}
-          </span>
+          {clientShown.length > 0 && (
+            // A line between the project's media and the client's others (owner, 2026-12-02).
+            <div className={cn(shown.length > 0 || q === "" ? "mt-5" : undefined, shown.length > 0 && "border-t border-border pt-4")}>
+              <h3 id={clientHeadingId} className={EYEBROW}>
+                {clientMode ? copy.casesGroup : copy.clientGroup}
+              </h3>
+              <ul aria-labelledby={clientHeadingId} className={listClass(view)}>
+                {clientShown.map((file) => (
+                  <MediaTile
+                    key={file.id}
+                    file={file}
+                    view={view}
+                    onPage={onPage.has(file.id.toLowerCase())}
+                    videoUrl={videoUrlOf(assets, file.id)}
+                    onPick={onPick}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept={acceptFor(rules.contentTypes)}
-          tabIndex={-1}
-          className="hidden"
-          disabled={storageOff}
-          onChange={(event) => {
-            const chosen = [...(event.target.files ?? [])];
-            // Clear it, so choosing the same file again still fires a change.
-            event.target.value = "";
-            if (chosen.length > 0) void upload(chosen);
-          }}
-        />
+        <div className="shrink-0 border-t border-border bg-surface-sidebar px-3.5 py-3">
+          <div
+            role="button"
+            tabIndex={storageOff ? -1 : 0}
+            aria-label={`${copy.drop.lead}, ${copy.drop.choose}`}
+            aria-describedby={hintId}
+            aria-disabled={storageOff || undefined}
+            data-drag-over={over ? "" : undefined}
+            onClick={browse}
+            onKeyDown={onKeyDown}
+            onDragEnter={(event) => {
+              if (event.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
+              depth.current += 1;
+              if (!storageOff) setOver(true);
+            }}
+            onDragLeave={(event) => {
+              if (event.dataTransfer.types.includes(MEDIA_DRAG_TYPE)) return;
+              // Enter/leave also fire on children; only the last leave ends the drag.
+              depth.current = Math.max(0, depth.current - 1);
+              if (depth.current === 0) setOver(false);
+            }}
+            className={cn(
+              "cursor-pointer rounded-2xl border-[1.5px] border-dashed border-border-strong bg-surface-hover p-3.5 text-center transition-[border-color,background-color] duration-150",
+              over && "border-accent bg-accent/5",
+              storageOff && "cursor-not-allowed opacity-60",
+            )}
+          >
+            <b className="block font-label text-[13.5px] font-semibold text-foreground">{copy.drop.lead}</b>
+            <span id={hintId} aria-live="polite" className="font-label text-[12.5px] text-foreground-muted">
+              {uploading > 0 ? fill(copy.drop.uploading, { n: uploading }) : clientMode ? copy.drop.clientHint : copy.drop.hint}
+            </span>
+          </div>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            accept={acceptFor(rules.contentTypes)}
+            tabIndex={-1}
+            className="hidden"
+            disabled={storageOff}
+            onChange={(event) => {
+              const chosen = [...(event.target.files ?? [])];
+              // Clear it, so choosing the same file again still fires a change.
+              event.target.value = "";
+              if (chosen.length > 0) void upload(chosen);
+            }}
+          />
+        </div>
       </div>
-    </div>
+      {/* Mounted only while asking: a closed one would still be in the page (its buttons, its dialog element). */}
+      {asking !== null && (
+        <Dialog
+          open
+          onClose={closeAsking}
+          title={fill(copy.remove.title, { name: asking.file.originalFileName })}
+          description={asking.onPage ? copy.remove.onPage : `${fill(copy.remove.belowMin, { min: removal?.minImages ?? 0 })} ${copy.remove.noUndo}`}
+          actions={
+            <>
+              <button type="button" data-autofocus onClick={closeAsking} className={SECONDARY_ACTION}>
+                {copy.remove.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAsking(null);
+                  void remove(asking.file);
+                }}
+                className={DANGER_ACTION}
+              >
+                {copy.remove.confirm}
+              </button>
+            </>
+          }
+        >
+          {asking.onPage && asking.belowMin ? <p className="text-foreground-muted">{fill(copy.remove.belowMin, { min: removal?.minImages ?? 0 })}</p> : null}
+        </Dialog>
+      )}
+    </>
   );
 }

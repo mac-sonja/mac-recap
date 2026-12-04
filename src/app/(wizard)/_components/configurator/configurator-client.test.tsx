@@ -31,6 +31,7 @@ const clientActions = vi.hoisted(() => ({
   requestClientMaterialUpload: vi.fn(),
   confirmClientMaterialUpload: vi.fn(),
   listClientMaterial: vi.fn(),
+  removeClientMaterial: vi.fn(),
 }));
 vi.mock("@/app/(tool)/clients/actions", () => clientActions);
 const uploads = vi.hoisted(() => ({ uploadFile: vi.fn() }));
@@ -126,7 +127,11 @@ function setup({
   onFork,
   onUpdateApproved,
   onDiscard,
+  media = CLIENT_MEDIA,
+  mediaRemoval,
 }: {
+  media?: readonly ListedAsset[];
+  mediaRemoval?: ConfiguratorProps["mediaRemoval"];
   status?: ConfiguratorProps["header"]["status"];
   editable?: boolean;
   onSave?: SaveFn;
@@ -154,7 +159,8 @@ function setup({
       images={[IMAGE]}
       trial={false}
       theme="system"
-      media={CLIENT_MEDIA}
+      media={media}
+      mediaRemoval={mediaRemoval}
       clientMedia={CASE_MEDIA}
       mediaRules={RULES}
       onApprove={onApprove}
@@ -553,6 +559,50 @@ describe("Configurator in client mode (Story 4.11a)", () => {
       expect(status().textContent).toBe(
         fill(dict.wizard.material.announce.error, { name: "piccola.jpg", message: fill(dict.clientPanel.images.errors.pixels, { min: 1600, max: 8000 }) }),
       );
+    });
+
+    describe("removal (owner 2026-12-04)", () => {
+      const IMAGE_2 = "bbbbbbbb-0000-4000-8000-000000000003";
+      const VIDEO = "bbbbbbbb-0000-4000-8000-000000000004";
+      const r = dict.configurator.media.remove;
+      const media = [...CLIENT_MEDIA, listed(IMAGE_2, "LUM_2.jpg"), { ...listed(VIDEO, "LUM_reel.mp4"), kind: "video" as const, contentType: "video/mp4" as const }];
+      const bin = (name: string) => within(rightPanel()).queryByRole("button", { name: fill(r.label, { name }), hidden: true });
+      const tiles = () => [...rightPanel().querySelector("ul")!.querySelectorAll<HTMLElement>("[data-media]")].map((t) => t.dataset.media);
+      const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]");
+
+      it("a role without manage clients sees no bin", () => {
+        setup({ media });
+        openMedia();
+        expect(bin("LUM_2.jpg")).toBeNull();
+      });
+
+      it("deletes one of the client's videos at once through removeClientMaterial; its cases' files get no bin", async () => {
+        clientActions.removeClientMaterial.mockResolvedValue({ ok: true, value: undefined });
+        setup({ media, mediaRemoval: { minImages: 2 } });
+        openMedia();
+        expect(bin("case.jpg")).toBeNull();
+        fireEvent.click(bin("LUM_reel.mp4")!);
+        expect(dialog()).toBeNull();
+        await flush();
+        expect(clientActions.removeClientMaterial).toHaveBeenCalledWith({ clientId: CLIENT_ID, assetId: VIDEO });
+        expect(caseActions.listAssets).not.toHaveBeenCalled();
+        expect(tiles()).toEqual([IMAGE, IMAGE_2]);
+        expect(status().textContent).toBe(fill(dict.wizard.material.announce.removed, { name: "LUM_reel.mp4" }));
+      });
+
+      it("an image removal leaving fewer than the minimum asks first, with the client panel's words", async () => {
+        clientActions.removeClientMaterial.mockResolvedValue({ ok: true, value: undefined });
+        setup({ media, mediaRemoval: { minImages: 2 } });
+        openMedia();
+        fireEvent.click(bin("LUM_2.jpg")!);
+        expect(dialog()?.textContent).toContain(fill(r.belowMin, { min: 2 }));
+        expect(dialog()?.textContent).toContain(r.noUndo);
+        expect(clientActions.removeClientMaterial).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog()!).getByRole("button", { name: r.confirm, hidden: true }));
+        await flush();
+        expect(clientActions.removeClientMaterial).toHaveBeenCalledWith({ clientId: CLIENT_ID, assetId: IMAGE_2 });
+        expect(tiles()).toEqual([IMAGE, VIDEO]);
+      });
     });
 
     it("over the client's file limit, says so with the client limit's message", async () => {

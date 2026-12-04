@@ -294,6 +294,48 @@ export function clearAssets(pages: readonly Page[], assetIds: readonly string[])
   return changed ? next : pages;
 }
 
+/**
+ * A deleted file forgotten by `pages` (owner 2026-12-04): its images and videos emptied and
+ * its backgrounds reset ({@link clearAssets}), and it taken out of every animation's media
+ * (`assetIds`) and every text's source refs (`{ kind: "asset", id }`), so nothing on the
+ * pages still names it. `pages` itself when none does.
+ */
+export function forgetAssets(pages: readonly Page[], assetIds: readonly string[]): readonly Page[] {
+  const gone = new Set(assetIds.map((id) => id.toLowerCase()));
+  const goneRef = (value: unknown) =>
+    value !== null && typeof value === "object" && (value as { kind?: unknown }).kind === "asset" && typeof (value as { id?: unknown }).id === "string" && gone.has((value as { id: string }).id.toLowerCase());
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      let changed = false;
+      const out: unknown[] = [];
+      for (const item of value) {
+        if (goneRef(item)) {
+          changed = true;
+          continue;
+        }
+        const next = walk(item);
+        if (next !== item) changed = true;
+        out.push(next);
+      }
+      return changed ? out : value;
+    }
+    if (value === null || typeof value !== "object") return value;
+    let changed = false;
+    const out: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value)) {
+      let next: unknown;
+      if (key === "assetIds" && Array.isArray(child)) {
+        const kept = child.filter((id) => typeof id !== "string" || !gone.has(id.toLowerCase()));
+        next = kept.length === child.length ? child : kept;
+      } else next = walk(child);
+      if (next !== child) changed = true;
+      out[key] = next;
+    }
+    return changed ? out : value;
+  };
+  return walk(clearAssets(pages, assetIds)) as readonly Page[];
+}
+
 /** `block` put on page `pageKey` after block `after` (else at the end), the grid restarted, and selected. */
 function insertBlock(pages: readonly Page[], pageKey: string, after: string | undefined, block: Block, formatId: FormatId, template: string): PageEdit {
   const index = pages.findIndex((p) => p.pageKey === pageKey);
