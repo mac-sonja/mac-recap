@@ -11,7 +11,7 @@ import { CASE_TEMPLATE, CLIENT_TEMPLATE, FORMAT_IDS, starterPages, TEMPLATE_TEXT
 import { fill, it as dict } from "@/shared/i18n/it";
 import type { ClientFile, FilePartData } from "./client-file";
 import { Configurator, type ConfiguratorProps } from "./configurator";
-import type { MediaUploadRules } from "./media-files";
+import { pageAssetIds, type MediaUploadRules } from "./media-files";
 import type { ForkResult, SaveInput } from "./use-document";
 import { DEBOUNCE_MS } from "../use-autosave-fields";
 
@@ -32,6 +32,7 @@ const clientActions = vi.hoisted(() => ({
   requestClientMaterialUpload: vi.fn(),
   confirmClientMaterialUpload: vi.fn(),
   listClientMaterial: vi.fn(),
+  removeClientMaterial: vi.fn(),
 }));
 vi.mock("@/app/(tool)/clients/actions", () => clientActions);
 const uploads = vi.hoisted(() => ({ uploadFile: vi.fn() }));
@@ -164,7 +165,9 @@ function setup({
   fields,
   onReorderCases,
   caseOrder,
+  mediaRemoval,
 }: {
+  mediaRemoval?: ConfiguratorProps["mediaRemoval"];
   intro?: FilePartData | null;
   cases?: FilePartData[];
   onSaveIntro?: Save;
@@ -216,6 +219,7 @@ function setup({
       onUpdateApproved={onUpdateApproved}
       onDiscard={onDiscard}
       headVersion={3}
+      mediaRemoval={mediaRemoval}
       file={file}
       {...(fields === undefined
         ? {}
@@ -934,5 +938,64 @@ describe("Reordering the client's cases (Story 4.12b)", () => {
     fireEvent.keyDown(row(CASE_B), { key: "ArrowUp", altKey: true });
     await drag(CASE_C, CASE_A);
     expect(rows()).toEqual([`case:${CASE_A}`, `case:${CASE_B}`, `case:${CASE_C}`]);
+  });
+});
+
+describe("Media removal in the client's file (owner 2026-12-04)", () => {
+  const r = dict.configurator.media.remove;
+  const openMedia = () => fireEvent.click(within(rightPanel()).getByRole("button", { name: dict.configurator.tabs.media, hidden: true }));
+  const bin = () => within(rightPanel()).getByRole("button", { name: fill(r.label, { name: "client.jpg" }), hidden: true });
+  const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]");
+  const refs = (input: SaveInput) => pageAssetIds(Object.values(input.doc.formats).map((f) => f.pages));
+  /** `formats` with `pageKey`'s Presentazione page showing the client's image as its background. */
+  function withImage(formats: FilePartData["formats"], pageKey: string): Record<FormatId, Page[]> {
+    const next = structuredClone(formats) as Record<FormatId, Page[]>;
+    next.presentazione_16_9.find((p) => p.pageKey === pageKey)!.background = { kind: "image", assetId: CLIENT_IMAGE };
+    return next;
+  }
+
+  it("a client image on the intro's and an editable case's pages: asked first, then gone from every part, and ⌘Z doesn't bring it back", async () => {
+    clientActions.removeClientMaterial.mockResolvedValue({ ok: true, value: undefined });
+    const intro = introPart();
+    intro.formats = withImage(intro.formats, intro.formats.presentazione_16_9[0]!.pageKey);
+    const caseA = casePart(CASE_A, "Rebrand", "LUM-2026-02", A_IMAGE);
+    caseA.formats = withImage(caseA.formats, "content");
+    const { onSaveIntro, onSaveCase, file } = setup({ intro, cases: [caseA, casePart(CASE_B, "Showroom", "LUM-2026-01", B_IMAGE)], mediaRemoval: { minImages: 1 } });
+    await flush();
+    // An edit first: the intro's undo step holds the image.
+    const text = ownText(file.intro!.formats.presentazione_16_9[0]!);
+    await type("client_intro|intro", text.id, "Chi è davvero");
+    await debounce();
+
+    openMedia();
+    fireEvent.click(bin());
+    expect(dialog()?.textContent).toContain(r.onPage);
+    fireEvent.click(within(dialog()!).getByRole("button", { name: r.confirm, hidden: true }));
+    await flush();
+    await debounce();
+    expect(clientActions.removeClientMaterial).toHaveBeenCalledWith({ clientId: CLIENT_ID, assetId: CLIENT_IMAGE });
+    const lastIntro = () => vi.mocked(onSaveIntro).mock.calls.at(-1)![0];
+    const lastCaseA = () => vi.mocked(onSaveCase).mock.calls.filter(([input]) => "caseId" in input && input.caseId === CASE_A).at(-1)![0];
+    expect(refs(lastIntro()).has(CLIENT_IMAGE)).toBe(false);
+    expect(refs(lastCaseA()).has(CLIENT_IMAGE)).toBe(false);
+
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    await flush();
+    await debounce();
+    expect(JSON.stringify(lastIntro().doc)).not.toContain("Chi è davvero");
+    expect(refs(lastIntro()).has(CLIENT_IMAGE)).toBe(false);
+  });
+
+  it("a client image on a read-only case's page is refused with a message, and nothing is deleted", async () => {
+    const caseA = casePart(CASE_A, "Rebrand", "LUM-2026-02", A_IMAGE, { revision: { id: "aaaaaaaa-1111-4000-8000-000000000001", version: 2, editable: false, kind: "case_history", fork: false } });
+    caseA.formats = withImage(caseA.formats, "content");
+    setup({ cases: [caseA], mediaRemoval: { minImages: 1 } });
+    await flush();
+    openMedia();
+    fireEvent.click(bin());
+    await flush();
+    expect(dialog()).toBeNull();
+    expect(status().textContent).toBe(r.locked);
+    expect(clientActions.removeClientMaterial).not.toHaveBeenCalled();
   });
 });

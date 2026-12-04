@@ -9,7 +9,7 @@ import { hasBrandPages, renderFormat, type BoundValues, type FormatId, type Rend
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { pageAssetIds, type MediaUploadRules } from "./media-files";
-import { MediaTab } from "./media-tab";
+import { MediaTab, type MediaRemoval } from "./media-tab";
 import { groupLabelOf, type PageGroups } from "./page-groups";
 import { ASPECT, EYEBROW, ICON_BUTTON, SEG, SEG_BUTTON } from "./styles";
 import type { Subject } from "./use-document";
@@ -116,6 +116,8 @@ export interface RightPanelProps {
   onPickMedia?: (file: ListedAsset) => void;
   /** The case's images and videos as the Media tab read them again. */
   onMediaListed?: (files: readonly ListedAsset[]) => void;
+  /** The Media tab's bin on its own files (owner 2026-12-04); undefined for a role that may not remove them. */
+  mediaRemoval?: MediaRemoval;
   onHide: () => void;
   hideRef: Ref<HTMLButtonElement>;
 }
@@ -178,6 +180,7 @@ export function RightPanel({
   mediaTabRef,
   onPickMedia,
   onMediaListed,
+  mediaRemoval,
   onHide,
   hideRef,
 }: RightPanelProps) {
@@ -457,6 +460,7 @@ export function RightPanel({
         say={say}
         onPick={onPickMedia}
         onListed={onMediaListed}
+        removal={mediaRemoval}
       />
     </aside>
   );

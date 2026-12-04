@@ -140,6 +140,8 @@ export default async function ClientConfiguratorPage({ params }: ClientConfigura
       media={clientMediaOf(clientListed, clientAssets).map((file) => ({ ...file, thumbnailPending: !(file.id in clientAssets) }))}
       clientMedia={caseMedia.value}
       mediaRules={MEDIA_RULES}
+      // Owner 2026-12-04: the Media tab's bin on the client's files, for a role that may remove them (`manage clients`, as removeClientMaterial).
+      mediaRemoval={can(shell.actor, "manage clients") ? { minImages: caseStudy.CLIENT_MATERIAL_MIN_IMAGES } : undefined}
       onRenderAssets={getClientFileRenderAssets}
       onApprove={approveIntro}
       {...(introPart === null ? {} : { headVersion: introPart.headVersion })}

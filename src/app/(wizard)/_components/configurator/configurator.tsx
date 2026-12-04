@@ -58,6 +58,7 @@ import {
   applyLayout,
   clearAssets,
   deletePage,
+  forgetAssets,
   insertAnimation,
   insertNewElement,
   MAX_ELEMENTS_PER_BLOCK,
@@ -153,6 +154,13 @@ export interface ConfiguratorProps {
    * Sfondo · Immagine, the Animazione dialog). Never starred, removed or uploaded here.
    */
   clientMedia?: readonly ListedAsset[];
+  /**
+   * The Media tab's bin on the tab's own files (owner 2026-12-04): given only for a role that may
+   * remove them (`upload` for a case's files, `manage clients` for a client's). A file removed
+   * leaves every page of every format. `minImages`: client mode, the client's minimum images,
+   * asked about before an image removal goes below it.
+   */
+  mediaRemoval?: { minImages?: number };
   /** **Approva** (Story 4.8); undefined: it says it arrives soon. Client mode (Story 4.11a): keyed by `clientIntroId`, back to `back` after. */
   onApprove?: (input: SubjectKey & {
     revisionId: string;
@@ -287,6 +295,7 @@ export function Configurator({
   media,
   mediaRules,
   clientMedia = NO_CLIENT_MEDIA,
+  mediaRemoval,
   onRenderAssets,
   onApprove,
   headVersion,
@@ -1010,6 +1019,54 @@ export function Configurator({
       readMissing([...fresh, ...clientMedia]);
     },
     [clientMedia, readMissing],
+  );
+
+  /**
+   * Where a file is on the pages, any format (the client's file: any part's pages, those it doesn't
+   * show included): nowhere, on pages that can be edited here, or (`locked`) on a part's page that
+   * can't be (read-only or not running), so it can't be taken off.
+   */
+  const usedOnPage = useCallback(
+    (assetId: string): "none" | "page" | "locked" => {
+      const id = assetId.toLowerCase();
+      const on = (f: Formats) => pageAssetIds(Object.values(f)).has(id);
+      if (filed === null) return on(formats) ? "page" : "none";
+      let found: "none" | "page" = "none";
+      for (const part of [...(filed.introPart === null ? [] : [filed.introPart]), ...filed.cases]) {
+        const f = filed.partFormats(part.key);
+        if (f === undefined || !on(f)) continue;
+        if (!filed.canEdit(part.key)) return "locked";
+        found = "page";
+      }
+      return found;
+    },
+    [filed, formats],
+  );
+
+  /**
+   * A file the Media tab deleted (owner 2026-12-04): out of the files and the render assets, and
+   * off every page of every format (its cells empty), the undo history included, so ⌘Z never
+   * brings it back. Autosaved like an edit.
+   */
+  const mediaRemoved = useCallback(
+    (file: ListedAsset) => {
+      const id = file.id.toLowerCase();
+      setFiles((current) => current.filter((f) => f.id.toLowerCase() !== id));
+      setAssets((current) => {
+        const keys = Object.keys(current).filter((key) => key.toLowerCase() === id);
+        if (keys.length === 0) return current;
+        const next = { ...current };
+        for (const key of keys) delete next[key];
+        return next;
+      });
+      doc.scrub((all) => forgetAssetsIn(all, [file.id]));
+    },
+    [doc],
+  );
+  const removal = useMemo(
+    // Only while the document can be edited: a removal must be able to take the file off the pages.
+    () => (mediaRemoval === undefined || !editable ? undefined : { ...mediaRemoval, usedOnPage, onRemoved: mediaRemoved }),
+    [mediaRemoval, editable, usedOnPage, mediaRemoved],
   );
 
   // A client file whose rendition wasn't ready when the page loaded is asked for once on opening (Story 4.5c-2), then at every listing.
@@ -1868,6 +1925,7 @@ export function Configurator({
             mediaTabRef={mediaTab}
             onPickMedia={editable ? pickFile : undefined}
             onMediaListed={listed}
+            mediaRemoval={removal}
             onHide={() => toggleRight(false)}
             hideRef={hideRight}
           />
@@ -1875,6 +1933,19 @@ export function Configurator({
       </div>
     </div>
   );
+}
+
+/** Every format's pages with `assetIds` forgotten (`forgetAssets`); `formats` itself when no page names them. */
+function forgetAssetsIn(formats: Formats, assetIds: readonly string[]): Formats {
+  let changed = false;
+  const next = Object.fromEntries(
+    Object.entries(formats).map(([id, pages]) => {
+      const out = forgetAssets(pages, assetIds);
+      if (out !== pages) changed = true;
+      return [id, out];
+    }),
+  ) as Formats;
+  return changed ? next : formats;
 }
 
 /** A field change shown before the page reloads (Story 4.3d): on the loaded values and fields it was made on. */

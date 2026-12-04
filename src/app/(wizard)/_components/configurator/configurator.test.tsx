@@ -15,10 +15,11 @@ import {
 import { fill, it as dict } from "@/shared/i18n/it";
 import type { ListedAsset } from "@/modules/material";
 import { Configurator, type ConfiguratorProps } from "./configurator";
-import { MEDIA_DRAG_TYPE, type MediaUploadRules } from "./media-files";
+import { MEDIA_DRAG_TYPE, pageAssetIds, type MediaUploadRules } from "./media-files";
 import { generatedTextsOf, type GeneratedTexts } from "./default-pages";
 import { ownTextIds } from "./in-place-text";
 import { STATUS_MESSAGE_MS } from "./status-message";
+import { THUMBNAIL_POLL_MS } from "../material-step";
 import { BACKGROUND_SWATCHES, NEW_BLOCK_COLOUR, restartGrid } from "./page-editing";
 import { TEXT_COLOURS, textElementAt } from "./text-editing";
 
@@ -40,6 +41,7 @@ const actions = vi.hoisted(() => ({
   presignAssetUpload: vi.fn(),
   confirmAssetUpload: vi.fn(),
   setAssetFavourite: vi.fn(),
+  removeAsset: vi.fn(),
 }));
 vi.mock("@/app/(tool)/case-studies/actions", () => actions);
 // The client logo's upload (Story 4.3d's Sostituisci logo).
@@ -104,6 +106,7 @@ function setup(
     fields,
     fieldOptions,
     fieldActions,
+    mediaRemoval,
     status = "in_review",
     fork,
     onFork,
@@ -129,6 +132,7 @@ function setup(
     fields?: ConfiguratorProps["fields"];
     fieldOptions?: ConfiguratorProps["fieldOptions"];
     fieldActions?: ConfiguratorProps["fieldActions"];
+    mediaRemoval?: ConfiguratorProps["mediaRemoval"];
   } = {},
 ) {
   return render(
@@ -159,6 +163,7 @@ function setup(
       fields={fields}
       fieldOptions={fieldOptions}
       fieldActions={fieldActions}
+      mediaRemoval={mediaRemoval}
     />,
   );
 }
@@ -2177,6 +2182,206 @@ describe("Configurator Media tab (Story 4.5a)", () => {
     setup();
     openMedia();
     expect(rightPanel().textContent).not.toMatch(/colora|filtr|effett/i);
+  });
+});
+
+describe("Configurator Media removal (owner 2026-12-04)", () => {
+  const P = "eeeeeeee-0000-4000-8000-000000000011";
+  const PHOTO_BLOCK = "eeeeeeee-0000-4000-8000-000000000012";
+  const PHOTO = "eeeeeeee-0000-4000-8000-000000000014";
+  const CLIENT_IMAGE = "bbbbbbbb-0000-4000-8000-0000000000c1";
+  const r = dict.configurator.media.remove;
+
+  /** The starter pages (IMAGE on a page of every format), the first Presentazione page a single photo block showing `photo`. */
+  function fixture(photo: string | null = IMAGE): Record<FormatId, Page[]> {
+    const pages = structuredClone(starterFormats());
+    const page = pages.presentazione_16_9[0]!;
+    page.pageKey = P;
+    page.blocks = [{ blockId: PHOTO_BLOCK, name: "Foto", background: { kind: "colour", value: NEW_BLOCK_COLOUR }, elements: [{ elementId: PHOTO, type: "image", assetId: photo, fit: "crop" }] }];
+    restartGrid(page, "presentazione_16_9", "mac-case@1");
+    return pages;
+  }
+  const openMedia = () => fireEvent.click(button(dict.configurator.tabs.media, rightPanel()));
+  const tiles = () => [...rightPanel().querySelectorAll<HTMLElement>("[data-media]")].map((t) => t.dataset.media);
+  const bin = (name: string) => button(fill(r.label, { name }), rightPanel());
+  const queryBin = (name: string) => within(rightPanel()).queryByRole("button", { name: fill(r.label, { name }), hidden: true });
+  const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]");
+  const lastDoc = (onSave: ReturnType<typeof vi.fn<SaveFn>>) => onSave.mock.calls.at(-1)![0].doc;
+  const refsOf = (doc: unknown) => [...pageAssetIds(Object.values((doc as { formats: Record<string, { pages: unknown }> }).formats).map((f) => f.pages))];
+  async function settle() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+  }
+
+  beforeEach(() => {
+    for (const fn of Object.values(actions)) fn.mockReset();
+    actions.listAssets.mockResolvedValue({ ok: true, value: MEDIA });
+    actions.removeAsset.mockResolvedValue({ ok: true, value: undefined });
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  });
+
+  it("a role without the permission sees no bin", () => {
+    setup();
+    openMedia();
+    expect(queryBin("LUM_reel.mp4")).toBeNull();
+    expect(queryBin("LUM_cover.jpg")).toBeNull();
+  });
+
+  it("a revision that can't be edited shows no bin", () => {
+    setup(false, formats, { editable: false, mediaRemoval: {} });
+    openMedia();
+    expect(queryBin("LUM_reel.mp4")).toBeNull();
+    expect(queryBin("LUM_cover.jpg")).toBeNull();
+  });
+
+  it("a listing that crosses the removal doesn't bring the tile back", async () => {
+    actions.listAssets.mockResolvedValue({ ok: true, value: MEDIA });
+    actions.removeAsset.mockReturnValue(new Promise(() => {}));
+    // IMAGE still waits for its thumbnail, so the tab keeps listing while VIDEO is removed.
+    setup(false, formats, { mediaRemoval: {}, media: [{ ...MEDIA[0]!, thumbnailPending: true }, MEDIA[1]!] });
+    openMedia();
+    fireEvent.click(bin("LUM_reel.mp4"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(THUMBNAIL_POLL_MS + 100);
+    });
+    expect(actions.listAssets).toHaveBeenCalled();
+    expect(tiles()).toEqual([IMAGE]);
+  });
+
+  it("the client's files (Del cliente) get no bin in a case configurator", () => {
+    setup(false, formats, { mediaRemoval: {}, clientMedia: [listed(CLIENT_IMAGE, "image", "cliente.jpg")] });
+    openMedia();
+    expect(queryBin("LUM_reel.mp4")).not.toBeNull();
+    expect(queryBin("cliente.jpg")).toBeNull();
+  });
+
+  it("a file on no page is removed at once, once, and announced", async () => {
+    const onSave = vi.fn(savedOk);
+    let resolve!: (value: unknown) => void;
+    actions.removeAsset.mockReturnValue(new Promise((done) => (resolve = done)));
+    setup(false, formats, { mediaRemoval: {}, onSave });
+    openMedia();
+    const reel = bin("LUM_reel.mp4");
+    fireEvent.click(reel);
+    fireEvent.click(reel);
+    expect(dialog()).toBeNull();
+    expect(tiles()).toEqual([IMAGE]);
+    // Focus goes to the tile left (the last one gone: the previous tile's bin).
+    expect(document.activeElement).toBe(bin("LUM_cover.jpg"));
+    await act(async () => resolve({ ok: true, value: undefined }));
+    await settle();
+    expect(actions.removeAsset).toHaveBeenCalledTimes(1);
+    expect(actions.removeAsset).toHaveBeenCalledWith({ caseId: CASE_ID, assetId: VIDEO });
+    expect(status().textContent).toBe(fill(dict.wizard.material.announce.removed, { name: "LUM_reel.mp4" }));
+    // Nothing on a page changed: nothing to save.
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("already removed (NOT_FOUND) counts as removed", async () => {
+    actions.removeAsset.mockResolvedValue({ ok: false, status: 404, error: { code: "NOT_FOUND", message: "m" } });
+    setup(false, formats, { mediaRemoval: {} });
+    openMedia();
+    fireEvent.click(bin("LUM_reel.mp4"));
+    await settle();
+    expect(tiles()).toEqual([IMAGE]);
+    expect(status().textContent).toBe(fill(dict.wizard.material.announce.removed, { name: "LUM_reel.mp4" }));
+  });
+
+  it("a server failure puts the tile back in its place and says so", async () => {
+    actions.removeAsset.mockResolvedValue({ ok: false, status: 500, error: { code: "ASSET_WRITE_FAILED", message: "m" } });
+    setup(false, formats, { mediaRemoval: {} });
+    openMedia();
+    fireEvent.click(bin("LUM_cover.jpg"));
+    fireEvent.click(within(dialog()!).getByRole("button", { name: r.confirm, hidden: true }));
+    await settle();
+    expect(tiles()).toEqual([IMAGE, VIDEO]);
+    expect(status().textContent).toBe(dict.wizard.material.errors.remove);
+  });
+
+  it("a file on a page asks first; Annulla changes nothing", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, fixture(), { mediaRemoval: {}, onSave });
+    openMedia();
+    fireEvent.click(bin("LUM_cover.jpg"));
+    expect(dialog()?.textContent).toContain(fill(r.title, { name: "LUM_cover.jpg" }));
+    expect(dialog()?.textContent).toContain(r.onPage);
+    fireEvent.click(within(dialog()!).getByRole("button", { name: r.cancel, hidden: true }));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(actions.removeAsset).not.toHaveBeenCalled();
+    expect(tiles()).toEqual([IMAGE, VIDEO]);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("on Elimina, the file leaves the Media and every page of every format, saves, and ⌘Z never brings it back", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, fixture(), { mediaRemoval: {}, onSave });
+    // An edit first: its undo step holds IMAGE on the photo.
+    const drag = { dataTransfer: { types: [MEDIA_DRAG_TYPE], getData: (type: string) => (type === MEDIA_DRAG_TYPE ? VIDEO : ""), dropEffect: "none" } };
+    const photo = pageNode(P).querySelector<HTMLElement>(`[data-element-id="${PHOTO}"]`)!;
+    fireEvent.dragOver(photo, drag);
+    fireEvent.drop(photo, drag);
+    await settle();
+    expect(refsOf(lastDoc(onSave))).toContain(IMAGE);
+
+    openMedia();
+    fireEvent.click(bin("LUM_cover.jpg"));
+    fireEvent.click(within(dialog()!).getByRole("button", { name: r.confirm, hidden: true }));
+    await settle();
+    expect(actions.removeAsset).toHaveBeenCalledWith({ caseId: CASE_ID, assetId: IMAGE });
+    expect(tiles()).toEqual([VIDEO]);
+    expect(refsOf(lastDoc(onSave))).not.toContain(IMAGE);
+    expect(validateNewDocument(lastDoc(onSave))).toMatchObject({ ok: true });
+
+    // ⌘Z undoes the drop: the photo comes back empty, not showing the deleted file.
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    await settle();
+    expect(lastDoc(onSave).formats.presentazione_16_9.pages[0].blocks[0].elements[0]).toMatchObject({ type: "image", assetId: null });
+    expect(refsOf(lastDoc(onSave))).not.toContain(IMAGE);
+  });
+
+  it("redo after a removal never brings the file back", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, fixture(null), { mediaRemoval: {}, onSave });
+    // IMAGE put on the empty photo, then undone: the redo step holds it.
+    const drag = { dataTransfer: { types: [MEDIA_DRAG_TYPE], getData: (type: string) => (type === MEDIA_DRAG_TYPE ? IMAGE : ""), dropEffect: "none" } };
+    const photo = pageNode(P).querySelector<HTMLElement>(`[data-element-id="${PHOTO}"]`)!;
+    fireEvent.dragOver(photo, drag);
+    fireEvent.drop(photo, drag);
+    await settle();
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    await settle();
+
+    openMedia();
+    fireEvent.click(bin("LUM_cover.jpg"));
+    fireEvent.click(within(dialog()!).getByRole("button", { name: r.confirm, hidden: true }));
+    await settle();
+    expect(refsOf(lastDoc(onSave))).not.toContain(IMAGE);
+
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true, shiftKey: true });
+    await settle();
+    expect(lastDoc(onSave).formats.presentazione_16_9.pages[0].blocks[0].elements[0]).toMatchObject({ type: "image", assetId: null });
+    expect(refsOf(lastDoc(onSave))).not.toContain(IMAGE);
+  });
+
+  it("a server failure on a file on a page leaves the pages unchanged", async () => {
+    const onSave = vi.fn(savedOk);
+    actions.removeAsset.mockResolvedValue({ ok: false, status: 500, error: { code: "ASSET_WRITE_FAILED", message: "m" } });
+    setup(false, fixture(), { mediaRemoval: {}, onSave });
+    openMedia();
+    fireEvent.click(bin("LUM_cover.jpg"));
+    fireEvent.click(within(dialog()!).getByRole("button", { name: r.confirm, hidden: true }));
+    await settle();
+    expect(tiles()).toEqual([IMAGE, VIDEO]);
+    expect(status().textContent).toBe(dict.wizard.material.errors.remove);
+    expect(onSave).not.toHaveBeenCalled();
   });
 });
 

@@ -239,6 +239,16 @@ describe("ConfiguratorPage", () => {
     expect(props.clientFiles).toEqual([{ id: "cccccccc-0000-4000-8000-000000000001", name: "logo.png" }]);
   });
 
+  it("offers the Media tab's bin for a role that may upload, and none for one that may not (owner 2026-12-04)", async () => {
+    configuratorProps.mockClear();
+    await render();
+    expect(configuratorProps.mock.calls.at(-1)![0].mediaRemoval).toEqual({});
+    requireSurface.mockResolvedValue({ ...shell, actor: { ...shell.actor, role: "account_sales_social" } });
+    configuratorProps.mockClear();
+    await render();
+    expect(configuratorProps.mock.calls.at(-1)![0].mediaRemoval).toBeUndefined();
+  });
+
   it("gives the field edits the stored fields, the sector list, the limits and the client's and case's own saves (Story 4.3d)", async () => {
     configuratorProps.mockClear();
     await render();

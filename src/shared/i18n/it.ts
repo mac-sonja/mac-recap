@@ -1643,6 +1643,26 @@ export const it = {
       place: "Clic o trascina per metterlo sulla pagina",
       /** A tile dropped on a page outside every block. */
       dropOffBlock: "Trascina il file dentro un blocco.",
+      /**
+       * The bin on a tile the tab owns (owner 2026-12-04): the file leaves the Media at once, with
+       * no undo; asked first only when it is on a page or a client image would go below the minimum.
+       */
+      remove: {
+        /** The bin's accessible name; `{name}` is the file name. */
+        label: "Elimina {name}",
+        /** The confirm dialog's title. */
+        title: "Eliminare {name}?",
+        /** The file is on a page of some format: deleting it takes it off there too. */
+        onPage: "È usato nelle pagine: lo togliamo anche da lì. Non si può annullare.",
+        /** A client image removal leaving fewer than `{min}` (the Clienti wording). */
+        belowMin: "Con meno di {min} immagini il cliente resta da completare.",
+        /** Closes every confirm that doesn't already say it. */
+        noUndo: "Non si può annullare.",
+        /** On a page of a part of the client's file that can't be edited here: refused, nothing deleted. */
+        locked: "È su una pagina che qui non si può modificare: toglilo prima da lì.",
+        confirm: "Elimina",
+        cancel: "Annulla",
+      },
       /** A save refused for files no longer in the Media (deleted elsewhere); `{name}` is the file's name, or `unknown`. */
       missing: {
         one: "{name} non è più nei Media, quindi non possiamo salvare.",
