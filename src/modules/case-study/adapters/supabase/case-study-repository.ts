@@ -52,6 +52,12 @@ const UPDATE_FIELDS_REFUSALS: Refusals = {
   STALE_STATUS: { code: "STALE_STATUS", message: "The case study is no longer Da approvare." },
   INVALID_INPUT: { code: "INVALID_INPUT", message: "businessLines: Required." },
 };
+/** `rename_case_study` raises these (owner 2026-12-04); nothing is written then. */
+const RENAME_REFUSALS: Refusals = {
+  NOT_FOUND: { code: "NOT_FOUND", message: "No case study with this id." },
+  STALE_STATUS: { code: "STALE_STATUS", message: "The case study is no longer Da approvare or Approvato." },
+  INVALID_INPUT: { code: "INVALID_INPUT", message: "name: Must be 1–120 characters." },
+};
 /** `delete_case_study` raises these (Stories 4.1, 5.2); nothing is written then. */
 const DELETE_REFUSALS: Refusals = {
   NOT_FOUND: { code: "NOT_FOUND", message: "No case study with this id." },
@@ -243,6 +249,27 @@ export function createSupabaseCaseStudyRepository(
         return err({ code: "CASE_STUDY_WRITE_FAILED", message: "Could not save the case study fields." });
       }
       return reread(data.id, { actorId, what: "fields update" });
+    },
+
+    async rename(input, actorId) {
+      // One Postgres function saves the name and appends `case_renamed` atomically (owner 2026-12-04).
+      const { data, error } = await client().rpc("rename_case_study", {
+        p_case_id: input.caseId,
+        p_name: input.name,
+        p_actor_id: actorId,
+      });
+      if (error) {
+        const refused = refusalOf(error, RENAME_REFUSALS);
+        if (refused?.code === "INVALID_INPUT") return err({ ...refused, details: { fields: ["name"] } });
+        if (refused) return err({ ...refused, details: { id: input.caseId } });
+        log.error(`case_study rename failed: ${error.code}`, { caseId: input.caseId, actorId });
+        return err({ code: "CASE_STUDY_WRITE_FAILED", message: "Could not rename the case study.", details: { caseId: input.caseId } });
+      }
+      if (data === null) {
+        log.error("case_study rename failed: no row returned", { caseId: input.caseId, actorId });
+        return err({ code: "CASE_STUDY_WRITE_FAILED", message: "Could not rename the case study." });
+      }
+      return reread(data.id, { actorId, what: "rename" });
     },
 
     async findById(id) {

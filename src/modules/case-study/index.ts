@@ -83,6 +83,7 @@ import { makeTransition } from "@/modules/case-study/application/transition";
 import { makeDeleteCaseStudy } from "@/modules/case-study/application/delete-case-study";
 import { makeDuplicateCaseStudy } from "@/modules/case-study/application/duplicate-case-study";
 import { makeUpdateCaseFields } from "@/modules/case-study/application/update-case-fields";
+import { makeRenameCase } from "@/modules/case-study/application/rename-case";
 import { makeUpdateCaseStudyDetails } from "@/modules/case-study/application/update-case-study-details";
 import { makeUpdateClient } from "@/modules/case-study/application/update-client";
 import type { CaseEvent } from "@/modules/case-study/domain/case-event";
@@ -105,12 +106,13 @@ import type { ClientMaterialStorage } from "@/modules/case-study/ports/client-ma
 import type { LogoStorage } from "@/modules/case-study/ports/logo-storage";
 import type { Result } from "@/shared/result";
 
-export { CASE_CREATED, CASE_DELETED, CASE_DETAILS_UPDATED, CASE_EXPORTED, TRANSITION } from "@/modules/case-study/domain/case-event";
+export { CASE_CREATED, CASE_DELETED, CASE_DETAILS_UPDATED, CASE_EXPORTED, CASE_RENAMED, TRANSITION } from "@/modules/case-study/domain/case-event";
 export type { CaseEvent, RecordEventInput } from "@/modules/case-study/domain/case-event";
 export { ACTIVITY_TYPES } from "@/modules/case-study/domain/case-activity";
 export type { ActivityType, CaseActivity } from "@/modules/case-study/domain/case-activity";
 export {
   BUSINESS_LINES,
+  CASE_NAME_MAX,
   CLIENT_BRIEF_FIELDS,
   CLIENT_BRIEF_MAX,
   CLIENT_DESCRIPTION_MAX,
@@ -256,6 +258,19 @@ export function updateDetails(actor: Actor, input: unknown): Promise<Result<Case
  */
 export function updateCaseFields(actor: Actor, input: unknown): Promise<Result<CaseStudy>> {
   return makeUpdateCaseFields(createSupabaseCaseStudyRepository())(actor, input);
+}
+
+/**
+ * Renames a Da approvare or Approvato case from the configurator's top bar (owner
+ * 2026-12-04): input `{ caseId, name }`, the name trimmed, 1–120 characters. Only the name
+ * changes (lists, the header, download file names): never the code, a page text, a revision
+ * or the approved version. A changed name writes one `case_renamed` event `{ name }` with the
+ * actor in the same transaction; an unchanged one writes nothing. Call only after
+ * `authorize(actor, 'fill details')`. `INVALID_INPUT`, `NOT_FOUND` (unknown or deleted),
+ * `STALE_STATUS` (not Da approvare or Approvato); nothing is written on any error.
+ */
+export function renameCase(actor: Actor, input: unknown): Promise<Result<CaseStudy>> {
+  return makeRenameCase(createSupabaseCaseStudyRepository())(actor, input);
 }
 
 /**

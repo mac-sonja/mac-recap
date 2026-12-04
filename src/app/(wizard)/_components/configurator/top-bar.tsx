@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Eye, Pencil, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useId, type ReactNode, type Ref } from "react";
+import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { StatusBadge } from "@/app/_components/status-badge";
 import type { CaseStatus } from "@/modules/access";
@@ -24,6 +24,12 @@ export interface ConfiguratorHeader {
 
 export interface TopBarProps {
   header: ConfiguratorHeader;
+  /**
+   * Owner 2026-12-04: the name is renamed in place (a case, with `fill details`); absent, it is
+   * plain text (the client modes, a role without the permission). Called with the trimmed,
+   * valid, changed name only.
+   */
+  onRename?: (name: string) => void;
   back: { href: string; label: string };
   formatId: FormatId;
   onFormat: (formatId: FormatId) => void;
@@ -68,8 +74,133 @@ const SAVE_LABEL: Readonly<Record<SaveState, string>> = {
   retrying: it.configurator.retrying,
 };
 
-/** The top bar's left side: back, name, code and status badge. */
-export function DocumentHeading({ header, back }: Pick<TopBarProps, "header" | "back">) {
+/** The longest name the rename takes, in characters once trimmed (as `CASE_NAME_MAX` on the server). */
+export const NAME_MAX = 120;
+
+/** What's wrong with a typed name, or null when it can be saved. */
+function nameProblem(name: string): string | null {
+  const trimmed = name.trim();
+  if (trimmed === "") return it.configurator.rename.empty;
+  if ([...trimmed].length > NAME_MAX) return it.configurator.rename.tooLong;
+  return null;
+}
+
+const NAME_TEXT = "font-label text-sm font-semibold text-foreground-strong";
+
+/**
+ * The document's name, renamed in place (owner 2026-12-04): a click turns it into a text
+ * field; Enter or leaving the field saves, Esc cancels. A blank or too long name keeps the
+ * field open with the reason; an unchanged one just closes.
+ */
+function EditableName({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The name when the field opened: "unchanged" is measured against it, not a name that changed meanwhile. */
+  const original = useRef(name);
+  /** Set once the field closed, so the blur that may follow Enter or Esc saves nothing. */
+  const closed = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const problemId = useId();
+  const hintId = useId();
+
+  /** `refocus` after Enter and Esc only: leaving by Tab or a click keeps focus where it went. */
+  const close = (refocus: boolean) => {
+    closed.current = true;
+    setDraft(null);
+    setProblem(null);
+    if (refocus) queueMicrotask(() => button.current?.focus());
+  };
+  const commit = (value: string, refocus: boolean) => {
+    if (closed.current) return;
+    const trimmed = value.trim();
+    // Unchanged first: an older name over 120 characters can still be closed as it is.
+    if (trimmed === original.current.trim()) {
+      close(refocus);
+      return;
+    }
+    const wrong = nameProblem(value);
+    if (wrong !== null) {
+      setProblem(wrong);
+      return;
+    }
+    close(refocus);
+    onRename(trimmed);
+  };
+
+  if (draft === null) {
+    return (
+      <>
+        <span id={hintId} hidden>
+          {it.configurator.rename.hint}
+        </span>
+        <button
+          ref={button}
+          type="button"
+          title={it.configurator.rename.hint}
+          aria-describedby={hintId}
+          onClick={() => {
+            closed.current = false;
+            original.current = name;
+            setDraft(name);
+          }}
+          className={cn(
+            NAME_TEXT,
+            "ml-1 min-w-0 cursor-text truncate rounded-md px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-hover",
+          )}
+        >
+          {name}
+        </button>
+      </>
+    );
+  }
+  return (
+    <div className="relative ml-1 min-w-0 flex-1">
+      <input
+        autoFocus
+        type="text"
+        value={draft}
+        maxLength={NAME_MAX * 2}
+        aria-label={it.configurator.rename.label}
+        aria-invalid={problem !== null || undefined}
+        aria-describedby={problem !== null ? problemId : undefined}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setProblem(null);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            // Enter that ends an IME composition is the composition's, not a save.
+            if (event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            commit(event.currentTarget.value, true);
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            close(true);
+          }
+        }}
+        onBlur={(event) => commit(event.currentTarget.value, false)}
+        className={cn(
+          NAME_TEXT,
+          "h-8 w-full max-w-[28rem] rounded-md border border-border-strong bg-surface-raised px-1.5 outline-none focus:border-foreground-muted aria-invalid:border-danger",
+        )}
+      />
+      {problem !== null && (
+        <p
+          id={problemId}
+          role="alert"
+          className="absolute top-full left-0 z-30 mt-1 rounded-md bg-surface-raised px-2 py-1 font-body text-[12.5px] whitespace-nowrap text-danger shadow-popover"
+        >
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The top bar's left side: back, name (renamed in place with `onRename`), code and status badge. */
+export function DocumentHeading({ header, back, onRename }: Pick<TopBarProps, "header" | "back" | "onRename">) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Link
@@ -79,7 +210,11 @@ export function DocumentHeading({ header, back }: Pick<TopBarProps, "header" | "
       >
         <ArrowLeft aria-hidden="true" className="size-[18px]" />
       </Link>
-      <span className="ml-1 min-w-0 truncate font-label text-sm font-semibold text-foreground-strong">{header.name}</span>
+      {onRename === undefined ? (
+        <span className={cn(NAME_TEXT, "ml-1 min-w-0 truncate")}>{header.name}</span>
+      ) : (
+        <EditableName name={header.name} onRename={onRename} />
+      )}
       {header.status !== undefined && <StatusBadge status={header.status} className="shrink-0" />}
     </div>
   );
@@ -111,6 +246,7 @@ export function FormatSwitch({ formatId, onFormat }: Pick<TopBarProps, "formatId
  */
 export function TopBar({
   header,
+  onRename,
   back,
   formatId,
   onFormat,
@@ -141,7 +277,7 @@ export function TopBar({
         approvedCase ? "grid-cols-[minmax(0,1fr)_auto_34rem]" : "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
       )}
     >
-      <DocumentHeading header={header} back={back} />
+      <DocumentHeading header={header} back={back} onRename={onRename} />
 
       <div className="flex items-center gap-2">
         <FormatSwitch formatId={formatId} onFormat={onFormat} />

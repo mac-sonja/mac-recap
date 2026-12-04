@@ -24,6 +24,12 @@ export const CASE_DELETED = "case_deleted";
 export const CASE_DETAILS_UPDATED = "case_details_updated";
 
 /**
+ * The event written when a Da approvare or Approvato case is renamed from the configurator
+ * (owner 2026-12-04), in the same transaction; `data` is `{ name }`, the new name.
+ */
+export const CASE_RENAMED = "case_renamed";
+
+/**
  * The event written when a person downloads an export (Story 5.3), with the actor;
  * `revisionId` is the approved revision drawn and `data` is `{ exportId, format }`. A
  * failed export writes nothing here and never changes the case's status.

@@ -1203,6 +1203,16 @@ export const it = {
     clientTitle: "{name} · Pagine cliente",
     /** Read by screen readers before the code in the top bar. */
     codeLabel: "ID",
+    /** Owner 2026-12-04: the case's name in the top bar, renamed in place (its file name: never a page text). */
+    rename: {
+      /** The text field's accessible name. */
+      label: "Nome della case",
+      /** On the name while it can be renamed. */
+      hint: "Clic per rinominare",
+      empty: "Il nome non può essere vuoto.",
+      tooLong: "Massimo 120 caratteri.",
+      failed: "Non siamo riusciti a rinominare la case. Riprova.",
+    },
     /** Below 1024 px, instead of the frame. */
     narrowScreen: "Il configuratore ha bisogno di uno schermo più grande.",
     /** The format switch, keyed by `FormatId`; the ratio comes from the format registry. */

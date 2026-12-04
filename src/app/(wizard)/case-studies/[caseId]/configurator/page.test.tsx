@@ -34,6 +34,7 @@ vi.mock("./actions", () => ({
   updateApprovedVersion: vi.fn(),
   discardCaseChanges: vi.fn(),
   updateCaseFields: vi.fn(),
+  renameCase: vi.fn(),
   saveCaseResults: vi.fn(),
   saveCaseTestimonial: vi.fn(),
 }));
@@ -92,7 +93,7 @@ vi.mock("@/modules/material", async () => ({
 }));
 
 const { default: ConfiguratorPage } = await import("./page");
-const { approveCase, getRenderAssets, updateCaseFields, saveCaseResults, saveCaseTestimonial } = await import("./actions");
+const { approveCase, getRenderAssets, renameCase, updateCaseFields, saveCaseResults, saveCaseTestimonial } = await import("./actions");
 const clientActions = await import("@/app/(tool)/clients/actions");
 
 const ID = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -249,6 +250,23 @@ describe("ConfiguratorPage", () => {
     configuratorProps.mockClear();
     await render();
     expect(configuratorProps.mock.calls.at(-1)![0].mediaRemoval).toBeUndefined();
+  });
+
+  it("passes the rename action in both statuses for a role that may fill details, and none for one that may not (owner 2026-12-04)", async () => {
+    configuratorProps.mockClear();
+    const html = await render();
+    expect(configuratorProps.mock.calls.at(-1)![0].onRename).toBe(renameCase);
+    expect(html).toContain(`title="${dict.configurator.rename.hint}"`);
+    get.mockResolvedValue(ok({ ...inReview, status: "approved", approvedRevisionId: revision.id }));
+    getEditableRevision.mockResolvedValue(ok({ ...revision, status: "approved" }));
+    configuratorProps.mockClear();
+    await render();
+    expect(configuratorProps.mock.calls.at(-1)![0].onRename).toBe(renameCase);
+    requireSurface.mockResolvedValue({ ...shell, actor: { ...shell.actor, role: "account_sales_social" } });
+    configuratorProps.mockClear();
+    const plain = await render();
+    expect(configuratorProps.mock.calls.at(-1)![0].onRename).toBeUndefined();
+    expect(plain).not.toContain(dict.configurator.rename.hint);
   });
 
   it("gives the field edits the stored fields, the sector list, the limits and the client's and case's own saves (Story 4.3d)", async () => {

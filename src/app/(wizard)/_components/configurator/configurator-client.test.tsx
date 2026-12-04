@@ -129,7 +129,9 @@ function setup({
   onDiscard,
   media = CLIENT_MEDIA,
   mediaRemoval,
+  onRename,
 }: {
+  onRename?: ConfiguratorProps["onRename"];
   media?: readonly ListedAsset[];
   mediaRemoval?: ConfiguratorProps["mediaRemoval"];
   status?: ConfiguratorProps["header"]["status"];
@@ -173,6 +175,7 @@ function setup({
       fields={FIELDS}
       fieldOptions={OPTIONS}
       fieldActions={actions}
+      onRename={onRename}
     />,
   );
   return { onSave, actions };
@@ -235,6 +238,13 @@ afterEach(() => {
 });
 
 describe("Configurator in client mode (Story 4.11a)", () => {
+  it("keeps the client's title as plain text even with a rename action (owner 2026-12-04: a case's name only)", () => {
+    setup({ onRename: vi.fn() });
+    const header = document.querySelector<HTMLElement>("header")!;
+    expect(within(header).getByText("Lumen Srl · Pagine cliente").tagName).toBe("SPAN");
+    expect(within(header).queryByRole("button", { name: "Lumen Srl · Pagine cliente", hidden: true })).toBeNull();
+  });
+
   it("shows the client's title (no code, owner 2026-12-02), goes back to the client page, and groups the pages as Introduzione and Chiusura", () => {
     setup();
     expect(screen.getByText("Lumen Srl · Pagine cliente")).toBeTruthy();

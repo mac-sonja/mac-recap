@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/modules/access";
 import { err, ok } from "@/shared/result";
 
-const { getActor, saveRevisionDocUseCase, approveUseCase, forkHeadUseCase, discardHeadUseCase, updateCaseFieldsUseCase, listCases, liveAssetIds, listAssets, getRendition, getCase, saveResultsUseCase, saveTestimonialUseCase, listClientMaterial, getClientRendition, getVideoOriginal, getClientVideoOriginal } = vi.hoisted(() => ({
+const { getActor, saveRevisionDocUseCase, approveUseCase, forkHeadUseCase, discardHeadUseCase, updateCaseFieldsUseCase, renameCaseUseCase, listCases, liveAssetIds, listAssets, getRendition, getCase, saveResultsUseCase, saveTestimonialUseCase, listClientMaterial, getClientRendition, getVideoOriginal, getClientVideoOriginal } = vi.hoisted(() => ({
   getVideoOriginal: vi.fn<(assetId: string) => Promise<{ ok: boolean; value?: { url: string }; error?: { code: string; message: string } }>>(async () => ({ ok: false, error: { code: "NOT_FOUND", message: "No such file." } })),
   getClientVideoOriginal: vi.fn<(assetId: string) => Promise<{ ok: boolean; value?: { url: string }; error?: { code: string; message: string } }>>(async () => ({ ok: false, error: { code: "NOT_FOUND", message: "No such file." } })),
   listClientMaterial: vi.fn(),
@@ -12,6 +12,7 @@ const { getActor, saveRevisionDocUseCase, approveUseCase, forkHeadUseCase, disca
   saveResultsUseCase: vi.fn(),
   saveTestimonialUseCase: vi.fn(),
   updateCaseFieldsUseCase: vi.fn(),
+  renameCaseUseCase: vi.fn(),
   saveRevisionDocUseCase: vi.fn(),
   approveUseCase: vi.fn(),
   forkHeadUseCase: vi.fn(),
@@ -27,10 +28,10 @@ vi.mock("@/modules/access", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/access")>()),
   getActor,
 }));
-vi.mock("@/modules/case-study", () => ({ saveRevisionDoc: saveRevisionDocUseCase, approve: approveUseCase, forkHead: forkHeadUseCase, discardHead: discardHeadUseCase, list: listCases, updateCaseFields: updateCaseFieldsUseCase, get: getCase, listClientMaterial }));
+vi.mock("@/modules/case-study", () => ({ saveRevisionDoc: saveRevisionDocUseCase, approve: approveUseCase, forkHead: forkHeadUseCase, discardHead: discardHeadUseCase, list: listCases, updateCaseFields: updateCaseFieldsUseCase, renameCase: renameCaseUseCase, get: getCase, listClientMaterial }));
 vi.mock("@/modules/material", () => ({ liveAssetIds, listAssets, getRendition, getClientRendition, getVideoOriginal, getClientVideoOriginal, saveCaseResults: saveResultsUseCase, saveCaseTestimonial: saveTestimonialUseCase }));
 
-const { approveCase, discardCaseChanges, forkCaseHead, getRenderAssets, saveCaseResults, saveCaseTestimonial, saveRevisionDoc, updateApprovedVersion, updateCaseFields } =
+const { approveCase, discardCaseChanges, forkCaseHead, getRenderAssets, saveCaseResults, saveCaseTestimonial, renameCase, saveRevisionDoc, updateApprovedVersion, updateCaseFields } =
   await import("./actions");
 
 const actor = (role: Actor["role"]): Actor => ({ id: "00000000-0000-4000-8000-000000000002", email: "a@b.it", displayName: "A", role });
@@ -301,6 +302,33 @@ describe("updateCaseFields (Story 4.3d)", () => {
   ] as const)("maps %s to %i", async (code, status) => {
     updateCaseFieldsUseCase.mockResolvedValue(err({ code, message: "m", details: code === "INVALID_INPUT" ? { fields: ["year"] } : { id: "x" } }));
     expect(await updateCaseFields(fields)).toMatchObject({ ok: false, status, error: { code } });
+  });
+});
+
+describe("renameCase (owner 2026-12-04)", () => {
+  const rename = { caseId: input.caseId, name: "Nuovo nome" };
+
+  it("renames with the actor and returns only the saved name", async () => {
+    renameCaseUseCase.mockResolvedValue(ok({ id: input.caseId, name: "Nuovo nome", code: "LUM-2026-01", status: "approved" }));
+    expect(await renameCase(rename)).toEqual({ ok: true, value: { name: "Nuovo nome" } });
+    expect(renameCaseUseCase).toHaveBeenCalledWith(actor("owner_designer"), rename);
+  });
+
+  it("refuses account/sales/social with 403 and no session with 401, before any save", async () => {
+    getActor.mockResolvedValue(ok(actor("account_sales_social")));
+    expect(await renameCase(rename)).toMatchObject({ ok: false, status: 403, error: { code: "FORBIDDEN" } });
+    getActor.mockResolvedValue(err({ code: "UNAUTHENTICATED", message: "m" }));
+    expect(await renameCase(rename)).toMatchObject({ ok: false, status: 401 });
+    expect(renameCaseUseCase).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["INVALID_INPUT", 400],
+    ["NOT_FOUND", 404],
+    ["STALE_STATUS", 409],
+  ] as const)("maps %s to %i", async (code, status) => {
+    renameCaseUseCase.mockResolvedValue(err({ code, message: "m" }));
+    expect(await renameCase(rename)).toMatchObject({ ok: false, status, error: { code } });
   });
 });
 

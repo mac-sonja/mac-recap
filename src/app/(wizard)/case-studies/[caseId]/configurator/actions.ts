@@ -132,6 +132,22 @@ export async function updateCaseFields(input: unknown): Promise<ActionResult<voi
 }
 
 /**
+ * The case's name from the configurator's top bar (owner 2026-12-04): input `{ caseId, name }`,
+ * the name trimmed, 1–120 characters, in any status the configurator opens (Da approvare,
+ * Approvato). Only the name changes, saved at once: never a page text, the document or the
+ * code. 403 `FORBIDDEN` unless the role may `fill details`; 400 `INVALID_INPUT`; 404
+ * `NOT_FOUND`; 409 `STALE_STATUS`. Nothing is written on any error.
+ */
+export async function renameCase(input: unknown): Promise<ActionResult<{ name: string }>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "fill details");
+  if (!decision.ok) return failure(decision.error);
+  const renamed = await caseStudy.renameCase(actor.value, input);
+  return renamed.ok ? { ok: true, value: { name: renamed.value.name } } : failure(renamed.error);
+}
+
+/**
  * The case's own words a page binds to are saved from the configurator only while the case
  * is Da approvare (Story 4.3d, owner): an approved case open in a stale tab is refused.
  * `NOT_FOUND` for an unknown or deleted case, `STALE_STATUS` for any other status.

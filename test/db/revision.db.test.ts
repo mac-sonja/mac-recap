@@ -1038,6 +1038,20 @@ describe("editing an approved case (Story 4.9)", () => {
     expect(await eventsOf(caseId, "revision_forked")).toHaveLength(1);
   });
 
+  it("renaming an approved case with a pending copy changes only its name: head, approved revision and both docs stay (owner 2026-12-04)", async () => {
+    const { caseId, approvedId, headVersion } = await approvedCase();
+    const copyId = (await fork(caseId, headVersion)).revision.id;
+    const before = await caseState(caseId);
+    const docs = async () => (await pool.query("select id, status, version, doc from public.revision where case_id = $1 order by id", [caseId])).rows;
+    const revisionsBefore = await docs();
+    const { renameCase } = await loadCaseStudy();
+    const renamed = await renameCase(await signedInActor(), { caseId, name: "Nuovo nome" });
+    expect(renamed.ok && renamed.value.name).toBe("Nuovo nome");
+    expect(await caseState(caseId)).toEqual(before);
+    expect(before).toMatchObject({ head_revision_id: copyId, approved_revision_id: approvedId });
+    expect(await docs()).toEqual(revisionsBefore);
+  });
+
   it("fork_head refuses a stale head, a case that isn't approved and an unknown case", async () => {
     const { caseId, headVersion } = await approvedCase();
     await expect(fork(caseId, headVersion + 1)).rejects.toMatchObject({ code: "P0001", message: "STALE_HEAD" });

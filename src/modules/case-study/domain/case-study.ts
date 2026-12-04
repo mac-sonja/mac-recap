@@ -503,6 +503,19 @@ export const updateCaseFieldsInputSchema = z.object({
 });
 export type UpdateCaseFieldsInput = z.infer<typeof updateCaseFieldsInputSchema>;
 
+/** The longest case name the configurator's rename takes (owner 2026-12-04), in characters once trimmed. */
+export const CASE_NAME_MAX = 120;
+
+/**
+ * A case's new name from the configurator's top bar (owner 2026-12-04): trimmed, 1–120
+ * characters. Only the name: the code, the pages and the document never change.
+ */
+export const renameCaseInputSchema = z.object({
+  caseId: z.uuid("Required."),
+  name: requiredText.refine((name) => [...name].length <= CASE_NAME_MAX, `At most ${CASE_NAME_MAX} characters.`),
+});
+export type RenameCaseInput = z.infer<typeof renameCaseInputSchema>;
+
 /** The statuses a case may be deleted in (AR3, amended by the owner on 2026-10-28 and 2026-11-30: Da approvare too). */
 export const DELETABLE_STATUSES = ["draft", "in_review", "approved"] as const;
 
