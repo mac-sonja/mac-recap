@@ -29,6 +29,7 @@ import { clientHref, editClientPanelHref } from "@/app/_lib/routes";
 import {
   addClientSector,
   createClient,
+  deleteClient,
   saveClientBriefField,
   saveClientResults,
   saveClientTestimonial,
@@ -165,7 +166,9 @@ export interface ClientPanelProps {
  * (the logo is linked on **Salva**, which deletes the old one), a removed image goes
  * at once, the texts autosave, and name, sector and description save on
  * **Salva**, which closes the panel on the client's page. **Annulla**, the × and Esc
- * close it, asking `wizard.unsavedConfirm` first when something is not saved. Below
+ * close it, asking `wizard.unsavedConfirm` first when something is not saved. The logo is
+ * required at creation: if the client was created here but its logo never landed, closing asks
+ * `clientPanel.discardNoLogo` and deletes that client, so none is left without a logo. Below
  * 1024 px the panel does not open (read-only there).
  *
  * Settore is one choice among the shared list's pills; the field under them adds a
@@ -879,12 +882,24 @@ export function ClientPanel({
 
   function close() {
     if (busy.current || closing || leaving.current) return;
+    const current = clientRef.current;
+    // The logo is required: a client created here whose logo never landed (its upload or link
+    // failed) is not kept. Closing deletes it (soft, no cases yet) and goes back to the list.
+    if (createdHere.current && current !== null && current.logoId === null) {
+      if (!window.confirm(it.clientPanel.discardNoLogo)) return;
+      discarding.current = true;
+      leaving.current = true;
+      setClosing(true);
+      void deleteClient({ clientId: current.id, confirmName: current.name })
+        .catch(() => undefined)
+        .finally(() => router.replace("/clients", { scroll: false }));
+      return;
+    }
     if (unsaved() && !window.confirm(it.wizard.unsavedConfirm)) return;
     // Discarded: pending brief text is not saved on unmount.
     discarding.current = true;
     leaving.current = true;
     setClosing(true);
-    const current = clientRef.current;
     // Opened by a link: go back to the entry it came from, so no duplicate is left behind.
     if (openedInApp && !createdHere.current) router.back();
     else
