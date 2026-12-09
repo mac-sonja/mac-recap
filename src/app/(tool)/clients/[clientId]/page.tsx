@@ -10,6 +10,8 @@ import * as caseStudy from "@/modules/case-study";
 import { formatDateTime } from "@/shared/i18n/format";
 import { kickAiJobs } from "@/server/ai-jobs";
 import * as jobs from "@/modules/jobs";
+import { CLIENT_INTRO_ENABLED } from "@/shared/features";
+import { ok, type Result } from "@/shared/result";
 import { log } from "@/shared/log";
 import { fill, it } from "@/shared/i18n/it";
 import { CaseStudiesTable } from "../../case-studies/_components/case-studies-table";
@@ -20,7 +22,7 @@ import { IndustryPills } from "../_components/industry-pills";
 import { IntroStatus } from "../_components/intro-status";
 import { EditClientButton } from "../_components/edit-client-button";
 import { LogoTile } from "../_components/logo-tile";
-import { clientLimits, clientMaterialLimits } from "../_lib/client-limits";
+import { clientLimits } from "../_lib/client-limits";
 import { CLIENTS_SURFACE, clientsAccess } from "../_lib/clients-surface";
 
 /** AI writing runs in the background of this page's requests and actions (AD-10 amended): up to 300 s. */
@@ -76,21 +78,26 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
   if (!listed.ok) throw new Error(`Case studies could not be listed: ${listed.error.code}`);
   if (readOnly && !listed.value.some((c) => c.status === "approved")) redirect("/clients");
 
-  // Story 3.11: the intro-and-outro draft's status, once the client has one. Read-only (5.9b), the
-  // status isn't shown, but the pack dialog's note still needs whether the intro is approved.
-  let intro = await caseStudy.getClientIntro(client.id);
-  if (!intro.ok) throw new Error(`Client intro could not be loaded: ${intro.error.code}`);
-  // A client that never got an intro (its first save stopped early, or it predates the intro)
-  // gets one started here, images or not (owner, 2026-12-09), by a role that may start it.
-  if (intro.value === null && !readOnly && can(actor, "manage clients")) {
-    const started = await caseStudy.startClientIntro(actor, { clientId: client.id }, jobs.enqueue);
-    if (started.ok) {
-      const reread = await caseStudy.getClientIntro(client.id);
-      if (reread.ok) intro = reread;
-    } else {
-      log.warn(`client intro not started from the client page: ${started.error.code}`, { clientId: client.id });
+  // Story 3.11's client intro is set aside (owner, 2026-12-09, `CLIENT_INTRO_ENABLED`): while it is
+  // off, nothing is read or started and the page shows no intro status. Read-only (5.9b), the status
+  // isn't shown, but the pack dialog's note still needs whether the intro is approved.
+  let intro: Result<caseStudy.ClientIntro | null> = ok(null);
+  if (CLIENT_INTRO_ENABLED) {
+    intro = await caseStudy.getClientIntro(client.id);
+    if (!intro.ok) throw new Error(`Client intro could not be loaded: ${intro.error.code}`);
+    // A client that never got an intro (its first save stopped early, or it predates the intro)
+    // gets one started here, images or not, by a role that may start it.
+    if (intro.value === null && !readOnly && can(actor, "manage clients")) {
+      const started = await caseStudy.startClientIntro(actor, { clientId: client.id }, jobs.enqueue);
+      if (started.ok) {
+        const reread = await caseStudy.getClientIntro(client.id);
+        if (reread.ok) intro = reread;
+      } else {
+        log.warn(`client intro not started from the client page: ${started.error.code}`, { clientId: client.id });
+      }
     }
   }
+  if (!intro.ok) throw new Error(`Client intro could not be loaded: ${intro.error.code}`);
 
   // The sector labels (the pill here and the panel's Settore) come from the shared list.
   const sectors = await caseStudy.listClientSectors();
@@ -115,24 +122,23 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
   }));
 
   const approvedCount = listed.value.filter((c) => c.status === "approved").length;
-  // Story 5.9a: the pack draws the intro only once it is approved.
-  const introApproved = intro.value !== null && intro.value.approvedRevisionId !== null;
+  // Story 5.9a: the pack draws the intro only once it is approved; with the intro set aside, unknown
+  // (null): the dialog claims no intro and adds no note.
+  const introApproved = CLIENT_INTRO_ENABLED ? intro.value !== null && intro.value.approvedRevisionId !== null : null;
   const canCreate = can(actor, "create case");
   const newHref = newCaseForClientHref(client.id);
   const canManage = can(actor, "manage clients");
 
-  // The edit panel: the client's files (with signed thumbnails) and, for Elimina cliente, its case count.
-  let panel: { assets: caseStudy.ListedClientAsset[]; caseCount: number | null } | null = null;
+  // The edit panel: for Elimina cliente, the client's case count.
+  let panel: { caseCount: number | null } | null = null;
   if (canManage && (await searchParams)?.modifica === "1") {
-    const material = await caseStudy.listClientMaterial({ clientId: client.id });
-    if (!material.ok) throw new Error(`Client material could not be loaded: ${material.error.code}`);
     let caseCount: number | null = null;
     if (can(actor, "list cases", {})) {
       const cases = await caseStudy.list({ clientId: client.id });
       if (!cases.ok) throw new Error(`Case studies could not be listed: ${cases.error.code}`);
       caseCount = cases.value.length;
     }
-    panel = { assets: material.value, caseCount };
+    panel = { caseCount };
   }
 
   return (
@@ -199,11 +205,9 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
         <ClientPanel
           key={client.id}
           client={client}
-          assets={panel.assets}
           caseCount={panel.caseCount}
           sectors={sectors.value}
           limits={clientLimits()}
-          materialLimits={clientMaterialLimits()}
         />
       )}
     </div>

@@ -300,12 +300,16 @@ describe("createClientInputSchema", () => {
     ["a non-string sector", { industry: 1 }, ["industry"]],
     ["a missing sector", { industry: undefined }, ["industry"]],
     ["a null sector", { industry: null }, ["industry"]],
-    ["a blank description", { description: "  \n " }, ["description"]],
     ["a missing description", { description: undefined }, ["description"]],
     ["a null description", { description: null }, ["description"]],
   ])("refuses %s as CLIENT_FIELD_INVALID naming the field", (_label, over, fields) => {
     const result = parseClientInput(createClientInputSchema, { name: "Lumen", ...info, ...over }, MESSAGES);
     expect(result).toEqual({ ok: false, error: { code: "CLIENT_FIELD_INVALID", message: expect.any(String), details: { fields } } });
+  });
+
+  it("takes a blank description as empty: Descrizione is optional (owner, 2026-12-09)", () => {
+    const result = parseClientInput(createClientInputSchema, { name: "Lumen", ...info, description: "  \n " }, MESSAGES);
+    expect(result).toEqual({ ok: true, value: { name: "Lumen", industry: info.industry, description: "" } });
   });
 });
 
@@ -449,12 +453,12 @@ describe("isClientComplete", () => {
   const LOGO_ID = "eeeeeeee-0000-4000-8000-000000000001";
   const client = { name: "Lumen", industry: "lusso", description: "Brand.", logoId: LOGO_ID };
 
-  it("is true only when name, sector, description and logo are filled; the brief is optional", () => {
+  it("is true only when name, sector and logo are filled; the description and the brief are optional", () => {
     expect(CLIENT_BRIEF_FIELDS).toEqual(["context", "solution"]);
     expect(isClientComplete(client)).toBe(true);
     expect(isClientComplete({ ...client, industry: null })).toBe(false);
-    expect(isClientComplete({ ...client, description: null })).toBe(false);
-    expect(isClientComplete({ ...client, description: "  " })).toBe(false);
+    expect(isClientComplete({ ...client, description: null })).toBe(true);
+    expect(isClientComplete({ ...client, description: "  " })).toBe(true);
     expect(isClientComplete({ ...client, logoId: null })).toBe(false);
   });
 });

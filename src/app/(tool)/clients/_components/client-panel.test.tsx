@@ -46,6 +46,9 @@ const traced =
     return fn(...args);
   };
 
+// The client intro is set aside (`CLIENT_INTRO_ENABLED`, owner 2026-12-09); its tests turn it on.
+const features = vi.hoisted(() => ({ CLIENT_INTRO_ENABLED: false }));
+vi.mock("@/shared/features", () => features);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh, back }) }));
 vi.mock("@/app/(tool)/clients/actions", () => ({
   createClient: traced("createClient", (input: unknown) => createClient(input)),
@@ -71,7 +74,6 @@ vi.mock("@/app/(wizard)/_lib/upload", async (importOriginal) => ({
 
 const { ClientPanel } = await import("./client-panel");
 const { markPanelOpenedInApp, clearPanelOpenedInApp } = await import("../_lib/panel-history");
-const { UploadError } = await import("@/app/(wizard)/_lib/upload");
 
 const SECTORS: ClientSector[] = [
   { key: "interior_design", label: "Interior design" },
@@ -93,14 +95,6 @@ const LIMITS = {
   logoMaxBytes: 5 * 1024 * 1024,
   logoMinShortSide: 400,
 };
-const MATERIAL = {
-  maxFiles: 3,
-  maxFileBytes: 50 * 1024 * 1024,
-  contentTypes: ["image/jpeg", "image/png", "image/webp", "video/mp4", "application/pdf"],
-  minImages: 2,
-  minShortSide: 1600,
-  maxSide: 8000,
-};
 const CLIENT_ID = "cccccccc-0000-4000-8000-000000000001";
 const OLD_LOGO = "eeeeeeee-0000-4000-8000-000000000001";
 const NEW_LOGO = "eeeeeeee-0000-4000-8000-000000000002";
@@ -111,30 +105,13 @@ const EXISTING: ClientDetail = {
   logoUrl: "https://x/old.png?sig",
   brief: { context: "Contesto.", solution: "Soluzione.", results: [], testimonialQuote: "", testimonialAuthor: "" },
 };
-const asset = (n: number, over: Partial<ListedClientAsset> = {}): ListedClientAsset => ({
-  id: `ffffffff-0000-4000-8000-00000000000${n}`,
-  clientId: CLIENT_ID,
-  position: n,
-  fileName: `foto-${n}.jpg`,
-  kind: "image",
-  contentType: "image/jpeg",
-  sizeBytes: 4096,
-  width: 2400,
-  height: 1600,
-  createdAt: "2026-10-21T10:00:00+00:00",
-  thumbnailUrl: `https://x/thumb-${n}.jpg`,
-  ...over,
-});
 
 const png = (name = "logo.png") => new File([new Uint8Array(2048)], name, { type: "image/png" });
-const jpg = (name: string) => new File([new Uint8Array(4096)], name, { type: "image/jpeg" });
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement | HTMLTextAreaElement;
 const pill = (name: string) => screen.getByRole("radio", { name });
 const primary = (name: "Aggiungi" | "Salva") => screen.getByRole("button", { name });
 const fileInputs = () => document.querySelectorAll<HTMLInputElement>("input[type=file]");
 const logoInput = () => fileInputs()[0];
-const imageInput = () => fileInputs()[1];
-const counter = () => screen.getByText(/ di 3$/);
 const setup = () => userEvent.setup({ applyAccept: false });
 const describedText = (el: Element) =>
   (el.getAttribute("aria-describedby") ?? "")
@@ -142,10 +119,10 @@ const describedText = (el: Element) =>
     .map((id) => document.getElementById(id)?.textContent ?? "")
     .join(" | ");
 
-const renderPanel = (client: ClientDetail | null = null, assets: ListedClientAsset[] = [], caseCount: number | null = null) =>
-  render(<ClientPanel client={client} assets={assets} caseCount={caseCount} sectors={SECTORS} limits={LIMITS} materialLimits={MATERIAL} />);
+const renderPanel = (client: ClientDetail | null = null, caseCount: number | null = null) =>
+  render(<ClientPanel client={client} caseCount={caseCount} sectors={SECTORS} limits={LIMITS} />);
 
-/** Fills every field of a new client, picks a logo and two images. */
+/** Fills every field of a new client and picks a logo. */
 async function fillAll(user: ReturnType<typeof setup>) {
   fireEvent.change(field("Nome"), { target: { value: " Lumen Srl " } });
   await user.click(pill("Lusso"));
@@ -153,16 +130,11 @@ async function fillAll(user: ReturnType<typeof setup>) {
   fireEvent.change(field("Descrizione"), { target: { value: " Brand. " } });
   await user.upload(logoInput(), png());
   await waitFor(() => expect(screen.getByRole("img", { name: "Logo Lumen Srl" })).toBeTruthy());
-  await user.upload(imageInput(), jpg("uno.jpg"));
-  await waitFor(() => expect(counter().textContent).toBe("1 di 3"));
-  await user.upload(imageInput(), jpg("due.jpg"));
-  await waitFor(() => expect(counter().textContent).toBe("2 di 3"));
 }
 
-let assetSeq = 0;
 beforeEach(() => {
   calls.length = 0;
-  assetSeq = 0;
+  features.CLIENT_INTRO_ENABLED = false;
   for (const fn of [
     push,
     replace,
@@ -208,16 +180,6 @@ beforeEach(() => {
   });
   requestClientLogoUpload.mockResolvedValue({ ok: true, value: { logoId: NEW_LOGO, url: "https://x/logo", method: "PUT", headers: {} } });
   confirmClientLogoUpload.mockResolvedValue({ ok: true, value: { logoId: NEW_LOGO } });
-  requestClientMaterialUpload.mockImplementation(async () => ({
-    ok: true,
-    value: { assetId: `ffffffff-0000-4000-8000-00000000010${++assetSeq}`, url: "https://x/material", method: "PUT", headers: {} },
-  }));
-  confirmClientMaterialUpload.mockImplementation(async (input) => {
-    const { assetId, fileName } = input as { assetId: string; fileName: string };
-    return { ok: true, value: asset(1, { id: assetId, fileName }) };
-  });
-  listClientMaterial.mockResolvedValue({ ok: true, value: [] });
-  removeClientMaterial.mockResolvedValue({ ok: true, value: undefined });
   uploadFile.mockResolvedValue(undefined);
   startClientIntro.mockResolvedValue({ ok: true, value: { outcome: "started", introId: "dddddddd-0000-4000-8000-000000000001", jobId: "dddddddd-0000-4000-8000-000000000002" } });
 });
@@ -229,27 +191,32 @@ afterEach(() => {
 });
 
 describe("ClientPanel, a new client", () => {
-  it("opens as Nuovo cliente with the code line, three numbered sections and Aggiungi inactive with the missing list", () => {
+  it("opens as Nuovo cliente with the code line, one untitled section (logo before an optional description, no images) and Aggiungi inactive with the missing list", () => {
     renderPanel();
     const sheet = screen.getByRole("dialog", { name: dict.clientPanel.addTitle });
     expect(describedText(sheet)).toBe(dict.clientPanel.addNote);
-    expect(within(sheet).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Dettagli", "Logo e immagini"]);
+    // No "01 — Dettagli" title, no second section (owner, 2026-12-09).
+    expect(within(sheet).queryAllByRole("heading", { level: 3 })).toEqual([]);
+    expect(within(sheet).queryByText(/^01 —/)).toBeNull();
     expect(field("Nome").getAttribute("placeholder")).toBe(dict.clientPanel.details.namePlaceholder);
     expect(document.activeElement).toBe(field("Nome"));
-    expect(describedText(field("Descrizione"))).toContain(dict.clientPanel.details.descriptionHint);
-    expect(counter().textContent).toBe("0 di 3");
-    expect(screen.getByText(fill(dict.clientPanel.images.hint, { min: 2, max: 3, px: 1600, types: "PNG, JPEG o WebP" }))).toBeTruthy();
-    expect(screen.getByRole("button", { name: dict.clientPanel.images.addLabel })).toBeTruthy();
+    // Descrizione is optional: only context for the AI that writes the case texts.
+    expect(field("Descrizione").getAttribute("placeholder")).toBe(dict.clientPanel.details.descriptionPlaceholder);
+    expect(field("Descrizione").hasAttribute("required")).toBe(false);
+    expect(field("Descrizione").hasAttribute("aria-required")).toBe(false);
+    const logoTile = screen.getByRole("button", { name: "Carica il logo" });
+    expect(logoTile.compareDocumentPosition(field("Descrizione")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(dict.clientPanel.details.labels.images)).toBeNull();
+    expect(screen.queryByRole("button", { name: dict.clientPanel.images.addLabel })).toBeNull();
+    expect(fileInputs()).toHaveLength(1);
     expect(primary("Aggiungi").getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(primary("Aggiungi"))).toBe(
-      "Per andare avanti manca: Nome, Settore, Descrizione, Logo, Immagini.",
-    );
+    expect(describedText(primary("Aggiungi"))).toBe("Per andare avanti manca: Nome, Settore, Logo.");
     expect(screen.queryByRole("button", { name: "Elimina cliente" })).toBeNull();
     // Contesto, Soluzione, Risultati and Testimonial are asked on the case only (owner, 2026-12-09).
     for (const label of ["Contesto", "Soluzione", "Risultato 1, cosa misuri", "Frase del cliente"]) expect(screen.queryByLabelText(label)).toBeNull();
   });
 
-  it("keeps picked files in the browser, then on Aggiungi creates, uploads the logo, links it, uploads the images and opens the client page", async () => {
+  it("keeps the picked logo in the browser, then on Aggiungi creates, uploads the logo, links it and opens the client page", async () => {
     const user = setup();
     renderPanel();
     await fillAll(user);
@@ -263,26 +230,33 @@ describe("ClientPanel, a new client", () => {
       "requestClientLogoUpload",
       "confirmClientLogoUpload",
       "updateClient",
-      "requestClientMaterialUpload",
-      "confirmClientMaterialUpload",
-      "requestClientMaterialUpload",
-      "confirmClientMaterialUpload",
     ]);
     expect(createClient).toHaveBeenCalledWith({ name: "Lumen Srl", industry: "energia", description: "Brand." });
     expect(updateClient).toHaveBeenCalledWith({ clientId: CLIENT_ID, name: "Lumen Srl", industry: "energia", description: "Brand.", logoId: NEW_LOGO });
-    expect(requestClientMaterialUpload).toHaveBeenNthCalledWith(1, { clientId: CLIENT_ID, contentType: "image/jpeg", sizeBytes: 4096 });
-    expect(confirmClientMaterialUpload.mock.calls.map(([input]) => (input as { fileName: string }).fileName)).toEqual(["uno.jpg", "due.jpg"]);
     expect(window.history.replaceState).toHaveBeenCalledWith(null, "", `/clients/${CLIENT_ID}?modifica=1`);
+    // The client intro is set aside: nothing starts it.
+    expect(startClientIntro).not.toHaveBeenCalled();
   });
 
-  it("starts the intro's draft after the images are uploaded, and opens the client page once the start has answered (Story 3.11)", async () => {
+  it("creates a client without a description: Descrizione is optional", async () => {
+    const user = setup();
+    renderPanel();
+    await fillAll(user);
+    fireEvent.change(field("Descrizione"), { target: { value: "" } });
+    expect(primary("Aggiungi").hasAttribute("aria-disabled")).toBe(false);
+    await user.click(primary("Aggiungi"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/clients/${CLIENT_ID}`, undefined));
+    expect(createClient).toHaveBeenCalledWith({ name: "Lumen Srl", industry: "energia", description: "" });
+  });
+
+  it("with the client intro on: starts the intro's draft after the logo is linked, and opens the client page once the start has answered (Story 3.11)", async () => {
+    features.CLIENT_INTRO_ENABLED = true;
     const user = setup();
     let answer: (value: ActionResult<ClientIntroStart>) => void = () => undefined;
     startClientIntro.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-    confirmClientMaterialUpload.mockImplementation(async (input) => {
+    updateClient.mockImplementation(async (input) => {
       expect(startClientIntro).not.toHaveBeenCalled();
-      const { assetId, fileName } = input as { assetId: string; fileName: string };
-      return { ok: true, value: asset(1, { id: assetId, fileName }) };
+      return { ok: true, value: { ...CREATED, logoId: (input as { logoId: string }).logoId } };
     });
     renderPanel();
     await fillAll(user);
@@ -298,7 +272,8 @@ describe("ClientPanel, a new client", () => {
   it.each([
     ["a refusal", () => Promise.resolve({ ok: false as const, status: 409, error: { code: "NO_CLIENT_IMAGES", message: "x" } })],
     ["a network failure", () => Promise.reject(new Error("network"))],
-  ])("opens the client page after %s of the intro's start, showing nothing", async (_name, answer) => {
+  ])("with the client intro on: opens the client page after %s of the intro's start, showing nothing", async (_name, answer) => {
+    features.CLIENT_INTRO_ENABLED = true;
     const user = setup();
     startClientIntro.mockImplementation(answer);
     renderPanel();
@@ -306,82 +281,6 @@ describe("ClientPanel, a new client", () => {
     await user.click(primary("Aggiungi"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/clients/${CLIENT_ID}`, undefined));
     expect(screen.queryByText(dict.clients.errors.generic)).toBeNull();
-  });
-
-  it("stays open as Modifica cliente when an image upload fails after the create, shows the error on its slot, and Salva retries it", async () => {
-    const user = setup();
-    renderPanel();
-    await fillAll(user);
-    uploadFile.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("network"));
-
-    await user.click(primary("Aggiungi"));
-    await screen.findByText(dict.clientPanel.images.errors.failed);
-    expect(screen.getByRole("dialog", { name: dict.clientPanel.editTitle })).toBeTruthy();
-    expect(replace).not.toHaveBeenCalled();
-    expect(window.history.replaceState).toHaveBeenCalledWith(null, "", `/clients/${CLIENT_ID}?modifica=1`);
-    expect(counter().textContent).toBe("2 di 3");
-    const failedSlot = screen.getByRole("button", { name: "Rimuovi due.jpg" });
-    expect(describedText(failedSlot)).toBe(dict.clientPanel.images.errors.failed);
-
-    calls.length = 0;
-    await user.click(primary("Salva"));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/clients/${CLIENT_ID}`, { scroll: false }));
-    // Created and logo linked already: only the failed image again.
-    expect(calls).toEqual(["requestClientMaterialUpload", "confirmClientMaterialUpload"]);
-    expect(createClient).toHaveBeenCalledTimes(1);
-  });
-
-  it("refuses a too-small image on pick: the reason shows and the counter does not change", async () => {
-    const user = setup();
-    vi.mocked(createImageBitmap).mockResolvedValue({ width: 1200, height: 800, close: () => undefined } as unknown as ImageBitmap);
-    renderPanel();
-    await user.upload(imageInput(), jpg("piccola.jpg"));
-    const pixels = fill(dict.clientPanel.images.errors.pixels, { min: 1600, max: 8000 });
-    expect(await screen.findByText(pixels)).toBeTruthy();
-    expect(counter().textContent).toBe("0 di 3");
-    expect(describedText(screen.getByRole("button", { name: dict.clientPanel.images.addLabel }))).toContain(pixels);
-  });
-
-  it("refuses a file that is not an image", async () => {
-    const user = setup();
-    renderPanel();
-    await user.upload(imageInput(), new File([new Uint8Array(10)], "brief.pdf", { type: "application/pdf" }));
-    expect(await screen.findByText(fill(dict.clientPanel.images.errors.type, { types: "PNG, JPEG o WebP" }))).toBeTruthy();
-    expect(counter().textContent).toBe("0 di 3");
-  });
-
-  it("offers no slot once three are full, and a waiting image is removed without a request", async () => {
-    const user = setup();
-    renderPanel();
-    for (const name of ["a.jpg", "b.jpg", "c.jpg"]) await user.upload(imageInput(), jpg(name));
-    await waitFor(() => expect(counter().textContent).toBe("3 di 3"));
-    expect(screen.queryByRole("button", { name: dict.clientPanel.images.addLabel })).toBeNull();
-    await user.upload(imageInput(), jpg("d.jpg"));
-    expect(counter().textContent).toBe("3 di 3");
-    await user.click(screen.getByRole("button", { name: "Rimuovi b.jpg" }));
-    expect(counter().textContent).toBe("2 di 3");
-    expect(removeClientMaterial).not.toHaveBeenCalled();
-  });
-
-  it("takes several images in one pick; the ones past the free slots are left out and said so", async () => {
-    const user = setup();
-    renderPanel();
-    await user.upload(imageInput(), [jpg("a.jpg"), jpg("b.jpg")]);
-    await waitFor(() => expect(counter().textContent).toBe("2 di 3"));
-    await user.upload(imageInput(), [jpg("c.jpg"), jpg("d.jpg")]);
-    await waitFor(() => expect(counter().textContent).toBe("3 di 3"));
-    expect(screen.getByRole("button", { name: "Rimuovi c.jpg" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Rimuovi d.jpg" })).toBeNull();
-    expect(await screen.findByText(fill(dict.clientPanel.images.errors.tooMany, { max: 3 }))).toBeTruthy();
-  });
-
-  it("keeps the good images of a pick and names each refused one", async () => {
-    const user = setup();
-    renderPanel();
-    await user.upload(imageInput(), [jpg("a.jpg"), new File([new Uint8Array(10)], "brief.pdf", { type: "application/pdf" })]);
-    await waitFor(() => expect(counter().textContent).toBe("1 di 3"));
-    const type = fill(dict.clientPanel.images.errors.type, { types: "PNG, JPEG o WebP" });
-    expect(await screen.findByText(`brief.pdf: ${type}`)).toBeTruthy();
   });
 
   it("asks before closing with entries; cancelling the confirm keeps the panel", async () => {
@@ -420,9 +319,9 @@ describe("ClientPanel, a new client", () => {
 });
 
 describe("ClientPanel, an existing client", () => {
-  const existing = () => renderPanel(EXISTING, [asset(1), asset(2, { kind: "document", contentType: "application/pdf", fileName: "brief.pdf", thumbnailUrl: null })], 2);
+  const existing = () => renderPanel(EXISTING, 2);
 
-  it("opens as Modifica cliente, prefilled with the data, logo and files (no brief fields), with Elimina cliente at the bottom", () => {
+  it("opens as Modifica cliente, prefilled with the data and logo (no brief fields, no images), with Elimina cliente at the bottom", () => {
     existing();
     const sheet = screen.getByRole("dialog", { name: dict.clientPanel.editTitle });
     expect(describedText(sheet)).toBe(fill(dict.clientPanel.editNote, { code: "LUM" }));
@@ -432,43 +331,37 @@ describe("ClientPanel, an existing client", () => {
     expect(screen.queryByLabelText("Contesto")).toBeNull();
     expect(screen.getByRole("img", { name: "Logo Lumen Srl" }).getAttribute("src")).toBe(EXISTING.logoUrl);
     expect(describedText(screen.getByRole("button", { name: "Cambia logo" }))).toContain(dict.clientPanel.details.logoReplaceHint);
-    expect(screen.getByRole("img", { name: "Immagine 1" }).getAttribute("src")).toBe("https://x/thumb-1.jpg");
-    expect(screen.getByText("brief.pdf")).toBeTruthy();
-    // One image and a PDF: one more image is needed.
-    expect(counter().textContent).toBe("1 di 3");
-    expect(describedText(primary("Salva"))).toBe("Per andare avanti manca: Immagini.");
+    // The client's images are no longer asked here: one image and a PDF don't hold Salva back.
+    expect(screen.queryByRole("img", { name: "Immagine 1" })).toBeNull();
+    expect(screen.queryByText("brief.pdf")).toBeNull();
+    expect(primary("Salva").hasAttribute("aria-disabled")).toBe(false);
     const remove = screen.getByRole("button", { name: "Elimina cliente" });
     const body = sheet.querySelector("[data-sheet-body]")!;
     expect(body.lastElementChild?.contains(remove)).toBe(true);
   });
 
-  it("on Salva starts the intro's draft too, with the same rule as Aggiungi (Story 3.11)", async () => {
+  it("with the client intro on: Salva starts the intro's draft too, with the same rule as Aggiungi (Story 3.11)", async () => {
+    features.CLIENT_INTRO_ENABLED = true;
     const user = setup();
-    renderPanel(EXISTING, [asset(1), asset(2)], 2);
+    renderPanel(EXISTING, 2);
     await user.click(primary("Salva"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/clients/${CLIENT_ID}`, { scroll: false }));
     expect(startClientIntro).toHaveBeenCalledWith({ clientId: CLIENT_ID });
   });
 
-  it("uploads a picked image and a picked logo at once, removes a file at once, and links the logo on Salva", async () => {
+  it("uploads a picked logo at once and links it on Salva, without starting the set-aside intro", async () => {
     const user = setup();
     existing();
-    await user.upload(imageInput(), jpg("nuova.jpg"));
-    await waitFor(() => expect(confirmClientMaterialUpload).toHaveBeenCalledWith(expect.objectContaining({ clientId: CLIENT_ID, fileName: "nuova.jpg" })));
-    await waitFor(() => expect(counter().textContent).toBe("2 di 3"));
-
     await user.upload(logoInput(), png("nuovo-logo.png"));
     await waitFor(() => expect(confirmClientLogoUpload).toHaveBeenCalledTimes(1));
     expect(updateClient).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole("button", { name: "Rimuovi brief.pdf" }));
-    await waitFor(() => expect(removeClientMaterial).toHaveBeenCalledWith({ clientId: CLIENT_ID, assetId: asset(2).id }));
-    await waitFor(() => expect(screen.queryByText("brief.pdf")).toBeNull());
 
     await user.click(primary("Salva"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/clients/${CLIENT_ID}`, { scroll: false }));
     expect(requestClientLogoUpload).toHaveBeenCalledTimes(1);
     expect(updateClient).toHaveBeenCalledWith({ clientId: CLIENT_ID, name: "Lumen Srl", industry: "energia", description: "Brand.", logoId: NEW_LOGO });
+    expect(startClientIntro).not.toHaveBeenCalled();
+    expect(requestClientMaterialUpload).not.toHaveBeenCalled();
   });
 
   it("closes without asking when everything is saved, back to the client page", async () => {
@@ -500,12 +393,11 @@ function deferred<T>() {
 }
 
 const statusText = () => document.querySelector("[role=status]")?.textContent ?? "";
-const TWO_IMAGES = [asset(1), asset(2)];
 
 describe("ClientPanel, the logo", () => {
   it("refuses an unsafe SVG with its message and never uploads it", async () => {
     const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     const svg = new File(['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'], "logo.svg", { type: "image/svg+xml" });
     await user.upload(logoInput(), svg);
     expect(await screen.findByText(dict.clients.errors.logoUnsafe)).toBeTruthy();
@@ -515,7 +407,7 @@ describe("ClientPanel, the logo", () => {
   it("refuses a raster logo under 400 px before any request", async () => {
     const user = setup();
     vi.mocked(createImageBitmap).mockResolvedValue({ width: 300, height: 900, close: () => undefined } as unknown as ImageBitmap);
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     await user.upload(logoInput(), png());
     expect(await screen.findByText(fill(dict.clients.errors.logoTooSmall, { px: 400 }))).toBeTruthy();
     expect(requestClientLogoUpload).not.toHaveBeenCalled();
@@ -537,7 +429,7 @@ describe("ClientPanel, the logo", () => {
 
   it("shows the replace line and a whole number of MB for a new client too", () => {
     render(
-      <ClientPanel client={null} assets={[]} caseCount={null} sectors={SECTORS} limits={{ ...LIMITS, logoMaxBytes: 5.4 * 1024 * 1024 }} materialLimits={MATERIAL} />,
+      <ClientPanel client={null} caseCount={null} sectors={SECTORS} limits={{ ...LIMITS, logoMaxBytes: 5.4 * 1024 * 1024 }} />,
     );
     expect(screen.getByText(dict.clientPanel.details.logoReplaceHint)).toBeTruthy();
     expect(screen.getByText(/fino a 5 MB\./)).toBeTruthy();
@@ -567,26 +459,12 @@ describe("ClientPanel, the logo", () => {
     expect(await screen.findByText(dict.clients.errors.logoFailed)).toBeTruthy();
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await user.click(screen.getByRole("button", { name: dict.clientPanel.cancel }));
-    expect(confirm).toHaveBeenLastCalledWith(dict.clientPanel.discardIncomplete);
+    expect(confirm).toHaveBeenLastCalledWith(dict.clientPanel.discardNoLogo);
     expect(deleteClient).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: dict.clientPanel.cancel }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/clients", { scroll: false }));
     expect(deleteClient).toHaveBeenCalledExactlyOnceWith({ clientId: CLIENT_ID, confirmName: "Lumen Srl" });
     confirm.mockRestore();
-  });
-
-  it("discards a client created here whose images did not all upload, once closing is confirmed", async () => {
-    const user = setup();
-    renderPanel();
-    await fillAll(user);
-    uploadFile.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("network"));
-    deleteClient.mockResolvedValue({ ok: true, value: { deletedCases: 0 } });
-    await user.click(primary("Aggiungi"));
-    await screen.findByText(dict.clientPanel.images.errors.failed);
-    await user.click(screen.getByRole("button", { name: dict.clientPanel.cancel }));
-    expect(window.confirm).toHaveBeenLastCalledWith(dict.clientPanel.discardIncomplete);
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/clients", { scroll: false }));
-    expect(deleteClient).toHaveBeenCalledExactlyOnceWith({ clientId: CLIENT_ID, confirmName: "Lumen Srl" });
   });
 });
 
@@ -619,135 +497,18 @@ describe("ClientPanel, saving", () => {
 
   it("on an existing client, saves a rename with the current logo, and calls nothing when unchanged", async () => {
     const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     await user.click(primary("Salva"));
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(updateClient).not.toHaveBeenCalled();
     cleanup();
     replace.mockReset();
 
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     fireEvent.change(field("Nome"), { target: { value: "Lumen Group" } });
     await user.click(primary("Salva"));
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(updateClient).toHaveBeenCalledWith({ clientId: CLIENT_ID, name: "Lumen Group", industry: "energia", description: "Brand.", logoId: OLD_LOGO });
-  });
-});
-
-describe("ClientPanel, the image slots", () => {
-  it("drops a slot the server refuses for its pixels, with the pixel message, and announces it", async () => {
-    const user = setup();
-    confirmClientMaterialUpload.mockResolvedValue({ ok: false, status: 400, error: { code: "CLIENT_IMAGE_SIZE_INVALID", message: "px" } });
-    renderPanel(EXISTING, [asset(1)]);
-    await user.upload(imageInput(), jpg("grande.jpg"));
-    const pixels = fill(dict.clientPanel.images.errors.pixels, { min: 1600, max: 8000 });
-    expect(await screen.findByText(pixels)).toBeTruthy();
-    expect(counter().textContent).toBe("1 di 3");
-    expect(screen.queryByRole("button", { name: "Rimuovi grande.jpg" })).toBeNull();
-    expect(statusText()).toContain(`grande.jpg: ${pixels}`);
-  });
-
-  it("says the limit with the number of files from the limits", async () => {
-    const user = setup();
-    requestClientMaterialUpload.mockResolvedValue({ ok: false, status: 409, error: { code: "CLIENT_MATERIAL_LIMIT", message: "limit" } });
-    renderPanel(EXISTING, [asset(1)]);
-    await user.upload(imageInput(), jpg("quarta.jpg"));
-    expect(await screen.findByText(fill(dict.clientPanel.images.errors.limit, { max: 3 }))).toBeTruthy();
-  });
-
-  it("treats an unknown refusal under 500 and a storage 4xx as final: the slot goes", async () => {
-    const user = setup();
-    requestClientMaterialUpload.mockResolvedValueOnce({ ok: false, status: 403, error: { code: "FORBIDDEN", message: "no" } });
-    renderPanel(EXISTING, [asset(1)]);
-    await user.upload(imageInput(), jpg("a.jpg"));
-    expect(await screen.findByText(dict.clientPanel.images.errors.refused)).toBeTruthy();
-    expect(counter().textContent).toBe("1 di 3");
-
-    uploadFile.mockRejectedValueOnce(new UploadError("Storage answered 403.", 403));
-    await user.upload(imageInput(), jpg("b.jpg"));
-    await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(dict.clientPanel.images.errors.refused)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Rimuovi b.jpg" })).toBeNull();
-    expect(counter().textContent).toBe("1 di 3");
-  });
-
-  it("keeps a slot after a network failure, for a retry", async () => {
-    const user = setup();
-    uploadFile.mockRejectedValueOnce(new UploadError("Network error.", 0));
-    renderPanel(EXISTING, [asset(1)]);
-    await user.upload(imageInput(), jpg("rete.jpg"));
-    expect(await screen.findByText(dict.clientPanel.images.errors.failed)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Rimuovi rete.jpg" })).toBeTruthy();
-  });
-
-  it("finds a file stored despite a 5xx confirm in the list, without a second upload", async () => {
-    const user = setup();
-    confirmClientMaterialUpload.mockResolvedValue({ ok: false, status: 500, error: { code: "INTERNAL", message: "down" } });
-    listClientMaterial.mockImplementation(async () => ({ ok: true, value: [asset(1), asset(2, { id: "ffffffff-0000-4000-8000-000000000101", fileName: "salvata.jpg" })] }));
-    renderPanel(EXISTING, [asset(1)]);
-    await user.upload(imageInput(), jpg("salvata.jpg"));
-    await waitFor(() => expect(counter().textContent).toBe("2 di 3"));
-    await waitFor(() => expect(statusText()).toContain(fill(dict.clientPanel.images.announce.done, { name: "salvata.jpg" })));
-    expect(requestClientMaterialUpload).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(dict.clientPanel.images.errors.failed)).toBeNull();
-  });
-
-  it("keeps a slot whose removal failed, with the remove error", async () => {
-    const user = setup();
-    removeClientMaterial.mockResolvedValue({ ok: false, status: 500, error: { code: "INTERNAL", message: "down" } });
-    renderPanel(EXISTING, TWO_IMAGES);
-    await user.click(screen.getByRole("button", { name: "Rimuovi foto-1.jpg" }));
-    expect(await screen.findByText(dict.clientPanel.images.errors.remove)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Rimuovi foto-1.jpg" })).toBeTruthy();
-    expect(counter().textContent).toBe("2 di 3");
-  });
-
-  it("announces a removal", async () => {
-    const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
-    await user.click(screen.getByRole("button", { name: "Rimuovi foto-1.jpg" }));
-    await waitFor(() => expect(statusText()).toContain(fill(dict.clientPanel.images.announce.removed, { name: "foto-1.jpg" })));
-  });
-
-  it("asks before a removal leaves fewer than 2 images; cancelling keeps the image and sends nothing", async () => {
-    const user = setup();
-    vi.mocked(window.confirm).mockReturnValueOnce(false);
-    renderPanel(EXISTING, TWO_IMAGES);
-    await user.click(screen.getByRole("button", { name: "Rimuovi foto-1.jpg" }));
-    expect(window.confirm).toHaveBeenCalledWith(fill(dict.clientPanel.images.belowMin, { min: 2 }));
-    expect(removeClientMaterial).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Rimuovi foto-1.jpg" })).toBeTruthy();
-    expect(counter().textContent).toBe("2 di 3");
-  });
-
-  it("removes once the warning is confirmed", async () => {
-    const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
-    await user.click(screen.getByRole("button", { name: "Rimuovi foto-1.jpg" }));
-    expect(window.confirm).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(counter().textContent).toBe("1 di 3"));
-    expect(removeClientMaterial).toHaveBeenCalledTimes(1);
-  });
-
-  it("removes without asking while 2 images remain, or when the file isn't an image", async () => {
-    const user = setup();
-    renderPanel(EXISTING, [asset(1), asset(2), asset(3, { kind: "document", contentType: "application/pdf", fileName: "brief.pdf", thumbnailUrl: null })]);
-    await user.click(screen.getByRole("button", { name: "Rimuovi brief.pdf" }));
-    await waitFor(() => expect(removeClientMaterial).toHaveBeenCalledTimes(1));
-    expect(window.confirm).not.toHaveBeenCalled();
-  });
-
-  it("refuses an empty file as a bad file, not a retry", async () => {
-    const user = setup();
-    renderPanel();
-    await user.upload(imageInput(), new File([], "vuota.jpg", { type: "image/jpeg" }));
-    expect(await screen.findByText(dict.clientPanel.images.errors.empty)).toBeTruthy();
-    expect(counter().textContent).toBe("0 di 3");
-  });
-
-  it("notes on a non-image file that it does not count as an image", () => {
-    renderPanel(EXISTING, [asset(1), asset(2, { kind: "document", contentType: "application/pdf", fileName: "brief.pdf", thumbnailUrl: null })]);
-    expect(screen.getByText(dict.clientPanel.images.notCounted)).toBeTruthy();
   });
 });
 
@@ -820,7 +581,7 @@ describe("ClientPanel, Settore", () => {
 
   it("selecting another pill switches: only one is selected", async () => {
     const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     expect(checked()).toEqual(["Energia"]);
     await user.click(pill("Lusso"));
     expect(checked()).toEqual(["Lusso"]);
@@ -828,7 +589,7 @@ describe("ClientPanel, Settore", () => {
 
   it("arrow keys choose a sector and the save sends that one", async () => {
     const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     pill("Energia").focus();
     await user.keyboard("{ArrowRight}");
     expect(checked()).toEqual(["Risorse umane"]);
@@ -917,7 +678,7 @@ describe("ClientPanel, Settore", () => {
   it("an existing client with only its sector changed: Annulla asks first and, cancelled, stays open", async () => {
     vi.mocked(window.confirm).mockReturnValue(false);
     const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     await user.click(pill("Lusso"));
     await user.click(cancel());
     expect(window.confirm).toHaveBeenCalledWith(dict.wizard.unsavedConfirm);
@@ -942,7 +703,7 @@ describe("ClientPanel, Settore", () => {
 
   it("Salva with a sector typed but not added stops with a message under the field and focuses it", async () => {
     const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     await user.type(sectorField(), "Nautica");
     await user.click(primary("Salva"));
     const message = dict.clientPanel.details.sector.pending;
@@ -958,7 +719,7 @@ describe("ClientPanel, Settore", () => {
     const user = setup();
     let finish: (value: ActionResult<ClientSector>) => void = () => undefined;
     addClientSector.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     expect(primary("Salva").getAttribute("aria-disabled")).toBeNull();
     await user.type(sectorField(), "Nautica");
     await user.click(addSector());
@@ -986,7 +747,7 @@ describe("ClientPanel, Settore", () => {
 
   it("shows the server's sector refusal on the pills and focuses the selected one", async () => {
     const user = setup();
-    renderPanel(EXISTING, TWO_IMAGES);
+    renderPanel(EXISTING);
     updateClient.mockResolvedValue({ ok: false, status: 400, error: { code: "CLIENT_FIELD_INVALID", message: "m", fields: ["industry"] } });
     fireEvent.change(field("Nome"), { target: { value: "Lumen Group" } });
     await user.click(primary("Salva"));

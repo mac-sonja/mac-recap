@@ -517,16 +517,12 @@ export const it = {
     /** The ×'s accessible name. */
     close: "Chiudi",
     cancel: "Annulla",
-    /** Closing a client this panel just created whose logo or images never landed: it is discarded (both are required). */
-    discardIncomplete: "Il cliente non ha ancora logo e immagini caricati, quindi non viene salvato. Vuoi uscire lo stesso?",
+    /** Closing a client this panel just created whose logo never landed: it is discarded (the logo is required). */
+    discardNoLogo: "Il cliente non ha ancora un logo, quindi non viene salvato. Vuoi uscire lo stesso?",
     /** The primary action on a new client. */
     add: "Aggiungi",
     /** The primary action on an existing client. */
     save: "Salva",
-    sections: {
-      details: "Dettagli",
-      media: "Logo e immagini",
-    },
     details: {
       labels: {
         name: "Nome",
@@ -538,7 +534,8 @@ export const it = {
         solution: "Soluzione",
       },
       namePlaceholder: "Ragione sociale o nome del brand",
-      descriptionHint: "Da qui l’AI scrive la bozza dell’intro.",
+      /** Descrizione is optional: it is only context for the AI that writes the case texts (owner, 2026-12-09). */
+      descriptionPlaceholder: "Facoltativa. Serve solo come contesto all’AI per scrivere i testi delle case history.",
       /** One-line prompts in the brief textareas, as in the case Details step. */
       placeholders: {
         context: "Da dove siete partiti? Cosa serviva al cliente, e perché?",

@@ -170,22 +170,25 @@ export const FIELD_INVALID = "Invalid.";
 const NO_NUL = (value: string) => !value.includes("\u0000");
 export const INVALID_CHARACTER = "Invalid character.";
 
-/** A required plain-text client field: trimmed, not blank, at most `max` characters, no U+0000. */
-const requiredClientText = (max: number) =>
+/** An optional client text (testimonial): trimmed, at most `max` characters, no U+0000 or lone surrogate. */
+const optionalClientText = (max: number) =>
   z
     .string({ error: FIELD_INVALID })
     .refine(NO_NUL, { message: INVALID_CHARACTER })
-    .transform((value) => value.trim())
-    .refine((value) => value !== "", { message: FIELD_INVALID })
-    .refine((value) => charCount(value) <= max, { message: FIELD_TOO_LONG });
+    .refine((text) => text.isWellFormed(), { message: INVALID_CHARACTER })
+    .transform((text) => text.trim())
+    .refine((text) => charCount(text) <= max, { message: FIELD_TOO_LONG });
 
 /** The client's sector: one `client_sector` key (whether it exists is checked in SQL). Anything else is `FIELD_INVALID`. */
 export const industrySchema = z.string({ error: FIELD_INVALID }).regex(SECTOR_KEY_PATTERN, { message: FIELD_INVALID });
 
-/** The client's own words: its sector (one key) and description (≤400), both required. */
+/**
+ * The client's own words: its sector (one key, required) and description (≤400, optional since
+ * 2026-12-09: only context for the AI that writes the case texts; blank is stored as null).
+ */
 export const clientInfoSchema = z.object({
   industry: industrySchema,
-  description: requiredClientText(CLIENT_DESCRIPTION_MAX),
+  description: optionalClientText(CLIENT_DESCRIPTION_MAX),
 });
 export type ClientInfo = z.infer<typeof clientInfoSchema>;
 
@@ -246,7 +249,7 @@ export type ClientDetail = Client & { brief: ClientBrief; logoUrl: string | null
  */
 export function isClientComplete(client: Pick<Client, "name" | "industry" | "description" | "logoId">): boolean {
   const filled = (text: string | null) => text !== null && text.trim() !== "";
-  return filled(client.name) && client.industry !== null && filled(client.description) && client.logoId !== null;
+  return filled(client.name) && client.industry !== null && client.logoId !== null;
 }
 
 /**
@@ -321,15 +324,6 @@ export const saveClientBriefFieldInputSchema = z.object({
     .refine((text) => charCount(text.trim()) <= CLIENT_BRIEF_MAX, { message: FIELD_TOO_LONG }),
 });
 export type SaveClientBriefFieldInput = z.infer<typeof saveClientBriefFieldInputSchema>;
-
-/** An optional client text (testimonial): trimmed, at most `max` characters, no U+0000 or lone surrogate. */
-const optionalClientText = (max: number) =>
-  z
-    .string({ error: FIELD_INVALID })
-    .refine(NO_NUL, { message: INVALID_CHARACTER })
-    .refine((text) => text.isWellFormed(), { message: INVALID_CHARACTER })
-    .transform((text) => text.trim())
-    .refine((text) => charCount(text) <= max, { message: FIELD_TOO_LONG });
 
 /** One result row a person supplies: label and value both filled (a half row is never sent), within their limits. */
 const resultInputSchema = z.object(

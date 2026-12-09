@@ -780,6 +780,13 @@ describe("createClient", () => {
     );
   });
 
+  it("creates a client with a blank description: Descrizione is optional (owner, 2026-12-09)", async () => {
+    const { repo } = fakeClientRepository();
+    const result = await makeCreateClient(repo)(actor, { name: "Lumen", ...INFO, description: "  " });
+    expect(result.ok).toBe(true);
+    expect(repo.create).toHaveBeenCalledExactlyOnceWith("Lumen", { industry: INFO.industry, description: "" }, actor.id);
+  });
+
   it.each([["   "], ["x".repeat(121)], [undefined]])("rejects the name %j as INVALID_INPUT without writing", async (name) => {
     const { repo } = fakeClientRepository();
     const result = await makeCreateClient(repo)(actor, { name, ...INFO });
@@ -792,7 +799,6 @@ describe("createClient", () => {
     ["a malformed sector key", { industry: "Moda" }, "industry"],
     ["several sectors", { industry: ["lusso", "energia"] }, "industry"],
     ["no sector", { industry: null }, "industry"],
-    ["a blank description", { description: "  " }, "description"],
     ["no description", { description: undefined }, "description"],
   ])("refuses %s as CLIENT_FIELD_INVALID without writing", async (_label, over, field) => {
     const { repo } = fakeClientRepository();
@@ -945,7 +951,6 @@ describe("updateClient", () => {
   it.each([
     ["a malformed sector key", { industry: "Moda" }, "industry"],
     ["no sector", { industry: null }, "industry"],
-    ["a blank description", { description: "" }, "description"],
   ])("refuses %s as CLIENT_FIELD_INVALID without writing", async (_label, over, field) => {
     const { repo } = withLogo();
     const result = await makeUpdateClient(repo, fakeLogoStorage().storage)(actor, input(over));

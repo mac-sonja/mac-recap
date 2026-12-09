@@ -104,7 +104,6 @@ describe("client panel copy", () => {
     expect(fill(t("clientPanel.editNote"), { code: "LUM" })).toBe(
       "Il codice LUM resta lo stesso. Quello che cambi qui si aggiorna in tutte le sue case history.",
     );
-    expect(Object.values(it.clientPanel.sections)).toEqual(["Dettagli", "Logo e immagini"]);
     expect(Object.values(it.clientPanel.details.labels)).toEqual([
       "Nome",
       "Settore",
@@ -132,7 +131,7 @@ describe("client panel copy", () => {
     expect(t("clientPanel.details.sector.addFailed")).toBe("Non siamo riusciti ad aggiungerlo. Riprova.");
     expect(JSON.stringify(it)).not.toContain("Puoi sceglierne più di uno.");
     expect(t("clientPanel.details.namePlaceholder")).toBe("Ragione sociale o nome del brand");
-    expect(t("clientPanel.details.descriptionHint")).toBe("Da qui l’AI scrive la bozza dell’intro.");
+    expect(t("clientPanel.details.descriptionPlaceholder")).toBe("Facoltativa. Serve solo come contesto all’AI per scrivere i testi delle case history.");
     expect(t("clientPanel.details.logoReplaceHint")).toBe("Se lo sostituisci, il vecchio logo viene eliminato.");
     expect(Object.values(it.clientPanel.details.placeholders).every((line) => line.length > 0 && !line.includes("\n"))).toBe(true);
     expect(fill(t("clientPanel.images.counter"), { n: 2, max: 3 })).toBe("2 di 3");

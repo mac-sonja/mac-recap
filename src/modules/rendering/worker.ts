@@ -13,6 +13,8 @@ import { createSupabaseExportRepository } from "@/modules/rendering/adapters/sup
 import { createSupabaseExportStorage } from "@/modules/rendering/adapters/supabase/export-storage";
 import { readStoredZip, storeZip } from "@/modules/rendering/adapters/zip/store-zip";
 import { makeExportHandler, type ExportHandlerDeps } from "@/modules/rendering/application/export-handler";
+import { CLIENT_INTRO_ENABLED } from "@/shared/features";
+import { ok } from "@/shared/result";
 
 /**
  * The `export` job handler, wired to Supabase, Playwright Chromium, sharp (SVG logos) and
@@ -26,7 +28,8 @@ export function exportHandler(overrides: Partial<ExportHandlerDeps> = {}): JobHa
     getClientInfoForCase: caseStudy.getClientInfoForCase,
     getDetailsForm: material.getDetailsForm,
     getClient: caseStudy.getClient,
-    getClientIntro: caseStudy.getClientIntro,
+    // The client intro is set aside: packs and raccolte keep each case's own intro.
+    getClientIntro: CLIENT_INTRO_ENABLED ? caseStudy.getClientIntro : async () => ok(null),
     listClientCasesInOrder: caseStudy.listClientCasesInOrder,
     getCollection: readCollection,
     getCollectionEdits: readCollectionEdits,

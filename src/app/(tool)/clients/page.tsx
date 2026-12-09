@@ -12,8 +12,9 @@ import { ClientPanel } from "./_components/client-panel";
 import { ClientSelection } from "./_components/client-selection";
 import { ClientsTable } from "./_components/clients-table";
 import type { ClientRow } from "./_components/filter-sort";
-import { clientLimits, clientMaterialLimits } from "./_lib/client-limits";
+import { clientLimits } from "./_lib/client-limits";
 import { CLIENTS_SURFACE, clientsAccess } from "./_lib/clients-surface";
+import { CLIENT_INTRO_ENABLED } from "@/shared/features";
 
 /** AI writing runs in the background of this page's actions (AD-10 amended): up to 300 s. */
 export const maxDuration = 300;
@@ -68,8 +69,9 @@ export default async function ClientsPage({ searchParams }: ClientsPageProps = {
   // Story 5.9a: whether each pack's intro is approved (the dialog's note), read only for cards with Scarica.
   // A failed read leaves it unknown (null): the card keeps Scarica, the dialog claims nothing.
   const introApproved = new Map<string, boolean | null>();
+  // The client intro is set aside: unknown (null), so the dialog claims no intro and adds no note.
   await Promise.all(
-    [...approved.keys()].map(async (clientId) => {
+    [...(CLIENT_INTRO_ENABLED ? approved.keys() : [])].map(async (clientId) => {
       const intro = await caseStudy.getClientIntro(clientId);
       if (!intro.ok) {
         log.warn(`client intro not read for the pack: ${intro.error.code}`, { clientId });
@@ -125,11 +127,9 @@ export default async function ClientsPage({ searchParams }: ClientsPageProps = {
       {adding && (
         <ClientPanel
           client={null}
-          assets={[]}
           caseCount={null}
           sectors={sectors}
           limits={clientLimits()}
-          materialLimits={clientMaterialLimits()}
         />
       )}
     </div>

@@ -6,6 +6,7 @@ import * as material from "@/modules/material";
 import type { RenderAsset } from "@/modules/rendering";
 import { log } from "@/shared/log";
 import { ok, type Result } from "@/shared/result";
+import { CLIENT_INTRO_ENABLED } from "@/shared/features";
 import { approvedCandidates } from "@/app/(tool)/collections/_lib/candidates";
 import { boundValuesOf, clientBoundValuesOf, clientRenderAssetsOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
 import { NO_POST, type CollectionCandidate, type CollectionCase, type CollectionGroup, type PartPages, type ViewEdits, type ViewPost } from "./_components/collection-file";
@@ -25,6 +26,8 @@ function groupItems(items: readonly CollectionItem[]): { clientId: string; items
 
 /** A client's approved intro document as a part, or null (none approved, or not readable: logged). */
 async function introOf(client: ClientDetail, sector: string): Promise<PartPages | null> {
+  // The client intro is set aside: each case keeps its own intro and closing.
+  if (!CLIENT_INTRO_ENABLED) return null;
   const intro = await caseStudy.getClientIntro(client.id);
   if (!intro.ok) {
     log.warn(`collection intro not read: ${intro.error.code}`, { clientId: client.id });
