@@ -417,17 +417,10 @@ describe("generate handler: a client intro (Story 3.11)", () => {
     });
   });
 
-  it("NFR6 guardrail: the worker re-checks the gate: fewer than 2 client images is NO_CLIENT_IMAGES, final, nothing written", async () => {
-    const { handler, intro } = makeIntro({
-      listClientAssets: vi.fn(async () =>
-        ok([
-          { id: IMAGES[0], kind: "image", contentType: "image/jpeg" },
-          { id: IMAGES[1], kind: "video", contentType: "video/mp4" },
-        ]),
-      ),
-    });
-    expect(await handler.run(introJob, live)).toMatchObject({ ok: false, error: { code: "NO_CLIENT_IMAGES", retryable: false } });
-    expect(intro.createIntroWorkingRevision).not.toHaveBeenCalled();
+  it("drafts an intro with no client images: the image spots stay empty (owner, 2026-12-09)", async () => {
+    const { handler, intro } = makeIntro({ listClientAssets: vi.fn(async () => ok([{ id: IMAGES[1], kind: "video", contentType: "video/mp4" }])) });
+    expect(await handler.run(introJob, live)).toMatchObject({ ok: true });
+    expect(intro.createIntroWorkingRevision).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ manifest: expect.objectContaining({ assetIds: [] }) }));
   });
 
   it("a revision write failure is retried with the intro left generating; the permanent failure returns it to Bozza", async () => {

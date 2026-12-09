@@ -102,7 +102,6 @@ row changed. With no session, or with a disabled profile, every action is 401.
 |---|---|
 | Generate from the UI fails `NO_MATERIAL` without a file, the details form filled in or not; no job, no transition | `src/app/(tool)/case-studies/actions.test.ts` |
 | The worker re-checks: `NO_MATERIAL` with the form filled in and no material, or with the manifest's files removed since | `src/modules/generation/application/generate-case.test.ts` |
-| A client intro fails `NO_CLIENT_IMAGES` with fewer than 2 client images, when started and again in the worker | `src/modules/case-study/application/client-intro.test.ts`, `src/modules/generation/application/generate-case.test.ts` |
 | The details form is not material in the database (`has_material` false with a filled form) | `test/db/material.db.test.ts` (`npm run test:db`) |
 
 ### NFR7: nothing is exported before approval

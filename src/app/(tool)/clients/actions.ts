@@ -233,8 +233,8 @@ export async function removeClientMaterial(input: unknown): Promise<ActionResult
  * draft included), gets one `generate` job (a double click gets the same live job) and its
  * intro moves to In elaborazione; the worker writes the test-text draft and moves it to Da
  * approvare. Any other intro is left alone (`{ outcome: "unchanged" }`). 403 `FORBIDDEN`
- * unless the role may `manage clients`; 400 `INVALID_INPUT`; 404 `CLIENT_NOT_FOUND`; 409
- * `NO_CLIENT_IMAGES` (fewer than 2 images: no intro, no job).
+ * unless the role may `manage clients`; 400 `INVALID_INPUT`; 404 `CLIENT_NOT_FOUND`. Images
+ * are not needed (owner, 2026-12-09): an image spot with no image stays empty.
  */
 export async function startClientIntro(input: unknown): Promise<ActionResult<ClientIntroStart>> {
   const actor = await getActor();

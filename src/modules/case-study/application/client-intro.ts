@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { Actor } from "@/modules/access";
-import { clientImageCount, CLIENT_MATERIAL_MIN_IMAGES } from "@/modules/case-study/domain/client-material";
 import {
   createIntroWorkingRevisionInputSchema,
   INTRO_STARTABLE_STATUSES,
@@ -102,9 +101,8 @@ const LIVE_JOB = new Set(["queued", "running"]);
 
 /**
  * The start rule (Story 3.11, owner 2026-11-06), run after a client's save: a client with
- * no intro, or whose intro is in Bozza, gets a test-text draft. Checks the client has at
- * least `CLIENT_MATERIAL_MIN_IMAGES` images (`NO_CLIENT_IMAGES`: no intro, no job), gets
- * or creates its intro, enqueues one `generate` job for it (idempotent: a double click gets
+ * no intro, or whose intro is in Bozza, gets a test-text draft, with or without images (owner,
+ * 2026-12-09: an image spot with no image stays empty). Gets or creates its intro, enqueues one `generate` job for it (idempotent: a double click gets
  * the same live job) and moves it to `generating`. An intro in any other status is left
  * alone (`unchanged`). The caller has authorized the actor.
  */
@@ -123,17 +121,6 @@ export function makeStartClientIntro(deps: StartClientIntroDeps) {
     const startable = (intro: ClientIntro) => (INTRO_STARTABLE_STATUSES as readonly string[]).includes(intro.status);
     if (existing.value !== null && !startable(existing.value)) {
       return ok({ outcome: "unchanged", introId: existing.value.id, status: existing.value.status });
-    }
-
-    // The gate, on the server, before any intro row or job.
-    const assets = await deps.clients.listAssets(clientId);
-    if (!assets.ok) return assets;
-    if (clientImageCount(assets.value) < CLIENT_MATERIAL_MIN_IMAGES) {
-      return err({
-        code: "NO_CLIENT_IMAGES",
-        message: `The client needs at least ${CLIENT_MATERIAL_MIN_IMAGES} images for its intro.`,
-        details: { clientId },
-      });
     }
 
     let current = existing.value;
