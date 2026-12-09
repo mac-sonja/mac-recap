@@ -28,8 +28,7 @@ export const configuratorHref = (id: string) => `/case-studies/${encodeURICompon
 /**
  * A client's whole file in the configurator (Story 4.12a; the intro and outro since 4.11a): its
  * intro, its approved cases and its closing. With no intro ready and no approved case it goes
- * back to the client page. Opened by **Modifica layout**, the intro badge's **Apri** and the
- * intro's ready toast.
+ * back to the client page. Opened by the intro badge’s **Apri** and the intro’s ready toast.
  */
 export const clientConfiguratorHref = (clientId: string) => `${clientHref(clientId)}/configurator`;
 
