@@ -7,7 +7,7 @@ import {
   NARRATIVE_MODEL,
   narrativeOutputSchema,
 } from "@/modules/generation/adapters/anthropic/narrative-generator";
-import { FORMAT_TEXT_BUDGETS, PROMPT_VERSION, systemPrompt } from "@/modules/generation/adapters/prompts/case-narrative.v1";
+import { FORMAT_TEXT_BUDGETS, PROMPT_VERSION, systemPrompt } from "@/modules/generation/adapters/prompts/case-narrative.v2";
 import type { NarrativeRequest } from "@/modules/generation/ports/narrative-generator";
 import { FORMAT_IDS, TEMPLATE_TEXT_KEYS } from "@/modules/rendering";
 
@@ -87,7 +87,13 @@ describe("Anthropic narrative generator: the request", () => {
     expect(prompt).toContain("Helios, operatore del settore energetico");
     expect(prompt).toContain("`video_9_16`");
     expect(prompt).toContain("`ideaBody` (testo dell'Idea: cosa abbiamo fatto e con quale idea): al massimo 900 caratteri");
-    expect(PROMPT_VERSION).toBe("case-narrative@1");
+    expect(PROMPT_VERSION).toBe("case-narrative@2");
+  });
+
+  it("v2 tells the writer to use the client's description as context, and that it may be empty (owner, 2026-12-09)", () => {
+    const prompt = systemPrompt();
+    expect(prompt).toContain("La `description` della scheda cliente dice chi è il cliente");
+    expect(prompt).toContain("Può essere vuota");
   });
 
   it("the output schema is text only, with exactly the keys each format shows; Presentazione shows them all", () => {

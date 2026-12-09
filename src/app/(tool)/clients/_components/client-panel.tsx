@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -17,13 +16,14 @@ import {
   SECONDARY_ACTION,
 } from "@/app/_components/button-styles";
 import {
-  CARD_LABEL,
+  CARD,
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
   TEXTAREA,
 } from "@/app/_components/field-styles";
 import { Sheet } from "@/app/_components/sheet";
+import { CLIENT_INTRO_ENABLED } from "@/shared/features";
 import type { ActionResult } from "@/app/_lib/action-result";
 import { clientHref, editClientPanelHref } from "@/app/_lib/routes";
 import {
@@ -35,18 +35,15 @@ import {
 } from "@/app/(tool)/clients/actions";
 import { acceptFor } from "@/app/(wizard)/_lib/upload";
 import { useAutosaveFields } from "@/app/(wizard)/_components/use-autosave-fields";
-import { FieldCard } from "@/app/(wizard)/_components/field-card";
 import { RequiredLabel } from "@/app/(wizard)/_components/required-label";
 import type {
   Client,
   ClientDetail,
   ClientSector,
-  ListedClientAsset,
 } from "@/modules/case-study";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
-import type { ClientLimits, ClientMaterialLimits } from "../_lib/client-limits";
-import { ClientImageSlots, useClientImages } from "./client-image-slots";
+import type { ClientLimits } from "../_lib/client-limits";
 import { charCount, ERROR } from "@/app/_components/results-fields";
 import { DeleteClientButton } from "./delete-client-button";
 import { checkNewSector, newSectorError } from "./new-sector";
@@ -92,42 +89,35 @@ const isWide = () => window.matchMedia?.(WIDE).matches ?? true;
 export interface ClientPanelProps {
   /** The client being edited, or null to add one. */
   client: ClientDetail | null;
-  /** The client's files, in position order (empty for a new client). */
-  assets: readonly ListedClientAsset[];
   /** The client's non-deleted case history count, for **Elimina cliente**; null hides it. */
   caseCount: number | null;
   /** Every sector of the shared list, in display order (`listClientSectors`). */
   sectors: readonly ClientSector[];
   limits: ClientLimits;
-  materialLimits: ClientMaterialLimits;
 }
 
 /**
  * The client side panel (owner's mock, 2026-10-21), replacing the client wizard: a
  * `Sheet` over the Clienti list (**Nuovo cliente**, `?nuovo=1`) or the client's page
- * (**Modifica cliente**, `?modifica=1`), with one form in two numbered cards:
- * 01 Dettagli (Nome, Settore, Descrizione) and 02 Logo e immagini (the logo tile and
- * the image slots). Contesto, Soluzione, Risultati and Testimonial are no longer asked
- * here (owner, 2026-12-09): they stay on the case's own Details step, and what a client
- * already holds is kept. Every field, the logo and `minImages` images are needed:
- * **Aggiungi** / **Salva** stays inactive until then, with the reason linked by
- * `aria-describedby`. Lengths are checked here first (inline error, no request).
+ * (**Modifica cliente**, `?modifica=1`), with one untitled card: Nome, Settore, Logo and
+ * Descrizione (owner, 2026-12-09). Contesto, Soluzione, Risultati and Testimonial stay on the
+ * case's own Details step; the client's images and its intro are set aside (`CLIENT_INTRO_ENABLED`).
+ * Nome, Settore and the logo are needed: **Aggiungi** / **Salva** stays inactive until then, with
+ * the reason linked by `aria-describedby`. Descrizione is optional: it is only context for the AI
+ * that writes the case texts. Lengths are checked here first (inline error, no request).
  *
- * **Aggiungi**: `createClient` (the code is assigned), then the logo (presign → PUT
- * → confirm → `updateClient` links it), then the images that waited in the browser; then the client's page opens. If a step after the create
- * fails, the panel stays open as **Modifica cliente** for the new id (the URL names
- * it, so a reload resumes it), the error shows, and **Salva** retries only what is
- * left (a confirmed logo is re-linked, not uploaded again).
+ * **Aggiungi**: `createClient` (the code is assigned), then the logo (presign → PUT → confirm →
+ * `updateClient` links it); then the client's page opens. If the logo step fails, the panel stays
+ * open as **Modifica cliente** for the new id (the URL names it, so a reload resumes it), the
+ * error shows, and **Salva** retries only what is left (a confirmed logo is re-linked, not
+ * uploaded again).
  *
- * On an existing client the logo and the images upload as soon as they are picked
- * (the logo is linked on **Salva**, which deletes the old one), a removed image goes
- * at once, and name, sector and description save on
- * **Salva**, which closes the panel on the client's page. **Annulla**, the × and Esc
- * close it, asking `wizard.unsavedConfirm` first when something is not saved. The logo and
- * `minImages` images are required at creation: if the client was created here but its logo or
- * images never landed, closing asks `clientPanel.discardIncomplete` and deletes that client, so
- * none is left without them (and so without the intro, which needs the images). Below
- * 1024 px the panel does not open (read-only there).
+ * On an existing client a picked logo uploads at once and is linked on **Salva** (which deletes
+ * the old one), with name, sector and description; **Salva** closes the panel on the client's
+ * page. **Annulla**, the × and Esc close it, asking `wizard.unsavedConfirm` first when something
+ * is not saved. The logo is required at creation: if the client was created here but its logo
+ * never landed, closing asks `clientPanel.discardNoLogo` and deletes that client, so none is left
+ * without one. Below 1024 px the panel does not open (read-only there).
  *
  * Settore is one choice among the shared list's pills; the field under them adds a
  * sector to that list at once (`addClientSector`, also before the client exists) and
@@ -135,11 +125,9 @@ export interface ClientPanelProps {
  */
 export function ClientPanel({
   client: initialClient,
-  assets,
   caseCount,
   sectors,
   limits,
-  materialLimits,
 }: ClientPanelProps) {
   const router = useRouter();
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
@@ -152,7 +140,6 @@ export function ClientPanel({
     newSector: `${baseId}-new-sector`,
     newSectorError: `${baseId}-new-sector-error`,
     description: `${baseId}-description`,
-    descriptionHint: `${baseId}-description-hint`,
     counter: `${baseId}-description-counter`,
     descriptionError: `${baseId}-description-error`,
     logoLabel: `${baseId}-logo-label`,
@@ -224,12 +211,6 @@ export function ClientPanel({
   );
   /** The running or finished upload of the picked logo, so a save waits for it instead of uploading again. */
   const logoJob = useRef<{ file: File; promise: Promise<string> } | null>(null);
-  const images = useClientImages(
-    materialLimits,
-    assets,
-    () => clientRef.current?.id ?? null,
-    (text) => announce(text),
-  );
 
   function announce(text: string) {
     if (unmounted.current) return;
@@ -248,7 +229,6 @@ export function ClientPanel({
     active: () => clientRef.current !== null && !discarding.current,
     hasOtherUnsaved: () =>
       logo.logo.kind === "new" ||
-      images.hasLocal ||
       !sameInfo(savedInfo.current, currentInfo()) ||
       newSectorRef.current.trim() !== "",
     // A link inside the panel clicked with unsaved changes: leave only once confirmed.
@@ -473,13 +453,12 @@ export function ClientPanel({
   }
 
   /**
-   * Saves everything, in order: create (a new client), the logo and the info, then
-   * the images waiting in the browser; then starts the intro's draft (Story
-   * 3.11; its outcome never stops the save) and opens the client's page.
+   * Saves everything, in order: create (a new client), then the logo and the info; then
+   * opens the client's page (starting the intro's draft first while `CLIENT_INTRO_ENABLED`).
    * Stays with the errors shown when a step fails.
    */
   async function save() {
-    if (busy.current || !ready || images.busy || addingSector) return;
+    if (busy.current || !ready || addingSector) return;
     // A sector typed but not added would be lost: ask for Aggiungi first.
     if (newSectorRef.current.trim() !== "") {
       flushSync(() => setSectorError(copy.sector.pending));
@@ -566,15 +545,12 @@ export function ClientPanel({
         adopt(current, info);
       }
 
-      // 3. The images that waited in the browser (or failed before): each slot shows its own error.
-      if (!(await images.uploadAll(current.id))) return;
-      if (unmounted.current) return;
-
-      // 4. The intro-and-outro draft (Story 3.11): the job runs in the background, but the
-      // start is awaited so the page reads the intro already moved. The page opens whatever it
-      // answers (fewer than 2 images, an intro already drafted, a failure).
-      await startClientIntro({ clientId: current.id }).catch(() => undefined);
-      if (unmounted.current) return;
+      // 3. The intro-and-outro draft (Story 3.11), while it is not set aside: the job runs in the
+      // background, but the start is awaited so the page reads the intro already moved.
+      if (CLIENT_INTRO_ENABLED) {
+        await startClientIntro({ clientId: current.id }).catch(() => undefined);
+        if (unmounted.current) return;
+      }
 
       leavingPage = true;
       leaving.current = true;
@@ -596,14 +572,10 @@ export function ClientPanel({
   const missing: string[] = [
     ...(name.trim() === "" ? [copy.labels.name] : []),
     ...(industry === null ? [copy.labels.industries] : []),
-    ...(description.trim() === "" ? [copy.labels.description] : []),
     ...(logo.logo.kind === "none" ? [copy.labels.logo] : []),
-    ...(images.imageCount < materialLimits.minImages
-      ? [copy.labels.images]
-      : []),
   ];
   const ready = missing.length === 0;
-  const inactive = !ready || pending || images.busy || addingSector;
+  const inactive = !ready || pending || addingSector;
 
   /** Whether closing now would lose something. */
   function unsaved(): boolean {
@@ -613,13 +585,11 @@ export function ClientPanel({
         industry !== null ||
         newSectorRef.current.trim() !== "" ||
         description.trim() !== "" ||
-        logo.logo.kind !== "none" ||
-        images.slots.length > 0
+        logo.logo.kind !== "none"
       );
     }
     return (
       logo.logo.kind === "new" ||
-      images.hasLocal ||
       !sameInfo(savedInfo.current, currentInfo()) ||
       newSectorRef.current.trim() !== ""
     );
@@ -630,12 +600,10 @@ export function ClientPanel({
   function close() {
     if (busy.current || closing || leaving.current) return;
     const current = clientRef.current;
-    // The logo and the images are required: a client created here whose logo or images never
-    // landed (an upload or link failed) is not kept. Closing deletes it (soft, no cases yet) and
-    // goes back to the list.
-    const storedImages = images.slots.filter((slot) => slot.state === "stored" && slot.asset.kind === "image").length;
-    if (createdHere.current && current !== null && (current.logoId === null || storedImages < materialLimits.minImages)) {
-      if (!window.confirm(it.clientPanel.discardIncomplete)) return;
+    // The logo is required: a client created here whose logo never landed (its upload or link
+    // failed) is not kept. Closing deletes it (soft, no cases yet) and goes back to the list.
+    if (createdHere.current && current !== null && current.logoId === null) {
+      if (!window.confirm(it.clientPanel.discardNoLogo)) return;
       discarding.current = true;
       leaving.current = true;
       setClosing(true);
@@ -715,10 +683,7 @@ export function ClientPanel({
       busy={pending}
     >
       <div className="flex flex-col gap-3">
-        <FieldCard
-          number={1}
-          label={<SectionTitle>{it.clientPanel.sections.details}</SectionTitle>}
-        >
+        <div className={cn(CARD, "flex flex-col gap-3 p-5")}>
           <div className="flex flex-col gap-2">
             <RequiredLabel>
               <label htmlFor={ids.name} className={FIELD_LABEL}>
@@ -827,67 +792,10 @@ export function ClientPanel({
             )}
           </div>
 
-          <div className="mt-2 flex flex-col gap-2">
-            <div className="flex items-baseline">
-              <RequiredLabel>
-                <label htmlFor={ids.description} className={FIELD_LABEL}>
-                  {copy.labels.description}
-                </label>
-              </RequiredLabel>
-              <p
-                id={ids.counter}
-                aria-live="polite"
-                className={cn(
-                  "ml-auto font-mono text-xs tabular-nums",
-                  descriptionCount > limits.descriptionMax
-                    ? "text-danger"
-                    : "text-foreground-muted",
-                )}
-              >
-                {fill(copy.counter, {
-                  n: descriptionCount,
-                  max: limits.descriptionMax,
-                })}
-              </p>
-            </div>
-            <textarea
-              id={ids.description}
-              name="description"
-              rows={4}
-              required
-              aria-required="true"
-              aria-invalid={errors.description !== undefined || undefined}
-              aria-describedby={describedBy(
-                ids.descriptionHint,
-                ids.counter,
-                errors.description !== undefined && ids.descriptionError,
-              )}
-              value={description}
-              onChange={(event) => {
-                setDescription(event.target.value);
-                clearError("description");
-              }}
-              className={TEXTAREA}
-            />
-            <p id={ids.descriptionHint} className={FIELD_HINT}>
-              {copy.descriptionHint}
-            </p>
-            {errors.description === undefined ? null : (
-              <p id={ids.descriptionError} className={ERROR}>
-                {errors.description}
-              </p>
-            )}
-          </div>
-        </FieldCard>
-
-        <FieldCard
-          number={2}
-          label={<SectionTitle>{it.clientPanel.sections.media}</SectionTitle>}
-        >
           <div
             role="group"
             aria-labelledby={ids.logoLabel}
-            className="flex flex-col gap-2"
+            className="mt-2 flex flex-col gap-2"
           >
             <RequiredLabel>
               <span id={ids.logoLabel} className={FIELD_LABEL}>
@@ -967,14 +875,51 @@ export function ClientPanel({
               </p>
             )}
           </div>
-          <div className="mt-2">
-            <ClientImageSlots
-              images={images}
-              limits={materialLimits}
-              disabled={disabled}
+          <div className="mt-2 flex flex-col gap-2">
+            <div className="flex items-baseline">
+              <label htmlFor={ids.description} className={FIELD_LABEL}>
+                {copy.labels.description}
+              </label>
+              <p
+                id={ids.counter}
+                aria-live="polite"
+                className={cn(
+                  "ml-auto font-mono text-xs tabular-nums",
+                  descriptionCount > limits.descriptionMax
+                    ? "text-danger"
+                    : "text-foreground-muted",
+                )}
+              >
+                {fill(copy.counter, {
+                  n: descriptionCount,
+                  max: limits.descriptionMax,
+                })}
+              </p>
+            </div>
+            <textarea
+              id={ids.description}
+              name="description"
+              rows={4}
+              placeholder={copy.descriptionPlaceholder}
+              aria-invalid={errors.description !== undefined || undefined}
+              aria-describedby={describedBy(
+                ids.counter,
+                errors.description !== undefined && ids.descriptionError,
+              )}
+              value={description}
+              onChange={(event) => {
+                setDescription(event.target.value);
+                clearError("description");
+              }}
+              className={TEXTAREA}
             />
+            {errors.description === undefined ? null : (
+              <p id={ids.descriptionError} className={ERROR}>
+                {errors.description}
+              </p>
+            )}
           </div>
-        </FieldCard>
+        </div>
 
       </div>
 
@@ -1000,7 +945,3 @@ export function ClientPanel({
   );
 }
 
-/** A card's section title ("01 — DETTAGLI"), a heading inside the panel. */
-function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className={CARD_LABEL}>{children}</h3>;
-}

@@ -35,6 +35,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/app/_lib/surface", () => ({ requireSurface: mocks.requireSurface }));
 const kickAiJobs = vi.hoisted(() => vi.fn());
 vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
+// The client intro is set aside (owner, 2026-12-09); the intro tests here turn it on.
+const features = vi.hoisted(() => ({ CLIENT_INTRO_ENABLED: true }));
+vi.mock("@/shared/features", () => features);
 vi.mock("./actions", () => ({
   moveCollectionGroup: vi.fn(),
   moveCollectionItem: vi.fn(),
@@ -105,6 +108,7 @@ const props = async () => ((await CollectionPage({ params: params() })) as unkno
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
+  features.CLIENT_INTRO_ENABLED = true;
   mocks.requireSurface.mockResolvedValue({ actor: { id: "u", email: "e", displayName: "G", role: "account_sales_social" }, landing: "/library" } satisfies ShellActor);
   mocks.getClient.mockImplementation(async (id: string) => ok({ id, name: id === CLIENT_A ? "Alfa" : "Beta", code: "X", industry: "moda", description: "d", logoId: null, logoUrl: null, brief: { context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" } } as ClientDetail));
   mocks.getClientIntro.mockResolvedValue(ok({ id: INTRO_A, approvedRevisionId: "intro-rev", status: "approved" }));
@@ -132,6 +136,21 @@ describe("CollectionPage (Story 5.10a)", () => {
     await expect(CollectionPage({ params: params() })).rejects.toThrow("REDIRECT /collections");
     mocks.getCollection.mockResolvedValue(err({ code: "COLLECTION_LOOKUP_FAILED", message: "m" }));
     await expect(CollectionPage({ params: params() })).rejects.toThrow("COLLECTION_LOOKUP_FAILED");
+  });
+
+  it("with the client intro set aside: reads no client intro, so every case keeps its own intro and closing", async () => {
+    features.CLIENT_INTRO_ENABLED = false;
+    mocks.getCollection.mockResolvedValue(
+      ok(
+        detail([
+          { case: listed("a1", CLIENT_A, "a1"), revision: revision() },
+          { case: listed("a2", CLIENT_A, "a2"), revision: revision() },
+        ]),
+      ),
+    );
+    const view = await props();
+    expect(view.groups.map((g) => [g.clientName, g.intro])).toEqual([["Alfa", null]]);
+    expect(mocks.getClientIntro).not.toHaveBeenCalled();
   });
 
   it("groups the cases by client from their live revisions, reads an intro only for 2+ drawable cases, and offers the other approved cases", async () => {

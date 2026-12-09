@@ -39,6 +39,9 @@ vi.mock("@/modules/case-study", () => ({
   getClientIntro: (clientId: string) => getClientIntro(clientId),
 }));
 // The pack's server actions (Story 5.9a) are never called while the page renders.
+// The client intro is set aside (owner, 2026-12-09); the pack dialog's intro tests turn it on.
+const features = vi.hoisted(() => ({ CLIENT_INTRO_ENABLED: true }));
+vi.mock("@/shared/features", () => features);
 vi.mock("./export-actions", () => ({ requestClientExport: vi.fn(), getClientExportStatus: vi.fn() }));
 
 vi.mock("./_lib/client-limits", () => ({ clientLimits: () => ({}), clientMaterialLimits: () => ({}) }));
@@ -72,6 +75,7 @@ beforeEach(() => {
   listClientSectors.mockResolvedValue(ok(SECTORS));
   getClientIntro.mockReset();
   getClientIntro.mockResolvedValue(ok(null));
+  features.CLIENT_INTRO_ENABLED = true;
   listClientIndustries.mockReset();
   listClientIndustries.mockResolvedValue(ok({}));
   collections.allowed = true;
@@ -107,6 +111,18 @@ describe("ClientsPage", () => {
     expect(html.match(/aria-label="Scarica il pack di [^"]+"/g)).toEqual([`aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`]);
     // Story 5.9a: the intro is read only for cards with Scarica (the dialog's note).
     expect(getClientIntro).toHaveBeenCalledExactlyOnceWith(LUMEN.id);
+  });
+
+  it("with the client intro set aside: reads no intro, and the pack's dialog has the cases only and no note", async () => {
+    features.CLIENT_INTRO_ENABLED = false;
+    requireSurface.mockResolvedValue(shell("owner_designer"));
+    listClientSummaries.mockResolvedValue(ok([LUMEN]));
+    list.mockResolvedValue(ok([{ status: "approved", client: { id: LUMEN.id } }]));
+    const html = await renderPage();
+    expect(getClientIntro).not.toHaveBeenCalled();
+    expect(html).toContain(`aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`);
+    expect(html).toContain(dict.download.packDescriptionNoIntroOne);
+    expect(html).not.toContain(dict.download.packIntroNote);
   });
 
   describe("the pack's dialog (Story 5.9a)", () => {

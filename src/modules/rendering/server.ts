@@ -22,7 +22,8 @@ import {
   type RequestCollectionDeps,
   type RequestPackDeps,
 } from "@/modules/rendering/application/request-export";
-import type { Result } from "@/shared/result";
+import { CLIENT_INTRO_ENABLED } from "@/shared/features";
+import { ok, type Result } from "@/shared/result";
 
 export { EXPORT_STALE, FORMAT_NOT_EXPORTABLE, NOT_APPROVED } from "@/modules/rendering/domain/export";
 export type { ExportRecord } from "@/modules/rendering/domain/export";
@@ -40,7 +41,8 @@ export const exportSourceDeps = (): ExportSourceDeps => ({
 export const packSourceDeps = (): PackSourceDeps => ({
   ...exportSourceDeps(),
   getClient: caseStudy.getClient,
-  getClientIntro: caseStudy.getClientIntro,
+  // The client intro is set aside: packs and raccolte keep each case's own intro.
+  getClientIntro: CLIENT_INTRO_ENABLED ? caseStudy.getClientIntro : async () => ok(null),
   listClientCasesInOrder: caseStudy.listClientCasesInOrder,
 });
 

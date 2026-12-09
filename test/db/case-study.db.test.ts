@@ -2250,13 +2250,23 @@ describe("client wizard (Story 2.15)", () => {
   const save = (clientId: string, field: string, text: string, db: pg.Pool | pg.PoolClient = pool) =>
     db.query<{ previous: string }>("select public.save_client_brief_field($1, $2, $3, $4) as previous", [clientId, field, text, TEST_ACTOR_ID]);
 
-  it("create_client refuses a blank description with P0001 CLIENT_FIELD_INVALID naming it", async () => {
-    await expect(
-      pool.query("select public.create_client($1, $2, '  ', $3)", [nameWithLetters(await freshPrefix(pool)), "lusso", TEST_ACTOR_ID]),
-    ).rejects.toMatchObject({ code: "P0001", message: "CLIENT_FIELD_INVALID", detail: "description" });
+  it("create_client takes a blank description and stores none: Descrizione is optional (owner, 2026-12-09)", async () => {
+    const { rows } = await pool.query<{ description: string | null }>(
+      "select (public.create_client($1, $2, '  ', $3)).description",
+      [nameWithLetters(await freshPrefix(pool)), "lusso", TEST_ACTOR_ID],
+    );
+    expect(rows).toEqual([{ description: null }]);
   });
 
-  it("update_client refuses an unknown sector, a blank description and a null logo; nothing written", async () => {
+  it("update_client takes a blank description and stores none", async () => {
+    const client = await createTestClient(pool, TEST_ACTOR_ID);
+    const logoId = await addTestLogo(pool, client.id, TEST_ACTOR_ID);
+    await pool.query("select public.update_client($1, $2, $3, $4, $5, $6)", [client.id, client.name, "lusso", "", logoId, TEST_ACTOR_ID]);
+    const { rows } = await pool.query("select description, logo_id from public.client where id = $1", [client.id]);
+    expect(rows).toEqual([{ description: null, logo_id: logoId }]);
+  });
+
+  it("update_client refuses an unknown sector and a null logo; nothing written", async () => {
     const client = await createTestClient(pool, TEST_ACTOR_ID);
     const logoId = await addTestLogo(pool, client.id, TEST_ACTOR_ID);
     const sql = "select public.update_client($1, $2, $3, $4, $5, $6)";
@@ -2264,11 +2274,6 @@ describe("client wizard (Story 2.15)", () => {
       code: "P0001",
       message: "CLIENT_FIELD_INVALID",
       detail: "industry",
-    });
-    await expect(pool.query(sql, [client.id, client.name, "lusso", "", logoId, TEST_ACTOR_ID])).rejects.toMatchObject({
-      code: "P0001",
-      message: "CLIENT_FIELD_INVALID",
-      detail: "description",
     });
     await expect(pool.query(sql, [client.id, client.name, "lusso", "Brand.", null, TEST_ACTOR_ID])).rejects.toMatchObject({
       code: "P0001",

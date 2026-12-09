@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { FORMAT_TEXT_BUDGETS, PROMPT_VERSION, systemPrompt } from "@/modules/generation/adapters/prompts/case-narrative.v1";
+import { FORMAT_TEXT_BUDGETS, PROMPT_VERSION, systemPrompt } from "@/modules/generation/adapters/prompts/case-narrative.v2";
 import type { NarrativeGenerator, NarrativeRequest, NarrativeResult, NarrativeText } from "@/modules/generation/ports/narrative-generator";
 import { FORMAT_IDS, type FormatId, type TemplateTextKey } from "@/modules/rendering";
 import { log } from "@/shared/log";

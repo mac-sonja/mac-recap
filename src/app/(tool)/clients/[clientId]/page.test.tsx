@@ -40,6 +40,10 @@ vi.mock("@/modules/case-study", () => ({
 }));
 const enqueue = vi.hoisted(() => vi.fn());
 vi.mock("@/modules/jobs", () => ({ enqueue }));
+// The client intro is set aside (owner, 2026-12-09): most tests here cover it switched on, so it
+// still works when it comes back; "the client intro set aside" covers the page as it ships.
+const features = vi.hoisted(() => ({ CLIENT_INTRO_ENABLED: true }));
+vi.mock("@/shared/features", () => features);
 
 // The pack's server actions (Story 5.9a) are never called while the page renders.
 vi.mock("../export-actions", () => ({ requestClientExport: vi.fn(), getClientExportStatus: vi.fn() }));
@@ -49,18 +53,15 @@ vi.mock("../_lib/client-limits", () => ({ clientLimits: () => ({}), clientMateri
 vi.mock("../_components/client-panel", () => ({
   ClientPanel: ({
     client,
-    assets,
     caseCount,
     sectors,
   }: {
     client: ClientDetail;
-    assets: ListedClientAsset[];
     caseCount: number | null;
     sectors: ClientSector[];
   }) => (
     <div
       data-panel={client.id}
-      data-assets={assets.map((asset) => asset.id).join(",")}
       data-case-count={String(caseCount)}
       data-sectors={sectors.map((sector) => sector.key).join(",")}
     />
@@ -123,7 +124,7 @@ beforeEach(() => {
   getClient.mockReset();
   list.mockReset();
   listClientMaterial.mockReset();
-  listClientMaterial.mockResolvedValue(ok([{ id: "f1" } as ListedClientAsset, { id: "f2" } as ListedClientAsset]));
+  features.CLIENT_INTRO_ENABLED = true;
   requireSurface.mockResolvedValue(shell("owner_designer"));
   getClient.mockResolvedValue(ok(LUMEN));
   list.mockResolvedValue(ok([caseStudy()]));
@@ -249,13 +250,13 @@ describe("ClientPage", () => {
     expect(listClientMaterial).not.toHaveBeenCalled();
   });
 
-  it("opens the edit panel with ?modifica=1, handing it the client's files and its case count", async () => {
+  it("opens the edit panel with ?modifica=1, handing it the case count (the client's files are no longer asked there)", async () => {
     list.mockResolvedValue(ok([caseStudy(), caseStudy({ id: "aaaaaaaa-0000-4000-8000-000000000002" })]));
     const html = await renderPage(LUMEN.id, { modifica: "1" });
-    expect(listClientMaterial).toHaveBeenCalledWith({ clientId: LUMEN.id });
+    expect(listClientMaterial).not.toHaveBeenCalled();
     expect(list).toHaveBeenLastCalledWith({ clientId: LUMEN.id });
     expect(html).toContain(
-      `<div data-panel="${LUMEN.id}" data-assets="f1,f2" data-case-count="2" data-sectors="interior_design,energia,risorse_umane,lusso,nautica"></div>`,
+      `<div data-panel="${LUMEN.id}" data-case-count="2" data-sectors="interior_design,energia,risorse_umane,lusso,nautica"></div>`,
     );
   });
 
@@ -303,9 +304,33 @@ describe("ClientPage", () => {
     await expect(renderPage()).rejects.toThrow(/CLIENT_LOOKUP_FAILED/);
   });
 
-  it("throws into the error boundary when the files for the edit panel can't be read", async () => {
-    listClientMaterial.mockResolvedValue(err({ code: "CLIENT_MATERIAL_LOOKUP_FAILED", message: "down" }));
-    await expect(renderPage(LUMEN.id, { modifica: "1" })).rejects.toThrow(/CLIENT_MATERIAL_LOOKUP_FAILED/);
+  describe("the client intro set aside (owner, 2026-12-09)", () => {
+    beforeEach(() => {
+      features.CLIENT_INTRO_ENABLED = false;
+    });
+
+    it("reads and starts no intro, shows no intro status and runs no writing for it", async () => {
+      getClientIntro.mockResolvedValue(ok(intro("generating")));
+      const html = await renderPage();
+      expect(getClientIntro).not.toHaveBeenCalled();
+      expect(startClientIntro).not.toHaveBeenCalled();
+      expect(kickAiJobs).not.toHaveBeenCalled();
+      expect(html).not.toContain("data-intro-status");
+      expect(html).not.toContain(dict.clients.detail.intro);
+    });
+
+    it("still runs the writing while one of the client's cases is generating", async () => {
+      list.mockResolvedValue(ok([caseStudy({ status: "generating" })]));
+      await renderPage();
+      expect(kickAiJobs).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers Scarica with the cases only, and no note about the intro", async () => {
+      list.mockResolvedValue(ok([caseStudy({ status: "approved" })]));
+      const html = await renderPage();
+      expect(html).toContain(dict.download.packDescriptionNoIntroOne);
+      expect(html).not.toContain(dict.download.packIntroNote);
+    });
   });
 
   it("shows nothing for an existing client with no info: no logo, no placeholders", async () => {
