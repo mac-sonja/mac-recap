@@ -34,6 +34,7 @@ const confirmClientMaterialUpload = vi.fn<(input: unknown) => Promise<ActionResu
 const listClientMaterial = vi.fn<(input: unknown) => Promise<ActionResult<ListedClientAsset[]>>>();
 const removeClientMaterial = vi.fn<(input: unknown) => Promise<ActionResult<void>>>();
 const addClientSector = vi.fn<(input: unknown) => Promise<ActionResult<ClientSector>>>();
+const deleteClient = vi.fn<(input: unknown) => Promise<ActionResult<{ deletedCases: number }>>>();
 const startClientIntro = vi.fn<(input: unknown) => Promise<ActionResult<ClientIntroStart>>>();
 const uploadFile = vi.fn<(target: unknown, file: Blob) => Promise<void>>();
 
@@ -58,7 +59,7 @@ vi.mock("@/app/(tool)/clients/actions", () => ({
   confirmClientMaterialUpload: traced("confirmClientMaterialUpload", (input: unknown) => confirmClientMaterialUpload(input)),
   listClientMaterial: (input: unknown) => listClientMaterial(input),
   removeClientMaterial: traced("removeClientMaterial", (input: unknown) => removeClientMaterial(input)),
-  deleteClient: vi.fn(),
+  deleteClient: traced("deleteClient", (input: unknown) => deleteClient(input)),
   addClientSector: traced("addClientSector", (input: unknown) => addClientSector(input)),
   // Not traced: it runs in the background after the save's steps (Story 3.11).
   startClientIntro: (input: unknown) => startClientIntro(input),
@@ -184,6 +185,7 @@ beforeEach(() => {
     uploadFile,
     addClientSector,
     startClientIntro,
+    deleteClient,
   ]) {
     fn.mockReset();
   }
@@ -574,6 +576,23 @@ describe("ClientPanel, the logo", () => {
     expect(requestClientLogoUpload).toHaveBeenCalledTimes(1);
     expect(updateClient).toHaveBeenCalledTimes(2);
     expect(updateClient).toHaveBeenLastCalledWith(expect.objectContaining({ logoId: NEW_LOGO }));
+  });
+  it("discards a client created here whose logo never linked, once closing is confirmed", async () => {
+    const user = setup();
+    renderPanel();
+    await fillAll(user);
+    updateClient.mockResolvedValueOnce({ ok: false, status: 500, error: { code: "INTERNAL", message: "down" } });
+    deleteClient.mockResolvedValue({ ok: true, value: { deletedCases: 0 } });
+    await user.click(primary("Aggiungi"));
+    expect(await screen.findByText(dict.clients.errors.logoFailed)).toBeTruthy();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await user.click(screen.getByRole("button", { name: dict.clientPanel.cancel }));
+    expect(confirm).toHaveBeenLastCalledWith(dict.clientPanel.discardNoLogo);
+    expect(deleteClient).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: dict.clientPanel.cancel }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/clients", { scroll: false }));
+    expect(deleteClient).toHaveBeenCalledExactlyOnceWith({ clientId: CLIENT_ID, confirmName: "Lumen Srl" });
+    confirm.mockRestore();
   });
 });
 

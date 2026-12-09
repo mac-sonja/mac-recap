@@ -517,6 +517,8 @@ export const it = {
     /** The ×'s accessible name. */
     close: "Chiudi",
     cancel: "Annulla",
+    /** Closing a client this panel just created whose logo never landed: it is discarded (the logo is required). */
+    discardNoLogo: "Il cliente non ha ancora un logo, quindi non viene salvato. Vuoi uscire lo stesso?",
     /** The primary action on a new client. */
     add: "Aggiungi",
     /** The primary action on an existing client. */
