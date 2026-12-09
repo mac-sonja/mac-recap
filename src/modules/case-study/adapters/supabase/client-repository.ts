@@ -237,7 +237,7 @@ export function toClientSummary(
   if (typeof count !== "number" || !Number.isInteger(count) || count < 0) return invalidRow(row.id);
   const { id, name, code } = client.value;
   const logo = row.logo && isLogoContentType(row.logo.mime_type) ? { id: row.logo.id, contentType: row.logo.mime_type } : null;
-  return ok({ id, name, code, caseCount: count, complete: isClientComplete(client.value, brief), logo });
+  return ok({ id, name, code, caseCount: count, complete: isClientComplete(client.value), logo });
 }
 
 /** Maps a `client_logo` row; an unknown mime type fails validation. */

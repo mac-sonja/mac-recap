@@ -480,7 +480,7 @@ function fakeClientRepository(rows: ClientSeed[] = []) {
             name: c.name,
             code: c.code,
             caseCount: c.caseCount,
-            complete: isClientComplete(c, c.brief),
+            complete: isClientComplete(c),
             logo: logo === undefined ? null : { id: logo.id, contentType: logo.contentType },
           };
         }),

@@ -158,7 +158,7 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
         <div className="flex items-center gap-2">
           {/* Story 5.9a/5.9b: the client's pack, with at least one approved case, for every role that may download it. */}
           {can(actor, "download client pack", { status: "approved" }) && (
-            <ClientPackButton clientId={client.id} name={client.name} approvedCount={approvedCount} introApproved={introApproved} />
+            <ClientPackButton clientId={client.id} name={client.name} approvedCount={approvedCount} introApproved={introApproved} size="action" />
           )}
           {canManage && <EditClientButton clientId={client.id} />}
           {canCreate && (
