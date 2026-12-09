@@ -126,6 +126,8 @@ beforeEach(() => {
   // The autosaves read the saved revision's version (Stories 4.3a, 4.11a).
   vi.mocked(caseStudyModule.saveRevisionDoc).mockResolvedValue(ok({ version: 1 } as never));
   vi.mocked(caseStudyModule.saveIntroRevisionDoc).mockResolvedValue(ok({ version: 1 } as never));
+  // The top bar's rename reads the saved name (owner 2026-12-04).
+  vi.mocked(caseStudyModule.renameCase).mockResolvedValue(ok({ name: "Caso" } as never));
   // Approva on a case reads whether other cases still wait (Story 4.8).
   vi.mocked(caseStudyModule.list).mockResolvedValue(ok([]) as never);
   // Approva and Aggiorna on an intro read its status first (Story 4.11b).
