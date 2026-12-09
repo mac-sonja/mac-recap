@@ -211,8 +211,6 @@ export interface ClientIntroGenerateDeps {
 /** What an intro revision records of its input: the images it shows; the test text is flagged. */
 export type ClientIntroManifest = { assetIds: string[]; testDraft?: true };
 
-/** The intro needs this many client images: case-study's `CLIENT_MATERIAL_MIN_IMAGES` (kept equal by `generation/index.test.ts`). */
-export const MIN_CLIENT_IMAGES = 2;
 /** The client template shows the first three. */
 const CLIENT_INTRO_IMAGES = 3;
 
@@ -418,8 +416,7 @@ export function makeGenerateHandler(deps: GenerateDeps) {
     const assets = await attempt("CLIENT_LOOKUP_FAILED", () => intro.listClientAssets(clientId));
     if (!assets.ok) return fail("CLIENT_LOOKUP_FAILED", assets.error.message, true);
     const images = assets.value.filter((a) => a.kind === "image").map((a) => a.id);
-    // Gate, again: the server checked it at the save; a file may have gone since.
-    if (images.length < MIN_CLIENT_IMAGES) return fail("NO_CLIENT_IMAGES", `The client has fewer than ${MIN_CLIENT_IMAGES} images.`);
+    // No image gate (owner, 2026-12-09): with fewer images, the empty spots stay empty.
 
     // No AI call for an aborted job.
     if (signal.aborted) return fail("ABORTED", "The job was aborted.");

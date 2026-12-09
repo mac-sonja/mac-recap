@@ -117,11 +117,11 @@ describe("startClientIntro (Story 3.11)", () => {
     expect(deps.current()?.status).toBe("generating");
   });
 
-  it("NFR6 guardrail: fewer than 2 images: NO_CLIENT_IMAGES, no intro row, no job", async () => {
-    const deps = fakes(null, [asset(1), asset(2, "document")]);
-    expect(await makeStartClientIntro(deps)(actor, { clientId: CLIENT_ID })).toMatchObject({ ok: false, error: { code: "NO_CLIENT_IMAGES" } });
-    expect(deps.intros.getOrCreate).not.toHaveBeenCalled();
-    expect(deps.enqueue).not.toHaveBeenCalled();
+  it("starts a client with no images at all: the intro does not wait for them (owner, 2026-12-09)", async () => {
+    const deps = fakes(null, []);
+    expect(await makeStartClientIntro(deps)(actor, { clientId: CLIENT_ID })).toMatchObject({ ok: true, value: { outcome: "started" } });
+    expect(deps.intros.getOrCreate).toHaveBeenCalledTimes(1);
+    expect(deps.enqueue).toHaveBeenCalledTimes(1);
   });
 
   it.each(["generating", "in_review", "approved"] as const)("an intro already %s: nothing starts", async (status) => {

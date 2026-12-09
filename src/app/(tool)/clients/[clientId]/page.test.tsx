@@ -12,6 +12,7 @@ const list = vi.fn<(scope: ListScope) => Promise<Result<CaseStudy[]>>>();
 const listClientMaterial = vi.fn<(input: unknown) => Promise<Result<ListedClientAsset[]>>>();
 const listClientSectors = vi.fn<() => Promise<Result<ClientSector[]>>>();
 const getClientIntro = vi.fn<(clientId: unknown) => Promise<Result<ClientIntro | null>>>();
+const startClientIntro = vi.fn<(actor: Actor, input: unknown, enqueue: unknown) => Promise<Result<unknown>>>();
 const SECTORS: ClientSector[] = [
   { key: "interior_design", label: "Interior design" },
   { key: "energia", label: "Energia" },
@@ -35,7 +36,10 @@ vi.mock("@/modules/case-study", () => ({
   listClientMaterial: (input: unknown) => listClientMaterial(input),
   listClientSectors: () => listClientSectors(),
   getClientIntro: (clientId: unknown) => getClientIntro(clientId),
+  startClientIntro: (actor: Actor, input: unknown, enqueue: unknown) => startClientIntro(actor, input, enqueue),
 }));
+const enqueue = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/jobs", () => ({ enqueue }));
 
 // The pack's server actions (Story 5.9a) are never called while the page renders.
 vi.mock("../export-actions", () => ({ requestClientExport: vi.fn(), getClientExportStatus: vi.fn() }));
@@ -127,6 +131,9 @@ beforeEach(() => {
   listClientSectors.mockResolvedValue(ok(SECTORS));
   getClientIntro.mockReset();
   getClientIntro.mockResolvedValue(ok(null));
+  // Started, but the intro reads back as none: the page shows what it reads.
+  startClientIntro.mockReset();
+  startClientIntro.mockResolvedValue(ok({ outcome: "started" }));
   kickAiJobs.mockReset();
 });
 
@@ -158,9 +165,25 @@ describe("ClientPage", () => {
       expect(kickAiJobs).toHaveBeenCalledTimes(1);
     });
 
-    it.each(["in_review", "draft", null] as const)("runs nothing with the intro %s and no case generating", async (status) => {
-      getClientIntro.mockResolvedValue(ok(status === null ? null : intro(status)));
+    it.each(["in_review", "draft"] as const)("runs nothing with the intro %s and no case generating", async (status) => {
+      getClientIntro.mockResolvedValue(ok(intro(status)));
       await renderPage();
+      expect(kickAiJobs).not.toHaveBeenCalled();
+      expect(startClientIntro).not.toHaveBeenCalled();
+    });
+
+    it("starts the intro of a client that has none, images or not, then runs the writing (owner, 2026-12-09)", async () => {
+      getClientIntro.mockResolvedValueOnce(ok(null)).mockResolvedValueOnce(ok(intro("generating")));
+      const html = await renderPage();
+      expect(startClientIntro).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ role: "owner_designer" }), { clientId: LUMEN.id }, enqueue);
+      expect(kickAiJobs).toHaveBeenCalledTimes(1);
+      expect(html).toContain('data-intro-status="generating"');
+    });
+
+    it("still renders, with no badge, when the start fails", async () => {
+      startClientIntro.mockResolvedValue(err({ code: "JOB_ENQUEUE_FAILED", message: "down" }));
+      const html = await renderPage();
+      expect(html).not.toContain("data-intro-status");
       expect(kickAiJobs).not.toHaveBeenCalled();
     });
   });

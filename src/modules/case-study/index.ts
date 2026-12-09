@@ -913,13 +913,13 @@ export function discardIntroHead(actor: Actor, input: unknown): Promise<Result<C
 /**
  * Starts a client's intro-and-outro draft after its save (Story 3.11, **Aggiungi** and
  * **Salva**): input `{ clientId }`; `enqueue` is `jobs.enqueue` (passed in: jobs imports
- * this module). A client with no intro, or whose intro is in Bozza, needs at least 2
- * images (`NO_CLIENT_IMAGES`: no intro, no job); then its intro is created if needed, one
+ * this module). A client with no intro, or whose intro is in Bozza, images or not, gets its
+ * intro created if needed, one
  * `generate` job is enqueued (idempotent: a double click gets the same live job) and the
  * intro moves to `generating`. Returns `{ outcome: "started", introId, jobId }`, or
  * `{ outcome: "unchanged", introId, status }` for an intro in any other status (nothing
  * written). Call only after `authorize(actor, 'manage clients')`. Errors: `INVALID_INPUT`,
- * `CLIENT_NOT_FOUND`, `NO_CLIENT_IMAGES`, the lookups', the enqueue's and the transition's.
+ * `CLIENT_NOT_FOUND`, the lookups', the enqueue's and the transition's.
  */
 export function startClientIntro(actor: Actor, input: unknown, enqueue: EnqueueGenerate): Promise<Result<ClientIntroStart>> {
   return makeStartClientIntro({ ...introDeps(), clients: createSupabaseClientRepository(), enqueue })(actor, input);

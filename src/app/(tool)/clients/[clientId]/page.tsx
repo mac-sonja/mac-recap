@@ -9,6 +9,8 @@ import { authorize, can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import { formatDateTime } from "@/shared/i18n/format";
 import { kickAiJobs } from "@/server/ai-jobs";
+import * as jobs from "@/modules/jobs";
+import { log } from "@/shared/log";
 import { fill, it } from "@/shared/i18n/it";
 import { CaseStudiesTable } from "../../case-studies/_components/case-studies-table";
 import type { CaseStudyRow } from "../../case-studies/_components/filter-sort";
@@ -44,7 +46,8 @@ export interface ClientPageProps {
  * case history count); a failed read throws into the error boundary. Story 3.11: once the
  * client has an intro-and-outro draft, "Introduzione:" and its status badge (refreshed while
  * In elaborazione). Story 4.11a: **Apri** beside it, for a role that may `edit`, once the intro
- * is Da approvare or Approvato: the intro and outro in the configurator. Story 5.9a: **Scarica**
+ * is Da approvare or Approvato: the intro and outro in the configurator. A client with no intro
+ * yet gets one started on opening (owner, 2026-12-09), images or not, for `manage clients`. Story 5.9a: **Scarica**
  * (the client's pack) once the client has an approved case.
  * Story 5.9b: a role that may only `download client pack` (account/sales/social) gets it
  * read-only: the profile, the approved cases (each opens its approved case page) and
@@ -75,8 +78,19 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
 
   // Story 3.11: the intro-and-outro draft's status, once the client has one. Read-only (5.9b), the
   // status isn't shown, but the pack dialog's note still needs whether the intro is approved.
-  const intro = await caseStudy.getClientIntro(client.id);
+  let intro = await caseStudy.getClientIntro(client.id);
   if (!intro.ok) throw new Error(`Client intro could not be loaded: ${intro.error.code}`);
+  // A client that never got an intro (its first save stopped early, or it predates the intro)
+  // gets one started here, images or not (owner, 2026-12-09), by a role that may start it.
+  if (intro.value === null && !readOnly && can(actor, "manage clients")) {
+    const started = await caseStudy.startClientIntro(actor, { clientId: client.id }, jobs.enqueue);
+    if (started.ok) {
+      const reread = await caseStudy.getClientIntro(client.id);
+      if (reread.ok) intro = reread;
+    } else {
+      log.warn(`client intro not started from the client page: ${started.error.code}`, { clientId: client.id });
+    }
+  }
 
   // The sector labels (the pill here and the panel's Settore) come from the shared list.
   const sectors = await caseStudy.listClientSectors();

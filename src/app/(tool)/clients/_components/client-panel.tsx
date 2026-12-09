@@ -123,9 +123,10 @@ export interface ClientPanelProps {
  * (the logo is linked on **Salva**, which deletes the old one), a removed image goes
  * at once, and name, sector and description save on
  * **Salva**, which closes the panel on the client's page. **Annulla**, the × and Esc
- * close it, asking `wizard.unsavedConfirm` first when something is not saved. The logo is
- * required at creation: if the client was created here but its logo never landed, closing asks
- * `clientPanel.discardNoLogo` and deletes that client, so none is left without a logo. Below
+ * close it, asking `wizard.unsavedConfirm` first when something is not saved. The logo and
+ * `minImages` images are required at creation: if the client was created here but its logo or
+ * images never landed, closing asks `clientPanel.discardIncomplete` and deletes that client, so
+ * none is left without them (and so without the intro, which needs the images). Below
  * 1024 px the panel does not open (read-only there).
  *
  * Settore is one choice among the shared list's pills; the field under them adds a
@@ -629,10 +630,12 @@ export function ClientPanel({
   function close() {
     if (busy.current || closing || leaving.current) return;
     const current = clientRef.current;
-    // The logo is required: a client created here whose logo never landed (its upload or link
-    // failed) is not kept. Closing deletes it (soft, no cases yet) and goes back to the list.
-    if (createdHere.current && current !== null && current.logoId === null) {
-      if (!window.confirm(it.clientPanel.discardNoLogo)) return;
+    // The logo and the images are required: a client created here whose logo or images never
+    // landed (an upload or link failed) is not kept. Closing deletes it (soft, no cases yet) and
+    // goes back to the list.
+    const storedImages = images.slots.filter((slot) => slot.state === "stored" && slot.asset.kind === "image").length;
+    if (createdHere.current && current !== null && (current.logoId === null || storedImages < materialLimits.minImages)) {
+      if (!window.confirm(it.clientPanel.discardIncomplete)) return;
       discarding.current = true;
       leaving.current = true;
       setClosing(true);

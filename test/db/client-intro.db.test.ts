@@ -252,12 +252,13 @@ describe("start rule and the generate job (Story 3.11)", () => {
     expect(ready.ok && ready.value.find((d) => d.kind === "client_intro" && d.id === client.id)).toMatchObject({ name: client.name });
   });
 
-  it("few images: NO_CLIENT_IMAGES, no intro row, no job", async () => {
+  it("few images: the intro starts anyway, one job (owner, 2026-12-09)", async () => {
     const client = await clientWith(1, 2);
-    // A PDF and a second image's worth of files, but one image: the gate counts images.
-    expect(await start(client.id)).toMatchObject({ ok: false, error: { code: "NO_CLIENT_IMAGES" } });
-    expect(await introRow(client.id)).toBeUndefined();
-    expect((await pool.query("select count(*)::int as n from public.job where kind = 'generate' and payload->>'subject' = 'client_intro' and subject_id in (select id from public.client_intro where client_id = $1)", [client.id])).rows[0].n).toBe(0);
+    // One image and a PDF: the intro no longer waits for images.
+    expect(await start(client.id)).toMatchObject({ ok: true, value: { outcome: "started" } });
+    const row = await introRow(client.id);
+    expect(row?.status).toBe("generating");
+    expect((await pool.query("select count(*)::int as n from public.job where subject_id = $1", [row!.id])).rows[0].n).toBe(1);
   });
 
   it("a double save enqueues one job", async () => {

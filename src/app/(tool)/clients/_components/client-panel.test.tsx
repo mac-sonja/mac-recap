@@ -567,12 +567,26 @@ describe("ClientPanel, the logo", () => {
     expect(await screen.findByText(dict.clients.errors.logoFailed)).toBeTruthy();
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await user.click(screen.getByRole("button", { name: dict.clientPanel.cancel }));
-    expect(confirm).toHaveBeenLastCalledWith(dict.clientPanel.discardNoLogo);
+    expect(confirm).toHaveBeenLastCalledWith(dict.clientPanel.discardIncomplete);
     expect(deleteClient).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: dict.clientPanel.cancel }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/clients", { scroll: false }));
     expect(deleteClient).toHaveBeenCalledExactlyOnceWith({ clientId: CLIENT_ID, confirmName: "Lumen Srl" });
     confirm.mockRestore();
+  });
+
+  it("discards a client created here whose images did not all upload, once closing is confirmed", async () => {
+    const user = setup();
+    renderPanel();
+    await fillAll(user);
+    uploadFile.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("network"));
+    deleteClient.mockResolvedValue({ ok: true, value: { deletedCases: 0 } });
+    await user.click(primary("Aggiungi"));
+    await screen.findByText(dict.clientPanel.images.errors.failed);
+    await user.click(screen.getByRole("button", { name: dict.clientPanel.cancel }));
+    expect(window.confirm).toHaveBeenLastCalledWith(dict.clientPanel.discardIncomplete);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/clients", { scroll: false }));
+    expect(deleteClient).toHaveBeenCalledExactlyOnceWith({ clientId: CLIENT_ID, confirmName: "Lumen Srl" });
   });
 });
 

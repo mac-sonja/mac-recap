@@ -29,7 +29,6 @@ export const TAGGED_FILES = [
   // NFR6: no material, no generation; fewer than 2 client images, no intro.
   "src/app/(tool)/case-studies/actions.test.ts",
   "src/modules/generation/application/generate-case.test.ts",
-  "src/modules/case-study/application/client-intro.test.ts",
   // NFR7: the export worker re-checks approval before it draws.
   "src/modules/rendering/application/export-handler.test.ts",
 ] as const;
