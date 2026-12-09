@@ -150,11 +150,12 @@ describe("createSupabaseClientRepository().listWithCaseCounts", () => {
     expect(result.ok && result.value[0].logo).toBeNull();
   });
 
-  it("counts a client with a blank brief text as unfinished", async () => {
-    const rows = [{ ...infoRow(), client_brief: { ...BRIEF_ROW, solution: "  " }, case_study: [{ count: 1 }] }];
+  it("counts a client with a blank brief as complete: the brief is optional (owner, 2026-12-09)", async () => {
+    const brief = { ...BRIEF_ROW, context: "", solution: "  ", results: [], testimonial_quote: "", testimonial_author: "" };
+    const rows = [{ ...infoRow(), client_brief: brief, case_study: [{ count: 1 }] }];
     const { factory } = stubClient({ data: rows, error: null });
     const result = await createSupabaseClientRepository(factory).listWithCaseCounts();
-    expect(result.ok && result.value[0].complete).toBe(false);
+    expect(result.ok && result.value[0].complete).toBe(true);
   });
 
   it("counts a client without results or testimonial as complete", async () => {

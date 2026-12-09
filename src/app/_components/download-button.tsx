@@ -248,12 +248,12 @@ export function DownloadButton({
       >
         {busy ? (
           <>
-            <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+            <Loader2 aria-hidden="true" className={cn(size === "action" ? "size-4" : "size-3.5", "animate-spin motion-reduce:animate-none")} />
             {it.download.working}
           </>
         ) : (
           <>
-            <Download aria-hidden="true" className="size-3.5" />
+            <Download aria-hidden="true" className={size === "action" ? "size-4" : "size-3.5"} />
             {actionLabel}
           </>
         )}

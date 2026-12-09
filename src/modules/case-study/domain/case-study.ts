@@ -239,19 +239,14 @@ export type Client = z.infer<typeof clientSchema>;
 export type ClientDetail = Client & { brief: ClientBrief; logoUrl: string | null };
 
 /**
- * Whether every required client field is filled: name, a sector,
- * description, logo, Contesto and Soluzione (each non-blank after trimming). The
- * results and the testimonial are optional. A client missing any of them is unfinished.
+ * Whether every required client field is filled: name, a sector, description and
+ * logo (each non-blank after trimming). The brief (Contesto, Soluzione, Risultati,
+ * Testimonial) is optional since it left the client panel (owner, 2026-12-09). A
+ * client missing any of them is unfinished.
  */
-export function isClientComplete(client: Pick<Client, "name" | "industry" | "description" | "logoId">, brief: ClientBrief): boolean {
+export function isClientComplete(client: Pick<Client, "name" | "industry" | "description" | "logoId">): boolean {
   const filled = (text: string | null) => text !== null && text.trim() !== "";
-  return (
-    filled(client.name) &&
-    client.industry !== null &&
-    filled(client.description) &&
-    client.logoId !== null &&
-    CLIENT_BRIEF_FIELDS.every((field) => filled(brief[field]))
-  );
+  return filled(client.name) && client.industry !== null && filled(client.description) && client.logoId !== null;
 }
 
 /**

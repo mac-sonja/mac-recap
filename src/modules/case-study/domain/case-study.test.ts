@@ -448,17 +448,14 @@ describe("saveClientTestimonialInputSchema", () => {
 describe("isClientComplete", () => {
   const LOGO_ID = "eeeeeeee-0000-4000-8000-000000000001";
   const client = { name: "Lumen", industry: "lusso", description: "Brand.", logoId: LOGO_ID };
-  const brief = { context: "C", solution: "S", results: [], testimonialQuote: "", testimonialAuthor: "" };
 
-  it("is true only when every required field is filled; results and testimonial are optional", () => {
+  it("is true only when name, sector, description and logo are filled; the brief is optional", () => {
     expect(CLIENT_BRIEF_FIELDS).toEqual(["context", "solution"]);
-    expect(isClientComplete(client, brief)).toBe(true);
-    expect(isClientComplete({ ...client, industry: null }, brief)).toBe(false);
-    expect(isClientComplete({ ...client, description: null }, brief)).toBe(false);
-    expect(isClientComplete({ ...client, description: "  " }, brief)).toBe(false);
-    expect(isClientComplete({ ...client, logoId: null }, brief)).toBe(false);
-    expect(isClientComplete(client, { ...brief, context: " \n" })).toBe(false);
-    expect(isClientComplete(client, { ...brief, solution: "" })).toBe(false);
+    expect(isClientComplete(client)).toBe(true);
+    expect(isClientComplete({ ...client, industry: null })).toBe(false);
+    expect(isClientComplete({ ...client, description: null })).toBe(false);
+    expect(isClientComplete({ ...client, description: "  " })).toBe(false);
+    expect(isClientComplete({ ...client, logoId: null })).toBe(false);
   });
 });
 

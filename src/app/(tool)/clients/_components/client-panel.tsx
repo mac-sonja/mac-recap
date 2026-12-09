@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageUp } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -30,9 +30,6 @@ import {
   addClientSector,
   createClient,
   deleteClient,
-  saveClientBriefField,
-  saveClientResults,
-  saveClientTestimonial,
   startClientIntro,
   updateClient,
 } from "@/app/(tool)/clients/actions";
@@ -42,10 +39,7 @@ import { FieldCard } from "@/app/(wizard)/_components/field-card";
 import { RequiredLabel } from "@/app/(wizard)/_components/required-label";
 import type {
   Client,
-  ClientBrief,
-  ClientBriefField,
   ClientDetail,
-  ClientResult,
   ClientSector,
   ListedClientAsset,
 } from "@/modules/case-study";
@@ -53,27 +47,10 @@ import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import type { ClientLimits, ClientMaterialLimits } from "../_lib/client-limits";
 import { ClientImageSlots, useClientImages } from "./client-image-slots";
-import {
-  ResultsFields,
-  emptyStoryInputs,
-  charCount,
-  ERROR,
-  isAuthorOnly,
-  isHalfRow,
-  isOver,
-  resultRowsOf,
-  rowsToSend,
-  savedRowsOf,
-  testimonialToSend,
-  type IncompleteKey,
-  type ResultRow,
-  type StoryInputs,
-  type Testimonial,
-} from "@/app/_components/results-fields";
+import { charCount, ERROR } from "@/app/_components/results-fields";
 import { DeleteClientButton } from "./delete-client-button";
 import { checkNewSector, newSectorError } from "./new-sector";
 import { IndustryPills } from "./industry-pills";
-import { LogoTile } from "./logo-tile";
 import {
   LogoStepFailed,
   logoFailureOf,
@@ -84,26 +61,7 @@ import { clearPanelOpenedInApp, panelOpenedInApp } from "../_lib/panel-history";
 
 const copy = it.clientPanel.details;
 
-/** The brief texts in `CLIENT_BRIEF_FIELDS` order (the module's index is server-only). */
-const BRIEF_FIELDS = [
-  "context",
-  "solution",
-] as const satisfies readonly ClientBriefField[];
-
-/**
- * What the story cards autosave: the two texts, then the results and the
- * testimonial, each held as the JSON of what would be sent (`rowsToSend`, one entry
- * per row; `testimonialToSend`), so a half row, a part over its limit or a lone
- * author changes nothing and keeps what the server holds.
- */
-type StoryField = ClientBriefField | "results" | "testimonial";
-const STORY_FIELDS = [
-  ...BRIEF_FIELDS,
-  "results",
-  "testimonial",
-] as const satisfies readonly StoryField[];
-
-/** The fields saved on Aggiungi / Salva (the brief autosaves once the client exists). */
+/** The fields saved on Aggiungi / Salva. */
 type InfoKey = "name" | "industry" | "description" | "logo";
 
 interface InfoFields {
@@ -132,7 +90,7 @@ function subscribeWide(onChange: () => void) {
 const isWide = () => window.matchMedia?.(WIDE).matches ?? true;
 
 export interface ClientPanelProps {
-  /** The client being edited (with its brief), or null to add one. */
+  /** The client being edited, or null to add one. */
   client: ClientDetail | null;
   /** The client's files, in position order (empty for a new client). */
   assets: readonly ListedClientAsset[];
@@ -147,24 +105,23 @@ export interface ClientPanelProps {
 /**
  * The client side panel (owner's mock, 2026-10-21), replacing the client wizard: a
  * `Sheet` over the Clienti list (**Nuovo cliente**, `?nuovo=1`) or the client's page
- * (**Modifica cliente**, `?modifica=1`), with one form in three numbered cards:
- * 01 Dettagli (Nome, Settore, Descrizione), 02 Logo e immagini (logo and image
- * slots), then the story one field per card as in the case Details step (owner,
- * 2026-10-26): 03 Contesto, 04 Soluzione, 05 Risultati and 06 Testimonial (optional). Every field, the logo, the two texts and `minImages` images are
- * needed: **Aggiungi** / **Salva** stays inactive until then, with the reason linked
- * by `aria-describedby`. Lengths are checked here first (inline error, no request);
- * a half-filled result row or an author without a quote stops the save at that field.
+ * (**Modifica cliente**, `?modifica=1`), with one form in two numbered cards:
+ * 01 Dettagli (Nome, Settore, Descrizione) and 02 Logo e immagini (the logo tile and
+ * the image slots). Contesto, Soluzione, Risultati and Testimonial are no longer asked
+ * here (owner, 2026-12-09): they stay on the case's own Details step, and what a client
+ * already holds is kept. Every field, the logo and `minImages` images are needed:
+ * **Aggiungi** / **Salva** stays inactive until then, with the reason linked by
+ * `aria-describedby`. Lengths are checked here first (inline error, no request).
  *
  * **Aggiungi**: `createClient` (the code is assigned), then the logo (presign → PUT
- * → confirm → `updateClient` links it), then the texts, results and testimonial, then the images that
- * waited in the browser; then the client's page opens. If a step after the create
+ * → confirm → `updateClient` links it), then the images that waited in the browser; then the client's page opens. If a step after the create
  * fails, the panel stays open as **Modifica cliente** for the new id (the URL names
  * it, so a reload resumes it), the error shows, and **Salva** retries only what is
  * left (a confirmed logo is re-linked, not uploaded again).
  *
  * On an existing client the logo and the images upload as soon as they are picked
  * (the logo is linked on **Salva**, which deletes the old one), a removed image goes
- * at once, the texts autosave, and name, sector and description save on
+ * at once, and name, sector and description save on
  * **Salva**, which closes the panel on the client's page. **Annulla**, the × and Esc
  * close it, asking `wizard.unsavedConfirm` first when something is not saved. The logo is
  * required at creation: if the client was created here but its logo never landed, closing asks
@@ -227,9 +184,6 @@ export function ClientPanel({
   >([]);
   const nextAnnouncement = useRef(0);
   const unmounted = useRef(false);
-  const textareas = useRef<
-    Partial<Record<ClientBriefField, HTMLTextAreaElement | null>>
-  >({});
   const firstPill = useRef<HTMLDivElement>(null);
   /** Opened by a link in the app (a pushed history entry): closing goes back instead of replacing. */
   const [openedInApp] = useState(panelOpenedInApp);
@@ -237,7 +191,7 @@ export function ClientPanel({
   const createdHere = useRef(false);
   /** Leaving the panel (closing, saved, or Back confirmed): history events are ours. */
   const leaving = useRef(false);
-  /** A confirmed discard: pending brief text is not written any more. */
+  /** A confirmed discard: the link guard stops asking. */
   const discarding = useRef(false);
   /** The panel's history entry, to restore when Back is cancelled. */
   const panelEntry = useRef<{ href: string; state: unknown } | null>(null);
@@ -276,84 +230,6 @@ export function ClientPanel({
     (text) => announce(text),
   );
 
-  const briefTooLong = (text: string) =>
-    charCount(text.trim()) > limits.briefMax;
-  const initialBrief: ClientBrief = initialClient?.brief ?? {
-    context: "",
-    solution: "",
-    results: [],
-    testimonialQuote: "",
-    testimonialAuthor: "",
-  };
-
-  // Risultati and Testimonial as typed; the autosave holds what would be saved of them.
-  const [rows, setRows] = useState<ResultRow[]>(() =>
-    resultRowsOf(initialBrief.results),
-  );
-  const rowsRef = useRef(rows);
-  const [quote, setQuote] = useState(initialBrief.testimonialQuote);
-  const [author, setAuthor] = useState(initialBrief.testimonialAuthor);
-  const testimonialRef = useRef({
-    quote: initialBrief.testimonialQuote,
-    author: initialBrief.testimonialAuthor,
-  });
-  /** What the server holds, per row and for the testimonial: kept for a row or part that can't be sent yet. */
-  const savedRows = useRef(savedRowsOf(initialBrief.results));
-  const savedTestimonial = useRef<Testimonial>({
-    quote: initialBrief.testimonialQuote,
-    author: initialBrief.testimonialAuthor,
-  });
-  const resultsKey = (next: readonly ResultRow[]) =>
-    JSON.stringify(rowsToSend(next, savedRows.current, limits));
-  const testimonialKey = (next: Testimonial) =>
-    JSON.stringify(
-      testimonialToSend(
-        next.quote,
-        next.author,
-        savedTestimonial.current,
-        limits,
-      ),
-    );
-  /** The incomplete-entry messages shown: after focus leaves the row (or testimonial) or a save is attempted. */
-  const [revealed, setRevealed] = useState<ReadonlySet<IncompleteKey>>(
-    () => new Set(),
-  );
-  const storyInputs = useRef<StoryInputs>(emptyStoryInputs());
-
-  /** A half row or a lone author: it is not saved, so closing would lose it. */
-  function firstIncomplete(): IncompleteKey | undefined {
-    const row = rowsRef.current.findIndex(isHalfRow);
-    if (row !== -1) return `row-${row}`;
-    const { quote: typedQuote, author: typedAuthor } = testimonialRef.current;
-    return isAuthorOnly(typedQuote, typedAuthor) ? "testimonial" : undefined;
-  }
-
-  /** A results or testimonial part over its limit: it is never sent. */
-  function storyOverLong(): HTMLElement | null | undefined {
-    for (const [index, row] of rowsRef.current.entries()) {
-      const inputs = storyInputs.current.rows[index];
-      if (isOver(row.label, limits.resultLabelMax)) return inputs?.label;
-      if (isOver(row.value, limits.resultValueMax)) return inputs?.value;
-    }
-    const { quote: typedQuote, author: typedAuthor } = testimonialRef.current;
-    if (isOver(typedQuote, limits.testimonialQuoteMax))
-      return storyInputs.current.quote;
-    if (isOver(typedAuthor, limits.testimonialAuthorMax))
-      return storyInputs.current.author;
-    return undefined;
-  }
-
-  // The results and testimonial never hold an over-long part (`rowsToSend`, `testimonialToSend`).
-  const storyTooLong = (text: string, field: StoryField) =>
-    field !== "results" && field !== "testimonial" && briefTooLong(text);
-
-  const storyLabel = (field: StoryField) =>
-    field === "results"
-      ? it.story.results.title
-      : field === "testimonial"
-        ? it.story.testimonial.title
-        : copy.labels[field];
-
   function announce(text: string) {
     if (unmounted.current) return;
     const line = { id: nextAnnouncement.current++, text };
@@ -362,53 +238,18 @@ export function ClientPanel({
     );
   }
 
-  const brief = useAutosaveFields<StoryField>({
-    fields: STORY_FIELDS,
-    initial: {
-      context: initialBrief.context,
-      solution: initialBrief.solution,
-      results: resultsKey(rows),
-      testimonial: testimonialKey(testimonialRef.current),
-    },
-    save: async (field, text) => {
-      const current = clientRef.current;
-      if (current === null) return false;
-      if (field === "results") {
-        const perRow = JSON.parse(text) as (ClientResult | null)[];
-        const results = perRow.filter((row) => row !== null);
-        const saved = (
-          await saveClientResults({ clientId: current.id, results })
-        ).ok;
-        if (saved) savedRows.current = perRow;
-        return saved;
-      }
-      if (field === "testimonial") {
-        const next = JSON.parse(text) as Testimonial;
-        const saved = (
-          await saveClientTestimonial({ clientId: current.id, ...next })
-        ).ok;
-        if (saved) savedTestimonial.current = next;
-        return saved;
-      }
-      return (await saveClientBriefField({ clientId: current.id, field, text }))
-        .ok;
-    },
-    tooLong: storyTooLong,
+  // No text autosaves here any more; the hook still stops a link clicked with unsaved changes.
+  useAutosaveFields<never>({
+    fields: [],
+    initial: {},
+    save: async () => true,
+    tooLong: () => false,
     active: () => clientRef.current !== null && !discarding.current,
-    onSaveFailed: (field) =>
-      announce(
-        fill(copy.announceError, {
-          field: storyLabel(field),
-          message: copy.errors.saveFailed,
-        }),
-      ),
     hasOtherUnsaved: () =>
       logo.logo.kind === "new" ||
       images.hasLocal ||
       !sameInfo(savedInfo.current, currentInfo()) ||
-      newSectorRef.current.trim() !== "" ||
-      firstIncomplete() !== undefined ||
-      storyOverLong() !== undefined,
+      newSectorRef.current.trim() !== "",
     // A link inside the panel clicked with unsaved changes: leave only once confirmed.
     onUnsavedLink: (href) => {
       if (window.confirm(it.wizard.unsavedConfirm)) router.push(href);
@@ -477,72 +318,6 @@ export function ClientPanel({
     // Only a new pick starts an upload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickedLogo]);
-
-  function focusUnsavedText() {
-    const unsaved = brief.firstUnsaved();
-    if (unsaved === "results") {
-      // The first row with something typed (the save sends every filled row).
-      const index = Math.max(
-        0,
-        rowsRef.current.findIndex(
-          (row) => row.label.trim() !== "" || row.value.trim() !== "",
-        ),
-      );
-      storyInputs.current.rows[index]?.label?.focus();
-    } else if (unsaved === "testimonial") storyInputs.current.quote?.focus();
-    else if (unsaved !== undefined) textareas.current[unsaved]?.focus();
-  }
-
-  function changeRow(index: number, part: keyof ResultRow, text: string) {
-    rowsRef.current = rowsRef.current.map((row, at) =>
-      at === index ? { ...row, [part]: text } : row,
-    );
-    setRows(rowsRef.current);
-    // Complete or emptied: its message waits for focus to leave it again.
-    if (!isHalfRow(rowsRef.current[index])) conceal(`row-${index}`);
-    brief.change("results", resultsKey(rowsRef.current));
-  }
-
-  function changeTestimonial(next: { quote: string; author: string }) {
-    testimonialRef.current = next;
-    setQuote(next.quote);
-    setAuthor(next.author);
-    if (!isAuthorOnly(next.quote, next.author)) conceal("testimonial");
-    brief.change("testimonial", testimonialKey(next));
-  }
-
-  function reveal(key: IncompleteKey) {
-    setRevealed((current) =>
-      current.has(key) ? current : new Set(current).add(key),
-    );
-  }
-
-  function conceal(key: IncompleteKey) {
-    setRevealed((current) => {
-      if (!current.has(key)) return current;
-      const next = new Set(current);
-      next.delete(key);
-      return next;
-    });
-  }
-
-  /** Shows the first half row or lone author and focuses its empty part; true when there was one. */
-  function stopAtIncomplete(): boolean {
-    const key = firstIncomplete();
-    if (key === undefined) return false;
-    flushSync(() => reveal(key));
-    if (key === "testimonial") {
-      storyInputs.current.quote?.focus();
-    } else {
-      const index = Number(key.slice("row-".length));
-      const inputs = storyInputs.current.rows[index];
-      (rowsRef.current[index]?.label.trim() === ""
-        ? inputs?.label
-        : inputs?.value
-      )?.focus();
-    }
-    return true;
-  }
 
   function clearError(key: InfoKey) {
     setErrors((current) => {
@@ -697,8 +472,8 @@ export function ClientPanel({
   }
 
   /**
-   * Saves everything, in order: create (a new client), the logo and the info, the
-   * texts, then the images waiting in the browser; then starts the intro's draft (Story
+   * Saves everything, in order: create (a new client), the logo and the info, then
+   * the images waiting in the browser; then starts the intro's draft (Story
    * 3.11; its outcome never stops the save) and opens the client's page.
    * Stays with the errors shown when a step fails.
    */
@@ -722,14 +497,6 @@ export function ClientPanel({
       });
     }
     if (Object.keys(invalid).length > 0) return showErrors(invalid);
-    const overLong = BRIEF_FIELDS.find((field) =>
-      briefTooLong(brief.current()[field]),
-    );
-    if (overLong !== undefined) return textareas.current[overLong]?.focus();
-    const storyOver = storyOverLong();
-    if (storyOver !== undefined) return storyOver?.focus();
-    // A half row or a lone author would be lost on leaving: ask for the missing part first.
-    if (stopAtIncomplete()) return;
 
     const adding = clientRef.current === null;
     busy.current = true;
@@ -798,19 +565,11 @@ export function ClientPanel({
         adopt(current, info);
       }
 
-      // 3. The texts, then the results and the testimonial (saved now on a new client; flushed on an existing one).
-      const saved = await brief.flushAll();
-      if (unmounted.current) return;
-      if (!saved) {
-        focusUnsavedText();
-        return;
-      }
-
-      // 4. The images that waited in the browser (or failed before): each slot shows its own error.
+      // 3. The images that waited in the browser (or failed before): each slot shows its own error.
       if (!(await images.uploadAll(current.id))) return;
       if (unmounted.current) return;
 
-      // 5. The intro-and-outro draft (Story 3.11): the job runs in the background, but the
+      // 4. The intro-and-outro draft (Story 3.11): the job runs in the background, but the
       // start is awaited so the page reads the intro already moved. The page opens whatever it
       // answers (fewer than 2 images, an intro already drafted, a failure).
       await startClientIntro({ clientId: current.id }).catch(() => undefined);
@@ -833,7 +592,6 @@ export function ClientPanel({
     }
   }
 
-  const values = brief.values;
   const missing: string[] = [
     ...(name.trim() === "" ? [copy.labels.name] : []),
     ...(industry === null ? [copy.labels.industries] : []),
@@ -842,9 +600,6 @@ export function ClientPanel({
     ...(images.imageCount < materialLimits.minImages
       ? [copy.labels.images]
       : []),
-    ...BRIEF_FIELDS.filter((field) => values[field].trim() === "").map(
-      (field) => copy.labels[field],
-    ),
   ];
   const ready = missing.length === 0;
   const inactive = !ready || pending || images.busy || addingSector;
@@ -858,23 +613,14 @@ export function ClientPanel({
         newSectorRef.current.trim() !== "" ||
         description.trim() !== "" ||
         logo.logo.kind !== "none" ||
-        images.slots.length > 0 ||
-        BRIEF_FIELDS.some((field) => brief.current()[field].trim() !== "") ||
-        rowsRef.current.some(
-          (row) => row.label.trim() !== "" || row.value.trim() !== "",
-        ) ||
-        testimonialRef.current.quote.trim() !== "" ||
-        testimonialRef.current.author.trim() !== ""
+        images.slots.length > 0
       );
     }
     return (
       logo.logo.kind === "new" ||
       images.hasLocal ||
       !sameInfo(savedInfo.current, currentInfo()) ||
-      newSectorRef.current.trim() !== "" ||
-      brief.firstUnsaved() !== undefined ||
-      firstIncomplete() !== undefined ||
-      storyOverLong() !== undefined
+      newSectorRef.current.trim() !== ""
     );
   }
 
@@ -896,7 +642,6 @@ export function ClientPanel({
       return;
     }
     if (unsaved() && !window.confirm(it.wizard.unsavedConfirm)) return;
-    // Discarded: pending brief text is not saved on unmount.
     discarding.current = true;
     leaving.current = true;
     setClosing(true);
@@ -1146,43 +891,64 @@ export function ClientPanel({
                 {copy.labels.logo}
               </span>
             </RequiredLabel>
-            <div className="flex items-center gap-3">
-              {logo.previewUrl === null ? null : (
-                <LogoTile
-                  src={logo.previewUrl}
-                  alt={fill(copy.logoAlt, { name: altName })}
-                  className="size-16"
-                />
-              )}
-              <input
-                ref={logo.inputRef}
-                type="file"
-                accept={acceptFor(limits.logoTypes)}
-                tabIndex={-1}
-                // Reached through the logo button only: one control, one name.
-                aria-hidden="true"
-                onChange={(event) => {
-                  clearError("logo");
-                  void logo.onPick(event);
-                }}
-                className="sr-only"
-              />
+            {/* The same grid and tile as Immagini: one tile, + Aggiungi until a logo is picked. */}
+            <div className="grid grid-cols-3 gap-2">
               <button
                 ref={logo.chooseRef}
                 type="button"
                 onClick={logo.choose}
+                aria-label={
+                  logo.logo.kind === "none" ? copy.logoChoose : copy.logoReplace
+                }
                 aria-disabled={disabled || undefined}
                 aria-describedby={describedBy(
                   ids.logoHint,
                   ids.logoReplaceHint,
                   logoError !== null && ids.logoError,
                 )}
-                className={SECONDARY_ACTION}
+                className={cn(
+                  "group relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-lg transition-colors duration-150",
+                  logo.previewUrl === null
+                    ? "flex-col gap-1 border border-dashed border-border-strong font-label text-xs font-medium text-foreground-muted hover:bg-surface-hover hover:text-foreground"
+                    : "bg-logo-tile p-3 shadow-card",
+                )}
               >
-                <ImageUp aria-hidden="true" className="size-4" />
-                {logo.logo.kind === "none" ? copy.logoChoose : copy.logoReplace}
+                {logo.previewUrl === null ? (
+                  <>
+                    <Plus aria-hidden="true" className="size-4" />
+                    {it.clientPanel.images.add}
+                  </>
+                ) : (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={logo.previewUrl}
+                      alt={fill(copy.logoAlt, { name: altName })}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-surface-raised text-foreground shadow-control transition-colors duration-150 group-hover:bg-surface-hover"
+                    >
+                      <Pencil className="size-3.5" />
+                    </span>
+                  </>
+                )}
               </button>
             </div>
+            <input
+              ref={logo.inputRef}
+              type="file"
+              accept={acceptFor(limits.logoTypes)}
+              tabIndex={-1}
+              // Reached through the logo tile only: one control, one name.
+              aria-hidden="true"
+              onChange={(event) => {
+                clearError("logo");
+                void logo.onPick(event);
+              }}
+              className="sr-only"
+            />
             <p id={ids.logoHint} className={FIELD_HINT}>
               {fill(copy.logoHint, {
                 size: Math.round(limits.logoMaxBytes / (1024 * 1024)),
@@ -1207,75 +973,6 @@ export function ClientPanel({
           </div>
         </FieldCard>
 
-        {BRIEF_FIELDS.map((field, index) => {
-          const id = `${baseId}-${field}`;
-          const errorId = `${id}-error`;
-          const text = values[field];
-          const over = briefTooLong(text);
-          const saveFailed = brief.failed.has(field);
-          const message = over
-            ? fill(it.clients.errors.fieldTooLong, { max: limits.briefMax })
-            : saveFailed
-              ? copy.errors.saveFailed
-              : null;
-          return (
-            <FieldCard
-              key={field}
-              number={3 + index}
-              label={
-                <RequiredLabel>
-                  <label htmlFor={id} className={CARD_LABEL}>
-                    {copy.labels[field]}
-                  </label>
-                </RequiredLabel>
-              }
-            >
-              <textarea
-                id={id}
-                ref={(element) => {
-                  textareas.current[field] = element;
-                }}
-                name={field}
-                value={text}
-                required
-                aria-required="true"
-                placeholder={copy.placeholders[field]}
-                aria-invalid={over || saveFailed || undefined}
-                aria-describedby={message === null ? undefined : errorId}
-                onChange={(event) => brief.change(field, event.target.value)}
-                onBlur={() => void brief.save(field)}
-                className={TEXTAREA}
-              />
-              {message !== null && (
-                <p id={errorId} className={ERROR}>
-                  {message}
-                </p>
-              )}
-            </FieldCard>
-          );
-        })}
-        <ResultsFields
-          firstNumber={3 + BRIEF_FIELDS.length}
-          baseId={baseId}
-          limits={limits}
-          rows={rows}
-          quote={quote}
-          author={author}
-          onRowChange={changeRow}
-          onQuoteChange={(text) =>
-            changeTestimonial({ ...testimonialRef.current, quote: text })
-          }
-          onAuthorChange={(text) =>
-            changeTestimonial({ ...testimonialRef.current, author: text })
-          }
-          onResultsBlur={() => void brief.save("results")}
-          onTestimonialBlur={() => void brief.save("testimonial")}
-          onLeave={reveal}
-          revealed={revealed}
-          resultsFailed={brief.failed.has("results")}
-          testimonialFailed={brief.failed.has("testimonial")}
-          inputs={storyInputs}
-        />
       </div>
 
       <div
