@@ -1,7 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
+import { PRIMARY_ACTION } from "@/app/_components/button-styles";
 import { listScopeFor } from "@/app/_lib/list-scope";
 import { clientConfiguratorHref, newCaseForClientHref } from "@/app/_lib/routes";
 import { requireSurface } from "@/app/_lib/surface";
@@ -12,7 +12,6 @@ import { kickAiJobs } from "@/server/ai-jobs";
 import { fill, it } from "@/shared/i18n/it";
 import { CaseStudiesTable } from "../../case-studies/_components/case-studies-table";
 import type { CaseStudyRow } from "../../case-studies/_components/filter-sort";
-import { cn } from "@/shared/utils";
 import { ClientPackButton } from "../_components/client-pack-button";
 import { ClientPanel } from "../_components/client-panel";
 import { IndustryPills } from "../_components/industry-pills";
@@ -33,10 +32,9 @@ export interface ClientPageProps {
 /**
  * A client's page (Stories 2.13, 2.14), owner/designer only (`list clients`): the
  * logo (on a white tile), name, code, its sector as a pill and description (never
- * the brief), **Modifica** (`manage clients`, opens the edit panel, `?modifica=1`)
- * and **Modifica layout** (Story 4.12a: a link to the client's file in the configurator,
- * for a role that may `edit`, inactive with its reason while the client has no intro ready and
- * no approved case; both hidden below 1024 px, where the info is read-only), **Nuova
+ * the brief), **Modifica** (`manage clients`, opens the edit panel, `?modifica=1`;
+ * hidden below 1024 px, where the info is read-only; Story 4.12a's **Modifica layout** is
+ * suspended, owner 2026-12-09: the configurator is still reached from the intro's **Apri**), **Nuova
  * case history** with the client preselected, and the Case history table limited
  * to this client. An empty field shows nothing; a logo that can't be signed is
  * left out. A malformed or unknown id goes back to `/clients`; any other failure
@@ -102,10 +100,7 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
     updatedLabel: formatDateTime(c.updatedAt),
   }));
 
-  // Story 4.12a: the client's file has something to show (an intro ready, or an approved case).
-  const introReady = intro.value !== null && (intro.value.status === "in_review" || intro.value.status === "approved");
   const approvedCount = listed.value.filter((c) => c.status === "approved").length;
-  const hasFile = introReady || approvedCount > 0;
   // Story 5.9a: the pack draws the intro only once it is approved.
   const introApproved = intro.value !== null && intro.value.approvedRevisionId !== null;
   const canCreate = can(actor, "create case");
@@ -165,28 +160,6 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
           {can(actor, "download client pack", { status: "approved" }) && (
             <ClientPackButton clientId={client.id} name={client.name} approvedCount={approvedCount} introApproved={introApproved} />
           )}
-          {can(actor, "edit") &&
-            // Story 4.12a: the client's whole file in the configurator (hidden below 1024 px, as the configurator is);
-            // inactive, saying why, while the file would be empty (no intro ready, no approved case).
-            (hasFile ? (
-              <Link href={clientConfiguratorHref(client.id)} className={cn(SECONDARY_ACTION, "hidden lg:inline-flex")}>
-                {it.clientPanel.layout}
-              </Link>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  aria-disabled="true"
-                  aria-describedby="client-layout-reason"
-                  className={cn(SECONDARY_ACTION, "hidden cursor-not-allowed text-foreground-muted lg:inline-flex")}
-                >
-                  {it.clientPanel.layout}
-                </button>
-                <span id="client-layout-reason" className="sr-only">
-                  {it.clientPanel.layoutReason}
-                </span>
-              </>
-            ))}
           {canManage && <EditClientButton clientId={client.id} />}
           {canCreate && (
             <Link href={newHref} className={PRIMARY_ACTION}>
