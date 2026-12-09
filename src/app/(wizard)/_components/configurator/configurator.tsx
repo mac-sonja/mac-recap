@@ -107,6 +107,12 @@ export type { Subject } from "./use-document";
 export interface ConfiguratorProps {
   /** The top bar's document: name, code and status (a case today; a client's intro or file later). */
   header: ConfiguratorHeader;
+  /**
+   * Owner 2026-12-04: the case's name renamed from the top bar (a case only, with `fill
+   * details`), saved at once: never part of the document or its undo history. Absent, the
+   * name is plain text.
+   */
+  onRename?: (input: { caseId: string; name: string }) => Promise<ActionResult<{ name: string }>>;
   /** **Elimina** for a Da approvare case (owner 2026-11-30), at the foot of the left panel; none elsewhere. */
   deleteAction?: ReactNode;
   /**
@@ -278,7 +284,8 @@ const NO_CLIENT_MEDIA: readonly ListedAsset[] = [];
  * be staged.
  */
 export function Configurator({
-  header,
+  header: loadedHeader,
+  onRename,
   deleteAction,
   exportCase,
   back,
@@ -317,6 +324,52 @@ export function Configurator({
   /** Which bindings the field edits offer: the client's own only, in client mode. */
   const fieldMode = clientMode ? "client" : "case";
   const [message, say] = useStatusMessage();
+  /**
+   * The name on show (owner 2026-12-04): a rename shows at once and goes back on a failed
+   * save; a new name from the page (after the refresh) replaces it.
+   */
+  const [shownName, setShownName] = useState(loadedHeader.name);
+  const [loadedName, setLoadedName] = useState(loadedHeader.name);
+  /** The last name the server confirmed: a failed rename goes back to it. */
+  const confirmedName = useRef(loadedHeader.name);
+  /** Counts renames: only the latest one's answer may set or put back the name. */
+  const renameSeq = useRef(0);
+  if (loadedName !== loadedHeader.name) {
+    setLoadedName(loadedHeader.name);
+    setShownName(loadedHeader.name);
+  }
+  useEffect(() => {
+    confirmedName.current = loadedHeader.name;
+  }, [loadedHeader.name]);
+  const header = useMemo(() => ({ ...loadedHeader, name: shownName }), [loadedHeader, shownName]);
+  const renameTo = useCallback(
+    async (name: string) => {
+      if (onRename === undefined) return;
+      const seq = ++renameSeq.current;
+      setShownName(name);
+      let saved: ActionResult<{ name: string }> | null;
+      try {
+        saved = await onRename({ caseId: subject.id, name });
+      } catch {
+        saved = null;
+      }
+      if (saved?.ok === true) confirmedName.current = saved.value.name;
+      const latest = seq === renameSeq.current;
+      if (saved?.ok === true) {
+        if (latest) setShownName(saved.value.name);
+        // Lists and Esporta's file name read it from the page.
+        router.refresh();
+        return;
+      }
+      if (latest) {
+        setShownName(confirmedName.current);
+        say(it.configurator.rename.failed);
+      }
+      // The case moved on or went (as the other saves): the page loads its state afresh.
+      if (saved !== null && (saved.error.code === "STALE_STATUS" || saved.error.code === "NOT_FOUND")) router.refresh();
+    },
+    [onRename, router, say, subject.id],
+  );
   const single = useDocument({
     subject,
     // The client's file saves through its parts' own documents: this one stays idle.
@@ -1636,6 +1689,8 @@ export function Configurator({
         </span>
         <TopBar
           header={filed === null ? header : { name: header.name, code: header.code, ...(ownStatus === undefined ? {} : { status: ownStatus }) }}
+          // A case's name only (owner 2026-12-04): the client modes keep theirs as plain text.
+          onRename={onRename !== undefined && subject.kind === "case" && filed === null ? (name) => void renameTo(name) : undefined}
           back={back}
           formatId={formatId}
           onFormat={pickFormat}

@@ -202,6 +202,54 @@ describe("createSupabaseCaseStudyRepository().updateFields (Story 4.3d)", () => 
   });
 });
 
+describe("createSupabaseCaseStudyRepository().rename (owner 2026-12-04)", () => {
+  const input = { caseId: row().id, name: "Nuovo nome" };
+
+  it("calls rename_case_study, then re-reads the case with its client", async () => {
+    const { factory, rpc, eq } = stubClient({ data: row({ status: "approved", name: "Nuovo nome" }), error: null }, { data: { id: row().id }, error: null });
+    const result = await createSupabaseCaseStudyRepository(factory).rename(input, ACTOR_ID);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("rename_case_study", { p_case_id: row().id, p_name: "Nuovo nome", p_actor_id: ACTOR_ID });
+    expect(eq).toHaveBeenCalledWith("id", row().id);
+    expect(result).toEqual({ ok: true, value: expect.objectContaining({ name: "Nuovo nome", code: "LUM-2026-01" }) });
+  });
+
+  it.each([
+    ["NOT_FOUND", { code: "P0001", message: "NOT_FOUND" }, { code: "NOT_FOUND", details: { id: row().id } }],
+    ["STALE_STATUS", { code: "P0001", message: "STALE_STATUS" }, { code: "STALE_STATUS", details: { id: row().id } }],
+    ["INVALID_INPUT", { code: "P0001", message: "INVALID_INPUT" }, { code: "INVALID_INPUT", details: { fields: ["name"] } }],
+  ])("maps %s", async (_label, error, expected) => {
+    const { factory, from } = stubClient({ data: null, error: null }, { data: null, error });
+    const result = await createSupabaseCaseStudyRepository(factory).rename(input, ACTOR_ID);
+    expect(result).toEqual({ ok: false, error: expect.objectContaining(expected) });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("returns CASE_STUDY_WRITE_FAILED for any other error, logging only the code", async () => {
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      const { factory } = stubClient({ data: null, error: null }, { data: null, error: { code: "XX000", message: "boom" } });
+      const result = await createSupabaseCaseStudyRepository(factory).rename(input, ACTOR_ID);
+      expect(result.ok ? null : result.error.code).toBe("CASE_STUDY_WRITE_FAILED");
+      expect(String(write.mock.calls[0][0])).toContain("XX000");
+      expect(String(write.mock.calls[0][0])).not.toContain("boom");
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("returns CASE_STUDY_WRITE_FAILED when no row comes back", async () => {
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      const { factory, from } = stubClient({ data: null, error: null }, { data: null, error: null });
+      const result = await createSupabaseCaseStudyRepository(factory).rename(input, ACTOR_ID);
+      expect(result.ok ? null : result.error.code).toBe("CASE_STUDY_WRITE_FAILED");
+      expect(from).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
+  });
+});
+
 describe("another check violation", () => {
   it.each(["create", "updateDetails"] as const)("%s: maps it to CASE_STUDY_WRITE_FAILED, not a bad business line, and logs the code", async (write) => {
     const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Actor } from "@/modules/access";
-import { CASE_CREATED, CASE_DELETED, CASE_DETAILS_UPDATED, TRANSITION, type CaseEvent } from "@/modules/case-study/domain/case-event";
+import { CASE_CREATED, CASE_DELETED, CASE_DETAILS_UPDATED, CASE_RENAMED, TRANSITION, type CaseEvent } from "@/modules/case-study/domain/case-event";
 import type { CaseStatus } from "@/shared/case-status";
 import { isClientComplete, type CaseStudy, type Client, type ClientBrief, type ClientRef, type ClientSummary } from "@/modules/case-study/domain/case-study";
 import { selectReadyDrafts } from "@/modules/case-study/domain/ready-draft";
@@ -33,6 +33,7 @@ import { makeRecordEvent } from "./record-event";
 import { makeSaveClientBriefField, makeSaveClientResults, makeSaveClientTestimonial } from "./save-client-brief-field";
 import { makeTransition } from "./transition";
 import { makeUpdateCaseFields } from "./update-case-fields";
+import { makeRenameCase } from "./rename-case";
 import { makeUpdateCaseStudyDetails } from "./update-case-study-details";
 
 const actor: Actor = {
@@ -144,6 +145,16 @@ function fakeRepository() {
       const updated: CaseStudy = { ...row, year, businessLines };
       cases.set(caseId, updated);
       events.push({ id: uuid(), caseId, revisionId: null, actorId, type: CASE_DETAILS_UPDATED, at: now, data: { year, businessLines } });
+      return ok(updated);
+    }),
+    rename: vi.fn<CaseStudyRepository["rename"]>(async ({ caseId, name }, actorId) => {
+      const row = cases.get(caseId);
+      if (!row || row.deletedAt !== null) return err({ code: "NOT_FOUND", message: "No case study with this id." });
+      if (row.status !== "in_review" && row.status !== "approved") return err({ code: "STALE_STATUS", message: "Not Da approvare or Approvato." });
+      if (row.name === name) return ok(row);
+      const updated: CaseStudy = { ...row, name };
+      cases.set(caseId, updated);
+      events.push({ id: uuid(), caseId, revisionId: null, actorId, type: CASE_RENAMED, at: now, data: { name } });
       return ok(updated);
     }),
     findById: vi.fn<CaseStudyRepository["findById"]>(async (id) => {
@@ -433,6 +444,65 @@ describe("updateCaseFields (Story 4.3d)", () => {
   it("an unknown case → NOT_FOUND", async () => {
     const { repo } = await inReview();
     const result = await makeUpdateCaseFields(repo)(actor, { caseId: "11111111-1111-4111-8111-111111111111", year: 2025, businessLines: ["video"] });
+    expect(result.ok ? null : result.error.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("renameCase (owner 2026-12-04)", () => {
+  async function inStatus(status: "in_review" | "approved") {
+    const fake = fakeRepository();
+    const created = await makeCreateCaseStudy(fake.repo)(actor, { name: "Rebrand", clientId: ACME.id, year: 2026, businessLines: ["branding"] });
+    if (!created.ok) throw new Error("setup");
+    const moved = { ...created.value, status };
+    fake.cases.set(moved.id, moved);
+    fake.events.length = 0;
+    return { ...fake, created: moved };
+  }
+
+  it.each(["in_review", "approved"] as const)("renames a %s case (trimmed), keeps the code, drops unknown keys, and records case_renamed", async (status) => {
+    const { repo, events, created } = await inStatus(status);
+    const result = await makeRenameCase(repo)(actor, { caseId: created.id, name: "  Nuovo nome ", code: "ZZZ-1999-01" });
+    expect(repo.rename).toHaveBeenCalledExactlyOnceWith({ caseId: created.id, name: "Nuovo nome" }, actor.id);
+    expect(result.ok && [result.value.name, result.value.code, result.value.status]).toEqual(["Nuovo nome", created.code, status]);
+    expect(events).toEqual([expect.objectContaining({ caseId: created.id, type: CASE_RENAMED, actorId: actor.id, data: { name: "Nuovo nome" } })]);
+  });
+
+  it("writes nothing when the name is unchanged", async () => {
+    const { repo, events, created } = await inStatus("in_review");
+    expect(await makeRenameCase(repo)(actor, { caseId: created.id, name: " Rebrand " })).toEqual(ok(created));
+    expect(events).toEqual([]);
+  });
+
+  it("takes 120 characters", async () => {
+    const { repo, created } = await inStatus("in_review");
+    const result = await makeRenameCase(repo)(actor, { caseId: created.id, name: "x".repeat(120) });
+    expect(result.ok && result.value.name).toBe("x".repeat(120));
+  });
+
+  it.each([
+    ["a blank name", { name: "   " }, ["name"]],
+    ["121 characters", { name: "x".repeat(121) }, ["name"]],
+    ["no name", {}, ["name"]],
+    ["a malformed id", { caseId: "nope", name: "Ok" }, ["caseId"]],
+  ])("%s → INVALID_INPUT naming the fields; nothing written", async (_label, input, fields) => {
+    const { repo, events, created } = await inStatus("in_review");
+    const result = await makeRenameCase(repo)(actor, { caseId: created.id, ...input });
+    expect(result.ok ? null : [result.error.code, (result.error.details as { fields: string[] }).fields]).toEqual(["INVALID_INPUT", fields]);
+    expect(repo.rename).not.toHaveBeenCalled();
+    expect(events).toEqual([]);
+  });
+
+  it.each(["draft", "generating"] as const)("a %s case → STALE_STATUS; nothing written", async (status) => {
+    const { repo, cases, events, created } = await inStatus("in_review");
+    cases.set(created.id, { ...created, status });
+    const result = await makeRenameCase(repo)(actor, { caseId: created.id, name: "Altro" });
+    expect(result.ok ? null : result.error.code).toBe("STALE_STATUS");
+    expect(events).toEqual([]);
+  });
+
+  it("an unknown case → NOT_FOUND", async () => {
+    const { repo } = await inStatus("in_review");
+    const result = await makeRenameCase(repo)(actor, { caseId: "11111111-1111-4111-8111-111111111111", name: "Altro" });
     expect(result.ok ? null : result.error.code).toBe("NOT_FOUND");
   });
 });

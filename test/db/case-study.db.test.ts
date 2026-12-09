@@ -1164,6 +1164,93 @@ describe("update_case_fields: year and services of a Da approvare case (Story 4.
   });
 });
 
+describe("rename_case_study: the name of a Da approvare or Approvato case (owner 2026-12-04)", () => {
+  /** A committed case walked to `status` through the real transitions (approved through the repository). */
+  async function caseIn(status: "draft" | "in_review" | "approved") {
+    const { transition } = await loadCaseStudy();
+    const actor = await signedInActor();
+    const created = await createCase();
+    if (status === "draft") return created;
+    for (const event of ["generate", "generation_succeeded"]) {
+      const moved = await transition(created.id, event, actor);
+      if (!moved.ok) throw new Error(`setup transition ${event} failed: ${moved.error.code}`);
+    }
+    if (status === "approved") await approveForSetup(created.id);
+    return created;
+  }
+  const rowOf = async (caseId: string) =>
+    (
+      await pool.query(
+        "select name, code, number, status, head_revision_id, approved_revision_id, head_version from public.case_study where id = $1",
+        [caseId],
+      )
+    ).rows[0];
+  const renameEvents = async (caseId: string) =>
+    (await pool.query("select actor_id, data from public.case_event where case_id = $1 and type = 'case_renamed' order by at, id", [caseId])).rows;
+
+  it.each(["in_review", "approved"] as const)("renames a %s case (trimmed), keeps everything else, and writes one case_renamed event", async (status) => {
+    const created = await caseIn(status);
+    const before = await rowOf(created.id);
+    const { renameCase } = await loadCaseStudy();
+    const actor = await signedInActor();
+    const saved = await renameCase(actor, { caseId: created.id, name: "  Nuovo nome  " });
+    expect(saved.ok && [saved.value.name, saved.value.code, saved.value.status]).toEqual(["Nuovo nome", created.code, status]);
+    expect(await rowOf(created.id)).toEqual({ ...before, name: "Nuovo nome" });
+    expect(await renameEvents(created.id)).toEqual([{ actor_id: actor.id, data: { name: "Nuovo nome" } }]);
+  });
+
+  it("an unchanged name writes nothing", async () => {
+    const created = await caseIn("in_review");
+    const before = await counts();
+    await pool.query("select public.rename_case_study($1, $2, $3)", [created.id, ` ${created.name} `, TEST_ACTOR_ID]);
+    expect(await counts()).toEqual(before);
+    expect(await renameEvents(created.id)).toEqual([]);
+  });
+
+  it("a draft case → STALE_STATUS; nothing written", async () => {
+    const created = await caseIn("draft");
+    const before = await rowOf(created.id);
+    await expect(pool.query("select public.rename_case_study($1, 'Altro', $2)", [created.id, TEST_ACTOR_ID])).rejects.toMatchObject({
+      code: "P0001",
+      message: "STALE_STATUS",
+    });
+    expect(await rowOf(created.id)).toEqual(before);
+    expect(await renameEvents(created.id)).toEqual([]);
+  });
+
+  it("refuses an unknown case (NOT_FOUND) and a blank or too long name (INVALID_INPUT)", async () => {
+    const created = await caseIn("in_review");
+    await expect(pool.query("select public.rename_case_study($1, 'Altro', $2)", [UNKNOWN_ID, TEST_ACTOR_ID])).rejects.toMatchObject({ message: "NOT_FOUND" });
+    await expect(pool.query("select public.rename_case_study($1, '   ', $2)", [created.id, TEST_ACTOR_ID])).rejects.toMatchObject({ message: "INVALID_INPUT" });
+    await expect(pool.query("select public.rename_case_study($1, $2, $3)", [created.id, "x".repeat(121), TEST_ACTOR_ID])).rejects.toMatchObject({
+      message: "INVALID_INPUT",
+    });
+    await pool.query("select public.rename_case_study($1, $2, $3)", [created.id, "x".repeat(120), TEST_ACTOR_ID]);
+    expect((await rowOf(created.id)).name).toBe("x".repeat(120));
+  });
+
+  it("through the module: a blank name is INVALID_INPUT and a draft is STALE_STATUS", async () => {
+    const draft = await caseIn("draft");
+    const { renameCase } = await loadCaseStudy();
+    const actor = await signedInActor();
+    const blank = await renameCase(actor, { caseId: draft.id, name: "  " });
+    expect(blank.ok ? null : blank.error.code).toBe("INVALID_INPUT");
+    const stale = await renameCase(actor, { caseId: draft.id, name: "Altro" });
+    expect(stale.ok ? null : stale.error.code).toBe("STALE_STATUS");
+    expect((await rowOf(draft.id)).name).toBe(draft.name);
+  });
+
+  it("through the module: a soft-deleted case is NOT_FOUND; nothing written", async () => {
+    const created = await caseIn("in_review");
+    await pool.query("update public.case_study set deleted_at = now() where id = $1", [created.id]);
+    const { renameCase } = await loadCaseStudy();
+    const gone = await renameCase(await signedInActor(), { caseId: created.id, name: "Altro" });
+    expect(gone.ok ? null : gone.error.code).toBe("NOT_FOUND");
+    expect((await rowOf(created.id)).name).toBe(created.name);
+    expect(await renameEvents(created.id)).toEqual([]);
+  });
+});
+
 describe("RLS lockout", () => {
   const browser = () =>
     createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
@@ -1239,6 +1326,7 @@ describe("RLS lockout", () => {
     `public.create_case_study('I', '${UNKNOWN_ID}'::uuid, 2026, 'it', array['branding'], '${TEST_ACTOR_ID}')`,
     `public.update_case_study_details('${UNKNOWN_ID}'::uuid, 'I', '${UNKNOWN_ID}'::uuid, 2026, 'it', array['branding'], '${TEST_ACTOR_ID}')`,
     `public.update_case_fields('${UNKNOWN_ID}'::uuid, 2026, array['branding'], '${TEST_ACTOR_ID}')`,
+    `public.rename_case_study('${UNKNOWN_ID}'::uuid, 'I', '${TEST_ACTOR_ID}')`,
     `public.create_client('Intruder', null, null, '${TEST_ACTOR_ID}')`,
     `public.update_client('${UNKNOWN_ID}', 'Intruder', null, null, null, '${TEST_ACTOR_ID}')`,
     `public.add_client_sector('Intruder', '${TEST_ACTOR_ID}')`,

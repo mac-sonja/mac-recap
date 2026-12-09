@@ -5,6 +5,7 @@ import type {
   DeletableStatus,
   ListedCaseStudy,
   ListScope,
+  RenameCaseInput,
   UpdateCaseFieldsInput,
   UpdateCaseStudyDetailsInput,
 } from "@/modules/case-study/domain/case-study";
@@ -41,6 +42,14 @@ export interface CaseStudyRepository {
    * line), otherwise `err` only when the write fails. Nothing is written on any `err`.
    */
   updateFields(input: UpdateCaseFieldsInput, actorId: string): Promise<Result<CaseStudy>>;
+  /**
+   * Renames a Da approvare or Approvato case (owner 2026-12-04), with a `case_renamed` event
+   * `{ name }` when the name changed, atomically. Nothing else changes (code, revisions, the
+   * approved version). `err NOT_FOUND` (unknown or soft-deleted), `err STALE_STATUS` (any
+   * other status), `err INVALID_INPUT` (blank or over 120 characters), otherwise `err` only
+   * when the write fails. Nothing is written on any `err`.
+   */
+  rename(input: RenameCaseInput, actorId: string): Promise<Result<CaseStudy>>;
   /** `ok(null)` when no non-deleted case has this id; `err` only when the lookup itself fails. */
   findById(id: string): Promise<Result<CaseStudy | null>>;
   /**

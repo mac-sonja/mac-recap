@@ -112,8 +112,10 @@ function setup(
     onFork,
     onUpdateApproved,
     onDiscard,
+    onRename,
   }: {
     status?: ConfiguratorProps["header"]["status"];
+    onRename?: ConfiguratorProps["onRename"];
     /** Story 4.9: the head is the approved revision, forked on the first save. */
     fork?: boolean;
     onFork?: ConfiguratorProps["onFork"];
@@ -164,6 +166,7 @@ function setup(
       fieldOptions={fieldOptions}
       fieldActions={fieldActions}
       mediaRemoval={mediaRemoval}
+      onRename={onRename}
     />,
   );
 }
@@ -4790,5 +4793,184 @@ describe("Configurator client media (Story 4.5c-2)", () => {
     await settle();
     expect(savedPage(onSave).blocks[0]!.elements).toEqual([expect.objectContaining({ type: "animation", assetIds: [CLIENT_VIDEO, IMAGE] })]);
     expect(validateNewDocument(lastDoc(onSave))).toMatchObject({ ok: true });
+  });
+});
+
+describe("Configurator rename (owner 2026-12-04)", () => {
+  const r = dict.configurator.rename;
+  type RenameFn = NonNullable<ConfiguratorProps["onRename"]>;
+  const topBar = () => document.querySelector<HTMLElement>("header")!;
+  const nameButton = (name = "Rebrand Lumen") => within(topBar()).getByRole("button", { name, hidden: true });
+  const field = () => within(topBar()).queryByRole("textbox", { name: r.label, hidden: true }) as HTMLInputElement | null;
+  const renamed = (name: string) => ({ ok: true as const, value: { name } });
+
+  function open(over: { onRename?: RenameFn; status?: "in_review" | "approved"; editable?: boolean } = {}) {
+    const onRename = vi.fn<RenameFn>(over.onRename ?? (async (input) => renamed(input.name)));
+    const onSave = vi.fn(savedOk);
+    setup(false, formats, { onRename, onSave, status: over.status ?? "in_review", editable: over.editable ?? true });
+    fireEvent.click(nameButton());
+    return { onRename, onSave };
+  }
+  async function type(value: string, key: "Enter" | "Escape" | null = "Enter") {
+    fireEvent.change(field()!, { target: { value } });
+    await act(async () => {
+      if (key === null) fireEvent.blur(field()!);
+      else fireEvent.keyDown(field()!, { key });
+    });
+  }
+
+  beforeEach(() => refresh.mockClear());
+
+  it("without a rename action the name is plain text", () => {
+    setup();
+    expect(within(topBar()).queryByRole("button", { name: "Rebrand Lumen", hidden: true })).toBeNull();
+    expect(within(topBar()).getByText("Rebrand Lumen").tagName).toBe("SPAN");
+  });
+
+  it("a click opens the field with the name; Enter saves the trimmed name at once, outside the document and its undo", async () => {
+    const { onRename, onSave } = open();
+    expect(field()!.value).toBe("Rebrand Lumen");
+    await type("  Nuovo nome  ");
+    expect(onRename).toHaveBeenCalledExactlyOnceWith({ caseId: CASE_ID, name: "Nuovo nome" });
+    expect(field()).toBeNull();
+    expect(nameButton("Nuovo nome").getAttribute("title")).toBe(r.hint);
+    expect(refresh).toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(button(dict.configurator.undo).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("leaving the field saves too", async () => {
+    const { onRename } = open();
+    await type("Nuovo nome", null);
+    expect(onRename).toHaveBeenCalledExactlyOnceWith({ caseId: CASE_ID, name: "Nuovo nome" });
+    expect(nameButton("Nuovo nome")).toBeTruthy();
+  });
+
+  it("Esc closes the field and keeps the old name; nothing is saved", async () => {
+    const { onRename } = open();
+    await type("Nuovo nome", "Escape");
+    expect(field()).toBeNull();
+    expect(nameButton()).toBeTruthy();
+    expect(onRename).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a blank name", "   ", r.empty],
+    ["121 characters", "x".repeat(121), r.tooLong],
+  ])("%s is not saved: the field stays open with the reason", async (_label, value, reason) => {
+    const { onRename } = open();
+    await type(value);
+    expect(field()).not.toBeNull();
+    expect(field()!.getAttribute("aria-invalid")).toBe("true");
+    expect(within(topBar()).getByRole("alert", { hidden: true }).textContent).toBe(reason);
+    await type(value, null);
+    expect(field()).not.toBeNull();
+    expect(onRename).not.toHaveBeenCalled();
+  });
+
+  it("120 characters are saved", async () => {
+    const { onRename } = open();
+    await type("x".repeat(120));
+    expect(onRename).toHaveBeenCalledExactlyOnceWith({ caseId: CASE_ID, name: "x".repeat(120) });
+  });
+
+  it("an unchanged name (after trimming) closes the field with no request", async () => {
+    const { onRename } = open();
+    await type(" Rebrand Lumen ");
+    expect(field()).toBeNull();
+    expect(nameButton()).toBeTruthy();
+    expect(onRename).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["refused", async () => ({ ok: false as const, status: 500, error: { code: "CASE_STUDY_WRITE_FAILED", message: "m" } })],
+    ["thrown", async () => Promise.reject(new Error("network"))],
+  ] as const)("a %s save puts the old name back and says so", async (_label, fails) => {
+    open({ onRename: fails as RenameFn });
+    await type("Nuovo nome");
+    expect(nameButton()).toBeTruthy();
+    expect(status().textContent).toBe(r.failed);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("two quick renames where the first answers last keep the second name; a late failure changes nothing", async () => {
+    const answers: Array<(result: Awaited<ReturnType<RenameFn>>) => void> = [];
+    const { onRename } = open({ onRename: () => new Promise((resolve) => answers.push(resolve)) });
+    await type("Primo");
+    fireEvent.click(nameButton("Primo"));
+    await type("Secondo");
+    expect(onRename.mock.calls.map((c) => c[0].name)).toEqual(["Primo", "Secondo"]);
+    await act(async () => answers[1]!(renamed("Secondo")));
+    await act(async () => answers[0]!(renamed("Primo")));
+    expect(nameButton("Secondo")).toBeTruthy();
+    expect(within(topBar()).queryByRole("button", { name: "Primo", hidden: true })).toBeNull();
+  });
+
+  it("a failure after an earlier confirmed rename goes back to the confirmed name", async () => {
+    let call = 0;
+    open({ onRename: async (input) => (++call === 1 ? renamed(input.name) : { ok: false, status: 500, error: { code: "CASE_STUDY_WRITE_FAILED", message: "m" } }) });
+    await type("Primo");
+    fireEvent.click(nameButton("Primo"));
+    await type("Secondo");
+    expect(nameButton("Primo")).toBeTruthy();
+    expect(status().textContent).toBe(r.failed);
+  });
+
+  it.each(["STALE_STATUS", "NOT_FOUND"])("a %s refusal also loads the page afresh", async (code) => {
+    open({ onRename: async () => ({ ok: false, status: 409, error: { code, message: "m" } }) });
+    await type("Nuovo nome");
+    expect(nameButton()).toBeTruthy();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("⌘Z or Ctrl+Z typed in the name field never undoes the document", async () => {
+    open();
+    await type("", "Escape");
+    // An edit to undo: a page added.
+    fireEvent.click(button(dict.configurator.pages.add, canvas()));
+    const pagesBefore = canvas().querySelectorAll("[data-canvas-page]").length;
+    fireEvent.click(nameButton());
+    for (const mod of [{ metaKey: true }, { ctrlKey: true }]) fireEvent.keyDown(field()!, { key: "z", ...mod });
+    expect(canvas().querySelectorAll("[data-canvas-page]").length).toBe(pagesBefore);
+    expect(field()).not.toBeNull();
+    expect(button(dict.configurator.undo).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("an older name over 120 characters opened and closed with Enter sends nothing and closes", async () => {
+    const long = "y".repeat(130);
+    const onRename = vi.fn<RenameFn>();
+    render(
+      <Configurator
+        subject={{ kind: "case", id: CASE_ID }}
+        revision={{ id: REVISION_ID, version: 4, editable: true, kind: "case_history" }}
+        onSave={vi.fn(savedOk)}
+        onRename={onRename}
+        header={{ name: long, code: "LUM-2026-01", status: "in_review" }}
+        back={{ href: "/case-studies", label: dict.configurator.back }}
+        template="mac-case@1"
+        formats={formats}
+        assets={{}}
+        values={VALUES}
+        generatedTexts={{}}
+        images={[]}
+        trial={false}
+        theme="system"
+        media={MEDIA}
+        mediaRules={MEDIA_RULES}
+      />,
+    );
+    fireEvent.click(nameButton(long));
+    await type(long);
+    expect(field()).toBeNull();
+    expect(within(topBar()).queryByRole("alert", { hidden: true })).toBeNull();
+    expect(onRename).not.toHaveBeenCalled();
+  });
+
+  it("renames an approved case too, even when its document can't be edited", async () => {
+    const { onRename, onSave } = open({ status: "approved", editable: false });
+    await type("Nuovo nome");
+    expect(onRename).toHaveBeenCalledExactlyOnceWith({ caseId: CASE_ID, name: "Nuovo nome" });
+    expect(nameButton("Nuovo nome")).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });
