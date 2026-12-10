@@ -30,6 +30,8 @@ export interface TopBarProps {
    * valid, changed name only.
    */
   onRename?: (name: string) => void;
+  /** Owner 2026-12-10: shown in place of the status badge (an Approvato case's menu back to Bozza). */
+  statusAction?: ReactNode;
   back: { href: string; label: string };
   formatId: FormatId;
   onFormat: (formatId: FormatId) => void;
@@ -200,7 +202,7 @@ function EditableName({ name, onRename }: { name: string; onRename: (name: strin
 }
 
 /** The top bar's left side: back, name (renamed in place with `onRename`), code and status badge. */
-export function DocumentHeading({ header, back, onRename }: Pick<TopBarProps, "header" | "back" | "onRename">) {
+export function DocumentHeading({ header, back, onRename, statusAction }: Pick<TopBarProps, "header" | "back" | "onRename" | "statusAction">) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Link
@@ -215,7 +217,7 @@ export function DocumentHeading({ header, back, onRename }: Pick<TopBarProps, "h
       ) : (
         <EditableName name={header.name} onRename={onRename} />
       )}
-      {header.status !== undefined && <StatusBadge status={header.status} className="shrink-0" />}
+      {statusAction ?? (header.status !== undefined && <StatusBadge status={header.status} className="shrink-0" />)}
     </div>
   );
 }
@@ -247,6 +249,7 @@ export function FormatSwitch({ formatId, onFormat }: Pick<TopBarProps, "formatId
 export function TopBar({
   header,
   onRename,
+  statusAction,
   back,
   formatId,
   onFormat,
@@ -277,7 +280,7 @@ export function TopBar({
         approvedCase ? "grid-cols-[minmax(0,1fr)_auto_34rem]" : "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
       )}
     >
-      <DocumentHeading header={header} back={back} onRename={onRename} />
+      <DocumentHeading header={header} back={back} onRename={onRename} statusAction={statusAction} />
 
       <div className="flex items-center gap-2">
         <FormatSwitch formatId={formatId} onFormat={onFormat} />

@@ -115,6 +115,8 @@ export interface ConfiguratorProps {
   onRename?: (input: { caseId: string; name: string }) => Promise<ActionResult<{ name: string }>>;
   /** **Elimina** for a Da approvare case (owner 2026-11-30), at the foot of the left panel; none elsewhere. */
   deleteAction?: ReactNode;
+  /** Owner 2026-12-10: the Approvato badge as a menu back to Bozza, in place of the plain badge (a case only). */
+  statusAction?: ReactNode;
   /**
    * **Esporta** for an Approvato case (owner 2026-11-30), at the right of the top bar while no copy
    * is pending; a copy shows **Scarta le modifiche** and **Salva le modifiche** in its place.
@@ -287,6 +289,7 @@ export function Configurator({
   header: loadedHeader,
   onRename,
   deleteAction,
+  statusAction,
   exportCase,
   back,
   template,
@@ -1691,6 +1694,7 @@ export function Configurator({
           header={filed === null ? header : { name: header.name, code: header.code, ...(ownStatus === undefined ? {} : { status: ownStatus }) }}
           // A case's name only (owner 2026-12-04): the client modes keep theirs as plain text.
           onRename={onRename !== undefined && subject.kind === "case" && filed === null ? (name) => void renameTo(name) : undefined}
+          statusAction={filed === null && subject.kind === "case" ? statusAction : undefined}
           back={back}
           formatId={formatId}
           onFormat={pickFormat}

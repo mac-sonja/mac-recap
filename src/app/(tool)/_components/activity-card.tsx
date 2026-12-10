@@ -3,6 +3,7 @@ import {
   CircleAlert,
   FilePlus2,
   Sparkles,
+  Undo2,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +26,7 @@ const ACTIVITY_ICON: Readonly<Record<ActivityKind, LucideIcon>> = {
   generated: Sparkles,
   generationFailed: CircleAlert,
   approved: Check,
+  backToDraft: Undo2,
 };
 
 /** An *Attività* sentence with the case name in bold where the template says `{name}`. */

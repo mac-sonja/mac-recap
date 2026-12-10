@@ -31,6 +31,8 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
       updateCaseStudyDetails: OWNERS,
       deleteCaseStudy: OWNERS,
       duplicateCaseStudy: OWNERS,
+      // Approvato → Bozza (owner, 2026-12-10): `approve`.
+      moveCaseToDraft: OWNERS,
       presignAssetUpload: OWNERS,
       confirmAssetUpload: OWNERS,
       listAssets: OWNERS,

@@ -74,6 +74,24 @@ export async function deleteCaseStudy(input: unknown): Promise<ActionResult<void
 }
 
 /**
+ * Approvato → Bozza (owner, 2026-12-10), from the Approvato badge in the case list and the
+ * configurator: input `{ caseId }`. Only the status changes (a `back_to_draft` transition); the
+ * pages and the approved revision stay. 403 `FORBIDDEN` unless the role may `approve`; 404
+ * `NOT_FOUND`; 409 `INVALID_TRANSITION` (not approved) or `STALE_STATUS` (it moved meanwhile).
+ * Nothing is written on any error.
+ */
+export async function moveCaseToDraft(input: unknown): Promise<ActionResult<CaseStudy>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "approve");
+  if (!decision.ok) return failure(decision.error);
+  const caseId = typeof input === "object" && input !== null && "caseId" in input ? input.caseId : undefined;
+  if (typeof caseId !== "string") return failure({ code: "INVALID_INPUT", message: "caseId: Required.", details: { fields: ["caseId"] } });
+  const moved = await caseStudy.transition(caseId, "back_to_draft", actor.value);
+  return moved.ok ? moved : failure(moved.error);
+}
+
+/**
  * **Duplica** on an approved case (owner 2026-11-30): input `{ caseId }`. Copies its files in
  * storage, then creates "Copia di {name}", Approvato, with its own code, its details and its
  * approved pages pointing at the copied files. 403 `FORBIDDEN` unless the role may `create

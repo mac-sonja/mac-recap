@@ -77,6 +77,7 @@ export const it = {
       generated: "La bozza di {name} è pronta da rivedere.",
       generationFailed: "Non siamo riusciti a scrivere la bozza di {name}.",
       approved: "{actor} ha approvato {name}.",
+      backToDraft: "{actor} ha riportato {name} in bozza.",
     },
     seeAll: "Vedi tutte",
     start: {
@@ -142,6 +143,20 @@ export const it = {
     /** Read by screen readers while the table loads. */
     loading: "Un attimo…",
     /** Duplica on an Approvato row (owner 2026-11-30): a copy icon left of Scarica, then a confirmation popup. */
+    /**
+     * Approvato → Bozza (owner, 2026-12-10): the Approvato badge opens a short menu, in the list
+     * and the configurator; only the status changes. `{name}` is the case name.
+     */
+    statusMenu: {
+      label: "Cambia lo stato di {name}",
+      title: "Riportare {name} in bozza?",
+      description: "Le pagine restano come sono, cambia solo lo stato. Finché non la approvi di nuovo, non compare in Galleria e nelle raccolte.",
+      confirm: "Riporta in bozza",
+      working: "Un attimo…",
+      cancel: "Annulla",
+      notApproved: "Questa case non è più approvata: ricarichiamo la pagina.",
+      failed: "Non siamo riusciti a cambiare lo stato. Riprova.",
+    },
     duplicate: {
       /** The row's copy icon, read by screen readers and shown on hover; `{name}` is the case name. */
       button: "Duplica {name}",

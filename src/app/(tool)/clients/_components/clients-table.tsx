@@ -10,7 +10,6 @@ import { markPanelOpenedInApp } from "../_lib/panel-history";
 import { SEARCH_DEBOUNCE_MS } from "@/app/(tool)/case-studies/_components/case-studies-table";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
-import { ClientPackButton } from "./client-pack-button";
 import { ClientCheckbox, useClientTickable } from "./client-selection";
 import { LogoTile } from "./logo-tile";
 import {
@@ -78,7 +77,7 @@ export const rowHref = (row: Pick<ClientRow, "id">) => clientHref(row.id);
  * opens the client wizard; it is hidden below 1024 px, where the page is read-only.
  * `readOnly` (Story 5.9b, account/sales/social): the rows are only the clients with an
  * approved case, counted by approved cases; no profile status, no add, and the empty line
- * says no client has an approved case. Search, sort and **Scarica** work as above.
+ * says no client has an approved case. Search and sort work as above.
  */
 export function ClientsTable({ rows, canManage, readOnly = false }: ClientsTableProps) {
   const searchId = useId();
@@ -213,8 +212,8 @@ export function ClientsTable({ rows, canManage, readOnly = false }: ClientsTable
 
 /**
  * One client's card: its mark, name, code, case count and (unless read-only) profile state; the
- * whole card opens the client. **Scarica** (approved cases) and, in Clienti's selection mode, the
- * tick box sit over the card, outside its link.
+ * whole card opens the client. In Clienti's selection mode the tick box sits over the card,
+ * outside its link. No **Scarica** on the card (owner, 2026-12-10): the client's page has it.
  */
 function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
   const href = rowHref(row);
@@ -255,16 +254,9 @@ function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
               {row.complete ? it.clients.complete : it.clients.incomplete}
             </span>
           )}
-          {/* Room for Scarica, which sits over the card: a button can't live inside its link. */}
-          {row.approvedCount > 0 && <span aria-hidden="true" className="ml-auto h-7 w-24" />}
         </span>
       </Link>
       <ClientCheckbox id={row.id} name={row.name} />
-      {row.approvedCount > 0 && (
-        <div className="absolute right-4 bottom-4">
-          <ClientPackButton clientId={row.id} name={row.name} approvedCount={row.approvedCount} introApproved={row.introApproved} />
-        </div>
-      )}
     </li>
   );
 }

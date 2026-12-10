@@ -196,6 +196,7 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
           rows={rows}
           canCreate={canCreate}
           canEdit={can(actor, "edit")}
+          canChangeStatus={can(actor, "approve")}
           emptyMessage={it.clients.detail.noCases}
           emptyAction={it.clients.detail.newCase}
           newHref={newHref}

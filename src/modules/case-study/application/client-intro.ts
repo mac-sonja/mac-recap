@@ -54,6 +54,10 @@ export function makeTransitionIntro(deps: { intros: ClientIntroRepository }) {
     if (event === "approve") {
       return err({ code: "INVALID_TRANSITION", message: "A client intro is not approved this way.", details: { event } });
     }
+    // Owner 2026-12-10: Approvato → Bozza is for cases only; an approved intro stays approved.
+    if (event === "back_to_draft") {
+      return err({ code: "INVALID_TRANSITION", message: "A client intro does not go back to draft.", details: { event } });
+    }
     const from = found.value.status;
     const to = nextStatus(from, event);
     if (!to.ok) return to;

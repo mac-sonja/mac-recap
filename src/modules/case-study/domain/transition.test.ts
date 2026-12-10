@@ -7,6 +7,7 @@ const ALLOWED: [CaseStatus, string, CaseStatus][] = [
   ["generating", "generation_succeeded", "in_review"],
   ["generating", "generation_failed", "draft"],
   ["in_review", "approve", "approved"],
+  ["approved", "back_to_draft", "draft"],
 ];
 
 describe("nextStatus (AD-3)", () => {
@@ -26,8 +27,8 @@ describe("nextStatus (AD-3)", () => {
     if (!result.ok) expect(result.error.code).toBe("INVALID_TRANSITION");
   });
 
-  it("approved has no outgoing transition", () => {
-    for (const event of TRANSITION_EVENTS) expect(nextStatus("approved", event).ok).toBe(false);
+  it("approved leaves only back to draft", () => {
+    for (const event of TRANSITION_EVENTS) expect(nextStatus("approved", event).ok).toBe(event === "back_to_draft");
   });
 
   it.each(["fork", "discard", "", undefined, 42, "GENERATE", "toString"])("rejects the unknown event %o", (event) => {
@@ -42,7 +43,7 @@ describe("nextStatus (AD-3)", () => {
     if (!result.ok) expect(result.error).toMatchObject({ code: "INVALID_TRANSITION", details: { event: "object" } });
   });
 
-  it("has exactly the four AD-3 edges", () => {
+  it("has exactly the AD-3 edges and back to draft", () => {
     expect(Object.entries(TRANSITIONS).map(([event, { from, to }]) => [from, event, to])).toEqual(ALLOWED);
   });
 });
