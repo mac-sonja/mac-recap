@@ -512,9 +512,13 @@ describe("CaseStudiesTable", () => {
     expect(push).toHaveBeenCalledWith("/case-studies/aaaaaaaa-0000-4000-8000-000000000001");
   });
 
-  it("shows Modifica next to Scarica on Approvato rows only, with `edit`; it opens the configurator, not the row", () => {
+  it("shows Modifica next to Scarica on Approvato rows and on Bozza rows (owner 2026-12-10), with `edit`; it opens the configurator, not the row", () => {
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    const edits = screen.getAllByRole("link", { name: /^Modifica / });
+    const edits = screen.getAllByRole("link", { name: /^Modifica / }).filter((a) => a.getAttribute("aria-label")?.endsWith("Zeta"));
+    expect(screen.getAllByRole("link", { name: /^Modifica / }).map((a) => a.getAttribute("aria-label"))).toEqual([
+      fill(dict.caseStudies.table.editLabel, { name: "Alfa" }),
+      fill(dict.caseStudies.table.editLabel, { name: "Zeta" }),
+    ]);
     expect(edits.map((a) => [a.getAttribute("aria-label"), a.textContent, a.getAttribute("href")])).toEqual([
       [fill(dict.caseStudies.table.editLabel, { name: "Zeta" }), dict.caseStudies.table.edit, "/case-studies/aaaaaaaa-0000-4000-8000-000000000001/configurator"],
     ]);
@@ -729,3 +733,15 @@ describe("a Bozza with pages (owner, 2026-12-10)", () => {
     expect(screen.getByText(fill(dict.caseStudies.duplicate.draftDescription, { name: "Alfa" }))).toBeTruthy();
   });
 });
+
+describe("Modifica on a Bozza row (owner, 2026-12-10)", () => {
+  it("goes to the configurator when the Bozza has pages, else to the wizard", () => {
+    const label = fill(dict.caseStudies.table.editLabel, { name: "Alfa" });
+    const { unmount } = render(<CaseStudiesTable rows={rows.map((r) => (r.status === "draft" ? { ...r, hasPages: true } : r))} canCreate canEdit />);
+    expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe(`/case-studies/${DRAFT_ID}/configurator`);
+    unmount();
+    render(<CaseStudiesTable rows={rows} canCreate canEdit />);
+    expect(screen.getByRole("link", { name: label }).getAttribute("href")).toBe(`/case-studies/new?caseId=${DRAFT_ID}`);
+  });
+});
+

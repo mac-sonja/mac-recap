@@ -457,10 +457,17 @@ export function CaseStudiesTable({
                       )}
                     </td>
                     <td className="px-4 py-2">
-                      {/* Owner 2026-12-10: a Bozza can be duplicated too; the copy is a Bozza. */}
-                      {row.status === "draft" && canCreate && (
+                      {/* Owner 2026-12-10: a Bozza can be duplicated too (the copy is a Bozza), and has
+                          Modifica to where it opens: the configurator with pages, else the wizard. */}
+                      {row.status === "draft" && href !== null && (canCreate || canEdit) && (
                         <div className="flex items-center gap-2">
-                          <DuplicateCaseButton caseId={row.id} name={row.name} status="draft" onDuplicated={setDuplicated} />
+                          {canCreate && <DuplicateCaseButton caseId={row.id} name={row.name} status="draft" onDuplicated={setDuplicated} />}
+                          {canEdit && (
+                            <Link href={href} aria-label={fill(it.caseStudies.table.editLabel, { name: row.name })} className={cn(ROW_PILL, PRESSABLE)}>
+                              <Pencil aria-hidden="true" className="size-3.5" />
+                              {it.caseStudies.table.edit}
+                            </Link>
+                          )}
                         </div>
                       )}
                       {row.status === "approved" && (
