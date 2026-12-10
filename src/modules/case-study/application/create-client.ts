@@ -11,7 +11,7 @@ import type { ClientRepository } from "@/modules/case-study/ports/client-reposit
  * client's id, and the brief is saved with `saveClientBriefField`; until then the
  * client is unfinished. The caller has already authorized `manage clients`.
  * `INVALID_INPUT` (name blank or over 120 characters after trimming),
- * `CLIENT_FIELD_INVALID` (no sector, an unknown one, or a blank description), `CLIENT_FIELD_TOO_LONG` (description over 400 characters),
+ * `CLIENT_FIELD_INVALID` (no sector or an unknown one),
  * `CLIENT_NAME_TAKEN` and `CLIENT_CODE_EXHAUSTED` write nothing.
  */
 export function makeCreateClient(clients: ClientRepository) {

@@ -83,7 +83,6 @@ const SECTORS: ClientSector[] = [
 ];
 const LIMITS = {
   nameMax: 120,
-  descriptionMax: 400,
   briefMax: 5000,
   resultLabelMax: 80,
   resultValueMax: 20,

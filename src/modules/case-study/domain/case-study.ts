@@ -18,9 +18,6 @@ export const YEAR_MAX = 2100;
 /** Accepted client name length after trimming (AD-21 rule 7; the DB only checks non-blank). */
 export const CLIENT_NAME_MAX = 120;
 
-/** Accepted client description length, in characters (code points) after trimming (AD-22; the DB checks it too). */
-export const CLIENT_DESCRIPTION_MAX = 400;
-
 /**
  * Client sectors ("Settore"; owner, 2026-10-21/22) are a shared list in the
  * `client_sector` table: the four seeded ones (`interior_design`, `energia`,
@@ -171,24 +168,25 @@ const NO_NUL = (value: string) => !value.includes("\u0000");
 export const INVALID_CHARACTER = "Invalid character.";
 
 /** An optional client text (testimonial): trimmed, at most `max` characters, no U+0000 or lone surrogate. */
-const optionalClientText = (max: number) =>
+const unlimitedClientText = () =>
   z
     .string({ error: FIELD_INVALID })
     .refine(NO_NUL, { message: INVALID_CHARACTER })
     .refine((text) => text.isWellFormed(), { message: INVALID_CHARACTER })
-    .transform((text) => text.trim())
-    .refine((text) => charCount(text) <= max, { message: FIELD_TOO_LONG });
+    .transform((text) => text.trim());
+
+const optionalClientText = (max: number) => unlimitedClientText().refine((text) => charCount(text) <= max, { message: FIELD_TOO_LONG });
 
 /** The client's sector: one `client_sector` key (whether it exists is checked in SQL). Anything else is `FIELD_INVALID`. */
 export const industrySchema = z.string({ error: FIELD_INVALID }).regex(SECTOR_KEY_PATTERN, { message: FIELD_INVALID });
 
 /**
- * The client's own words: its sector (one key, required) and description (≤400, optional since
- * 2026-12-09: only context for the AI that writes the case texts; blank is stored as null).
+ * The client's own words: its sector (one key, required) and description (no length limit since
+ * 2026-12-10; optional since 2026-12-09: only context for the AI that writes the case texts; blank is stored as null).
  */
 export const clientInfoSchema = z.object({
   industry: industrySchema,
-  description: optionalClientText(CLIENT_DESCRIPTION_MAX),
+  description: unlimitedClientText(),
 });
 export type ClientInfo = z.infer<typeof clientInfoSchema>;
 

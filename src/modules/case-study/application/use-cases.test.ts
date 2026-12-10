@@ -807,16 +807,9 @@ describe("createClient", () => {
     expect(repo.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a 401-character description as CLIENT_FIELD_TOO_LONG without writing", async () => {
+  it("accepts a description of any length", async () => {
     const { repo } = fakeClientRepository();
-    const result = await makeCreateClient(repo)(actor, { name: "Lumen", ...INFO, description: "é".repeat(401) });
-    expect(result.ok || result.error).toMatchObject({ code: "CLIENT_FIELD_TOO_LONG", details: { fields: ["description"] } });
-    expect(repo.create).not.toHaveBeenCalled();
-  });
-
-  it("accepts 400 emoji as a 400-character description", async () => {
-    const { repo } = fakeClientRepository();
-    const result = await makeCreateClient(repo)(actor, { name: "Lumen", ...INFO, description: "😀".repeat(400) });
+    const result = await makeCreateClient(repo)(actor, { name: "Lumen", ...INFO, description: "😀".repeat(5000) });
     expect(result.ok).toBe(true);
   });
 
@@ -958,11 +951,10 @@ describe("updateClient", () => {
     expect(repo.update).not.toHaveBeenCalled();
   });
 
-  it("refuses a 401-character description as CLIENT_FIELD_TOO_LONG without writing", async () => {
+  it("accepts a description of any length", async () => {
     const { repo } = withLogo();
-    const result = await makeUpdateClient(repo, fakeLogoStorage().storage)(actor, input({ description: "x".repeat(401) }));
-    expect(result.ok || result.error.code).toBe("CLIENT_FIELD_TOO_LONG");
-    expect(repo.update).not.toHaveBeenCalled();
+    const result = await makeUpdateClient(repo, fakeLogoStorage().storage)(actor, input({ description: "x".repeat(5000) }));
+    expect(result.ok).toBe(true);
   });
 
   it("passes CLIENT_NOT_FOUND and CLIENT_NAME_TAKEN through", async () => {

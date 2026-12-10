@@ -4,8 +4,6 @@ import * as caseStudy from "@/modules/case-study";
 export interface ClientLimits {
   /** `CLIENT_NAME_MAX`, counted like the server (UTF-16 length after trimming). */
   nameMax: number;
-  /** `CLIENT_DESCRIPTION_MAX`, in characters (code points) after trimming. */
-  descriptionMax: number;
   /** `CLIENT_BRIEF_MAX`, in characters (code points) after trimming. */
   briefMax: number;
   /** `CLIENT_RESULT_LABEL_MAX`, in characters (code points) after trimming. */
@@ -31,7 +29,6 @@ export interface ClientLimits {
 export function clientLimits(): ClientLimits {
   return {
     nameMax: caseStudy.CLIENT_NAME_MAX,
-    descriptionMax: caseStudy.CLIENT_DESCRIPTION_MAX,
     briefMax: caseStudy.CLIENT_BRIEF_MAX,
     resultLabelMax: caseStudy.CLIENT_RESULT_LABEL_MAX,
     resultValueMax: caseStudy.CLIENT_RESULT_VALUE_MAX,

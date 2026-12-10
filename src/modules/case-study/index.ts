@@ -115,7 +115,6 @@ export {
   CASE_NAME_MAX,
   CLIENT_BRIEF_FIELDS,
   CLIENT_BRIEF_MAX,
-  CLIENT_DESCRIPTION_MAX,
   CLIENT_NAME_MAX,
   CLIENT_RESULT_LABEL_MAX,
   CLIENT_RESULT_VALUE_MAX,
@@ -438,7 +437,7 @@ export function addClientSector(actor: Actor, input: unknown): Promise<Result<Cl
 
 /**
  * Adds a client: input `{ name, industry, description }` (name 1–120, `industry` one
- * sector key from `listClientSectors`, description 1–400 characters after trimming);
+ * sector key from `listClientSectors`, description optional, any length);
  * the code is assigned automatically (AD-21). The logo is linked afterwards with
  * `updateClient` and the brief saved with `saveClientBriefField`. Call only after
  * `authorize(actor, 'manage clients')`. `INVALID_INPUT`, `CLIENT_FIELD_INVALID`,

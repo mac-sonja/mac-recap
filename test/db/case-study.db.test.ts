@@ -1943,17 +1943,14 @@ describe("client info (Story 2.14, AD-22)", () => {
     expect(rows.map((r) => r.column_name)).toEqual(["client_id", "created_at", "created_by", "id", "mime_type", "path", "size_bytes"]);
   });
 
-  it.each([["description", 400]])("accepts a %s of %i characters (emoji = 1) and refuses one more", async (column, max) => {
+  it("accepts a description of any length and refuses a blank one (20261210120000)", async () => {
     const client = await createTestClient(pool, TEST_ACTOR_ID);
-    const { rows } = await inRolledBackTx(`update public.client set ${column} = $2 where id = $1 returning char_length(${column}) as n`, [
+    const { rows } = await inRolledBackTx("update public.client set description = $2 where id = $1 returning char_length(description) as n", [
       client.id,
-      "😀".repeat(max),
+      "😀".repeat(5000),
     ]);
-    expect(rows).toEqual([{ n: max }]);
-    await expect(
-      inRolledBackTx(`update public.client set ${column} = $2 where id = $1`, [client.id, "x".repeat(max + 1)]),
-    ).rejects.toMatchObject({ code: "23514" });
-    await expect(inRolledBackTx(`update public.client set ${column} = '   ' where id = $1`, [client.id])).rejects.toMatchObject({
+    expect(rows).toEqual([{ n: 5000 }]);
+    await expect(inRolledBackTx("update public.client set description = '   ' where id = $1", [client.id])).rejects.toMatchObject({
       code: "23514",
     });
   });
@@ -1968,32 +1965,18 @@ describe("client info (Story 2.14, AD-22)", () => {
     expect(rows).toEqual([{ industry: "energia", description: "Brand di moda." }]);
   });
 
-  it("through the action: saves the info, refuses 401 characters with CLIENT_FIELD_TOO_LONG and writes nothing", async () => {
-    const { createClient, updateClient } = await loadClientActions();
-    const before = await counts();
-    const tooLong = await createClient({ name: nameWithLetters(await freshPrefix(pool)), industry: "lusso", description: "x".repeat(401) });
-    expect(tooLong).toEqual({
-      ok: false,
-      status: 400,
-      error: { code: "CLIENT_FIELD_TOO_LONG", message: expect.any(String), fields: ["description"] },
-    });
-    expect(await counts()).toEqual(before);
-
-    const added = await createClient({ name: nameWithLetters(await freshPrefix(pool)), industry: "lusso", description: "😀".repeat(400) });
+  it("through the action: saves a description of any length, on create and on update", async () => {
+    const { createClient } = await loadClientActions();
+    const added = await createClient({ name: nameWithLetters(await freshPrefix(pool)), industry: "lusso", description: "😀".repeat(5000) });
     if (!added.ok) throw new Error(`createClient failed: ${added.error.code}`);
-    expect(added.value).toMatchObject({ industry: "lusso", description: "😀".repeat(400), logoId: null });
+    expect(added.value).toMatchObject({ industry: "lusso", description: "😀".repeat(5000), logoId: null });
 
     const logoId = await insertLogo(added.value.id);
-    const descriptionTooLong = await updateClient({
-      clientId: added.value.id,
-      name: added.value.name,
-      industry: "lusso",
-      description: "d".repeat(401),
-      logoId,
-    });
-    expect(descriptionTooLong).toMatchObject({ ok: false, status: 400, error: { code: "CLIENT_FIELD_TOO_LONG", fields: ["description"] } });
-    const { rows } = await pool.query("select description, logo_id from public.client where id = $1", [added.value.id]);
-    expect(rows).toEqual([{ description: "😀".repeat(400), logo_id: null }]);
+    const { rows } = await pool.query(
+      "select description from public.update_client($1, $2, $3, $4, $5, $6)",
+      [added.value.id, added.value.name, "lusso", "d".repeat(6000), logoId, TEST_ACTOR_ID],
+    );
+    expect(rows).toEqual([{ description: "d".repeat(6000) }]);
   });
 
   it("client_logo accepts image/svg+xml (20261019160000) alongside PNG, JPEG and WebP", async () => {

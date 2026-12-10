@@ -376,7 +376,6 @@ function planClientFieldSave(fields: ClientEditableFields, change: FieldChange, 
       const description = change.text.trim();
       if (description === client.description) return refuse({ reason: "unchanged" });
       if (description === "") return refuse({ reason: "required" });
-      if (chars(description) > limits.descriptionMax) return refuse({ reason: "tooLong", max: limits.descriptionMax });
       return saveClient({ description });
     }
     case "sector":
