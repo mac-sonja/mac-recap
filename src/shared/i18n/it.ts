@@ -162,12 +162,15 @@ export const it = {
       button: "Duplica {name}",
       title: "Duplicare {name}?",
       description: "Creiamo «Copia di {name}», già approvata, con le stesse pagine e una copia dei file. L’originale non cambia.",
+      /** On a Bozza row (owner 2026-12-10). */
+      draftDescription: "Creiamo «Copia di {name}», in bozza, con le stesse pagine e una copia dei file. L’originale non cambia.",
       confirm: "Duplica",
       working: "Duplicazione…",
       cancel: "Annulla",
       /** Above the table once the copy exists; `{name}` and `{code}` are the copy's. */
       done: "Copia creata: {name} ({code}).",
       notApproved: "Questa case non è più approvata: ricarichiamo la lista.",
+      notDraft: "Questa case non è più una bozza: ricarichiamo la lista.",
       failed: "Non siamo riusciti a duplicare la case. Riprova.",
     },
     /**

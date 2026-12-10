@@ -37,13 +37,16 @@ export const caseViewHref = (id: string) => `/case-studies/${encodeURIComponent(
 
 /**
  * Where a case opens from a list: a Bozza reopens the wizard (no step, so it picks the first
- * incomplete one); an Approvato opens its detail page for every role; Da approvare opens the
- * configurator for a role that may `edit`. In elaborazione, or Da approvare without `edit`,
- * opens nothing (null).
+ * incomplete one), unless it already has pages (`hasPages`: brought back from Approvato, or a
+ * copy of one; owner 2026-12-10), which opens the configurator for a role that may `edit`; an
+ * Approvato opens its detail page for every role; Da approvare opens the configurator for a role
+ * that may `edit`. In elaborazione, or Da approvare without `edit`, opens nothing (null).
  */
-export const caseHref = (id: string, status: CaseStatus, canEdit: boolean): string | null =>
+export const caseHref = (id: string, status: CaseStatus, canEdit: boolean, hasPages = false): string | null =>
   status === "draft"
-    ? wizardHref(id)
+    ? hasPages && canEdit
+      ? configuratorHref(id)
+      : wizardHref(id)
     : status === "approved"
       ? caseViewHref(id)
       : canEdit && status === "in_review"

@@ -116,6 +116,7 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
     clientCode: c.client.code,
     year: c.year,
     status: c.status,
+    hasPages: c.headRevisionId !== null,
     businessLines: c.businessLines,
     updatedAt: c.updatedAt,
     updatedLabel: formatDateTime(c.updatedAt),

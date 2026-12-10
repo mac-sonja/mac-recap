@@ -16,6 +16,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const SANCTIONED: Readonly<Record<string, RegExp>> = {
   "supabase/migrations/20261012120000_case_study_transition.sql": /create\s+function\s+public\.transition_case_study\s*\([\s\S]*?\$\$[\s\S]*?\$\$\s*;/i,
   "supabase/migrations/20261103120000_case_study_approve.sql": /create\s+function\s+public\.approve_revision\s*\([\s\S]*?\$\$[\s\S]*?\$\$\s*;/i,
+  // Owner 2026-12-10: approve_revision redefined to approve a Bozza with pages too.
+  "supabase/migrations/20261210140000_case_study_draft_with_pages.sql": /create\s+or\s+replace\s+function\s+public\.approve_revision\s*\([\s\S]*?\$\$[\s\S]*?\$\$\s*;/i,
 };
 
 const TS_WRITE = /\.from\(\s*["'`]case_study["'`]\s*\)\s*\.(insert|update|upsert)\s*\(/;

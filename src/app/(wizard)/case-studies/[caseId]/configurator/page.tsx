@@ -96,7 +96,9 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
     throw new Error(`Case study could not be loaded: ${found.error.code}`);
   }
   const current = found.value;
-  if (current.status !== "in_review" && current.status !== "approved") redirect("/case-studies");
+  // Owner 2026-12-10: a Bozza with pages is edited here too (as Da approvare), and approved with Approva.
+  const draftWithPages = current.status === "draft" && current.headRevisionId !== null;
+  if (current.status !== "in_review" && current.status !== "approved" && !draftWithPages) redirect("/case-studies");
   const id = current.id;
 
   const [revision, info, form, listed] = await Promise.all([
@@ -126,10 +128,11 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
   const head = revision.value;
   const doc = head?.doc ?? null;
   // Story 4.9: an approved case's head is its approved revision (forked on the first save) or its working copy.
-  const fork = current.status === "approved" && head !== null && head.status === "approved" && head.id === current.approvedRevisionId;
+  // A Bozza brought back from Approvato forks its approved revision the same way on its first edit.
+  const fork = (current.status === "approved" || draftWithPages) && head !== null && head.status === "approved" && head.id === current.approvedRevisionId;
   const pendingCopy =
     current.status === "approved" && current.approvedRevisionId !== null && head !== null && head.status === "working" && head.id !== current.approvedRevisionId;
-  const editable = head !== null && ((head.status === "working" && current.status === "in_review") || fork || pendingCopy);
+  const editable = head !== null && ((head.status === "working" && (current.status === "in_review" || draftWithPages)) || fork || pendingCopy);
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   // Without the shared list the panel still shows the client's own sector.
   const currentSector = info.value.industry;

@@ -157,7 +157,8 @@ async function whileInReview(input: unknown): Promise<ActionResult<never> | null
   const found = await caseStudy.get(caseId);
   if (!found.ok) return failure(found.error);
   const status = found.value?.status;
-  if (status !== "in_review") {
+  // Owner 2026-12-10: a Bozza with pages is edited in the configurator too.
+  if (status !== "in_review" && !(status === "draft" && found.value?.headRevisionId !== null)) {
     return failure({ code: "STALE_STATUS", message: "The case study is no longer Da approvare.", details: { status } });
   }
   return null;

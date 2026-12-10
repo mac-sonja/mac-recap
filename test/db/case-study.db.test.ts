@@ -1166,11 +1166,16 @@ describe("update_case_fields: year and services of a Da approvare case (Story 4.
 
 describe("rename_case_study: the name of a Da approvare or Approvato case (owner 2026-12-04)", () => {
   /** A committed case walked to `status` through the real transitions (approved through the repository). */
-  async function caseIn(status: "draft" | "in_review" | "approved") {
+  async function caseIn(status: "draft" | "generating" | "in_review" | "approved") {
     const { transition } = await loadCaseStudy();
     const actor = await signedInActor();
     const created = await createCase();
     if (status === "draft") return created;
+    if (status === "generating") {
+      const moved = await transition(created.id, "generate", actor);
+      if (!moved.ok) throw new Error(`setup transition generate failed: ${moved.error.code}`);
+      return created;
+    }
     for (const event of ["generate", "generation_succeeded"]) {
       const moved = await transition(created.id, event, actor);
       if (!moved.ok) throw new Error(`setup transition ${event} failed: ${moved.error.code}`);
@@ -1207,8 +1212,9 @@ describe("rename_case_study: the name of a Da approvare or Approvato case (owner
     expect(await renameEvents(created.id)).toEqual([]);
   });
 
-  it("a draft case → STALE_STATUS; nothing written", async () => {
-    const created = await caseIn("draft");
+  // Owner 2026-12-10: a draft is renamed too (a Bozza with pages, from the configurator).
+  it("a case in elaborazione → STALE_STATUS; nothing written", async () => {
+    const created = await caseIn("generating");
     const before = await rowOf(created.id);
     await expect(pool.query("select public.rename_case_study($1, 'Altro', $2)", [created.id, TEST_ACTOR_ID])).rejects.toMatchObject({
       code: "P0001",
@@ -1229,15 +1235,21 @@ describe("rename_case_study: the name of a Da approvare or Approvato case (owner
     expect((await rowOf(created.id)).name).toBe("x".repeat(120));
   });
 
-  it("through the module: a blank name is INVALID_INPUT and a draft is STALE_STATUS", async () => {
-    const draft = await caseIn("draft");
+  it("through the module: a blank name is INVALID_INPUT and a case in elaborazione is STALE_STATUS", async () => {
+    const generating = await caseIn("generating");
     const { renameCase } = await loadCaseStudy();
     const actor = await signedInActor();
-    const blank = await renameCase(actor, { caseId: draft.id, name: "  " });
+    const blank = await renameCase(actor, { caseId: generating.id, name: "  " });
     expect(blank.ok ? null : blank.error.code).toBe("INVALID_INPUT");
-    const stale = await renameCase(actor, { caseId: draft.id, name: "Altro" });
+    const stale = await renameCase(actor, { caseId: generating.id, name: "Altro" });
     expect(stale.ok ? null : stale.error.code).toBe("STALE_STATUS");
-    expect((await rowOf(draft.id)).name).toBe(draft.name);
+    expect((await rowOf(generating.id)).name).toBe(generating.name);
+  });
+
+  it("a draft is renamed too (owner 2026-12-10)", async () => {
+    const draft = await caseIn("draft");
+    await pool.query("select public.rename_case_study($1, 'Altro', $2)", [draft.id, TEST_ACTOR_ID]);
+    expect((await rowOf(draft.id)).name).toBe("Altro");
   });
 
   it("through the module: a soft-deleted case is NOT_FOUND; nothing written", async () => {

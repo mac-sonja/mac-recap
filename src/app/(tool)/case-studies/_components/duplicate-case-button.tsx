@@ -12,6 +12,8 @@ import { cn } from "@/shared/utils";
 export interface DuplicateCaseButtonProps {
   caseId: string;
   name: string;
+  /** The row's status: an Approvato makes an approved copy, a Bozza a draft one (owner 2026-12-10). */
+  status?: "approved" | "draft";
   /** After the copy is made: its code and name, for the table's confirmation line. */
   onDuplicated: (copy: { code: string; name: string }) => void;
 }
@@ -22,8 +24,9 @@ export interface DuplicateCaseButtonProps {
  * already approved, with its own code, the same pages and copies of the files; the list
  * reloads and the person stays on it. Rendered only for a role that may `create case`. A
  * failure stays in the popup with a retry line; a case no longer approved says so and reloads.
+ * On a Bozza row (owner 2026-12-10) the copy is a Bozza too, with the same pages if it has any.
  */
-export function DuplicateCaseButton({ caseId, name, onDuplicated }: DuplicateCaseButtonProps) {
+export function DuplicateCaseButton({ caseId, name, status = "approved", onDuplicated }: DuplicateCaseButtonProps) {
   const copy = it.caseStudies.duplicate;
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -48,7 +51,7 @@ export function DuplicateCaseButton({ caseId, name, onDuplicated }: DuplicateCas
         onDuplicated({ code: result.value.code, name: result.value.name });
         router.refresh();
       } else if (result.error.code === "CASE_NOT_DUPLICABLE" || result.error.code === "NOT_FOUND") {
-        setFailure(copy.notApproved);
+        setFailure(status === "draft" ? copy.notDraft : copy.notApproved);
         router.refresh();
       } else {
         setFailure(copy.failed);
@@ -74,7 +77,7 @@ export function DuplicateCaseButton({ caseId, name, onDuplicated }: DuplicateCas
         open={open}
         onClose={close}
         title={fill(copy.title, { name })}
-        description={fill(copy.description, { name })}
+        description={fill(status === "draft" ? copy.draftDescription : copy.description, { name })}
         actions={
           <>
             <button type="button" data-autofocus onClick={close} className={SECONDARY_ACTION}>
