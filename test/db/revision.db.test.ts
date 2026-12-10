@@ -109,6 +109,13 @@ async function createCase() {
   return result.value;
 }
 
+/** Moves a draft to In elaborazione: the one status nothing edits, approves or duplicates (owner 2026-12-10). */
+async function toGenerating(caseId: string) {
+  const { transition } = await loadCaseStudy();
+  const moved = await transition(caseId, "generate", await signedInActor());
+  if (!moved.ok) throw new Error(`setup transition generate failed: ${moved.error.code}`);
+}
+
 const createSql = "select * from public.create_working_revision($1, $2, $3, $4, $5, $6)";
 const META = { model: null, fellBack: false, promptVersion: null };
 
@@ -721,9 +728,10 @@ describe("save_revision_doc", () => {
     expect(await savedEvents(caseId)).toHaveLength(1);
   });
 
-  it("refuses a case that is not in_review with CASE_NOT_EDITABLE", async () => {
+  it("refuses a case that is not in_review or draft with CASE_NOT_EDITABLE", async () => {
     const created = await createCase();
     const revision = await createRevision(created.id, 0);
+    await toGenerating(created.id);
     await expect(save(revision.id, 0)).rejects.toMatchObject({ code: "P0001", message: "CASE_NOT_EDITABLE" });
     expect(await revisionRow(revision.id)).toMatchObject({ version: 0, doc: v2() });
   });
@@ -773,6 +781,7 @@ describe("save_revision_doc", () => {
   it("saveRevisionDoc maps CASE_NOT_EDITABLE through the adapter", async () => {
     const created = await createCase();
     const revision = await createRevision(created.id, 0);
+    await toGenerating(created.id);
     const { saveRevisionDoc } = await loadCaseStudy();
     expect(await saveRevisionDoc(await signedInActor(), { caseId: created.id, revisionId: revision.id, doc: edited(), expectedVersion: 0 }, noNewAssets)).toMatchObject({
       ok: false,
@@ -868,9 +877,10 @@ describe("approve_revision (Story 4.8)", () => {
     expect(await events(caseId)).toEqual([]);
   });
 
-  it("refuses a case that is not in_review with CASE_NOT_APPROVABLE", async () => {
+  it("refuses a case that is not in_review or draft with CASE_NOT_APPROVABLE", async () => {
     const created = await createCase();
     const revision = await createRevision(created.id, 0);
+    await toGenerating(created.id);
     const { head_version } = await caseRow(created.id);
     await expect(approve(created.id, revision.id, 0, head_version)).rejects.toMatchObject({ code: "P0001", message: "CASE_NOT_APPROVABLE" });
   });
@@ -892,6 +902,8 @@ describe("approve_revision (Story 4.8)", () => {
     ["CASE_NOT_APPROVABLE", async () => {
       const created = await createCase();
       const revision = await createRevision(created.id, 0);
+      // A draft is approvable now (owner 2026-12-10): In elaborazione is not.
+      await toGenerating(created.id);
       const { head_version } = await caseRow(created.id);
       return { caseId: created.id, revisionId: revision.id, headVersion: head_version as number };
     }],
@@ -1250,10 +1262,11 @@ describe("duplicate_case_study (Duplica, owner 2026-11-30)", () => {
     expect((await pool.query("select status, name from public.case_study where id = $1", [source.id])).rows[0]).toEqual({ status: "approved", name: "Revisions" });
   });
 
-  it("refuses a case that isn't approved, and a file off the copy's prefix, writing nothing", async () => {
-    const draft = await createCase();
+  it("refuses a case that is neither approved nor a draft, and a file off the copy's prefix, writing nothing", async () => {
+    const generating = await createCase();
+    await toGenerating(generating.id);
     const newId = randomUUID();
-    await expect(pool.query(duplicateSql, [draft.id, newId, "[]", TEST_ACTOR_ID])).rejects.toMatchObject({ message: "CASE_NOT_DUPLICABLE" });
+    await expect(pool.query(duplicateSql, [generating.id, newId, "[]", TEST_ACTOR_ID])).rejects.toMatchObject({ message: "CASE_NOT_DUPLICABLE" });
     const { source, assetId } = await approvedWithFile();
     const to = randomUUID();
     await expect(
@@ -1262,3 +1275,80 @@ describe("duplicate_case_study (Duplica, owner 2026-11-30)", () => {
     expect((await pool.query("select id from public.case_study where id = $1", [newId])).rows).toEqual([]);
   });
 });
+
+describe("a Bozza with pages (owner 2026-12-10)", () => {
+  const forkSql = "select public.fork_head($1, $2, $3) as result";
+  const saveSql = "select * from public.save_revision_doc($1, $2, $3, $4)";
+  const approveSql = "select * from public.approve_revision($1, $2, $3, $4, $5)";
+  const duplicateSql = "select public.duplicate_case_study($1, $2, $3, $4) as id";
+
+  /** An approved case brought back to Bozza: its head is still its approved revision. */
+  async function backToDraft() {
+    const created = await createCase();
+    const revision = await createRevision(created.id, 0);
+    const { transition } = await loadCaseStudy();
+    const actor = await signedInActor();
+    for (const event of ["generate", "generation_succeeded"] as const) {
+      const moved = await transition(created.id, event, actor);
+      if (!moved.ok) throw new Error(`setup transition ${event} failed: ${moved.error.code}`);
+    }
+    const { head_version } = await caseRow(created.id);
+    await pool.query(approveSql, [created.id, revision.id, 0, head_version, TEST_ACTOR_ID]);
+    const moved = await transition(created.id, "back_to_draft", actor);
+    if (!moved.ok) throw new Error(`setup back_to_draft failed: ${moved.error.code}`);
+    return { caseId: created.id, approvedId: revision.id, headVersion: head_version as number };
+  }
+
+  const state = async (caseId: string) =>
+    (await pool.query("select status, head_revision_id, approved_revision_id, head_version from public.case_study where id = $1", [caseId])).rows[0];
+  const statusOf = async (id: string) => (await pool.query("select status from public.revision where id = $1", [id])).rows[0].status as string;
+
+  it("back_to_draft changes only the status: head and approved revision stay", async () => {
+    const { caseId, approvedId, headVersion } = await backToDraft();
+    expect(await state(caseId)).toEqual({ status: "draft", head_revision_id: approvedId, approved_revision_id: approvedId, head_version: headVersion });
+    expect(await statusOf(approvedId)).toBe("approved");
+  });
+
+  it("Approva on the unedited draft takes it back to approved on the same revision", async () => {
+    const { caseId, approvedId, headVersion } = await backToDraft();
+    await pool.query(approveSql, [caseId, approvedId, 0, headVersion, TEST_ACTOR_ID]);
+    expect(await state(caseId)).toEqual({ status: "approved", head_revision_id: approvedId, approved_revision_id: approvedId, head_version: headVersion });
+    expect(await statusOf(approvedId)).toBe("approved");
+    const { rows } = await pool.query("select data from public.case_event where case_id = $1 and type = 'transition' order by at desc limit 1", [caseId]);
+    expect(rows[0].data).toEqual({ event: "approve", from: "draft", to: "approved" });
+  });
+
+  it("the first edit forks, saves land on the copy, and Approva makes it the approved revision (the old one superseded)", async () => {
+    const { caseId, approvedId, headVersion } = await backToDraft();
+    const forked = (await pool.query(forkSql, [caseId, headVersion, TEST_ACTOR_ID])).rows[0].result as { revision: { id: string }; headVersion: number };
+    const copyId = forked.revision.id;
+    await expect(pool.query(saveSql, [approvedId, JSON.stringify(v2()), 0, TEST_ACTOR_ID])).rejects.toMatchObject({ message: "STALE_HEAD" });
+    const saved = (await pool.query(saveSql, [copyId, JSON.stringify(v2()), 0, TEST_ACTOR_ID])).rows[0];
+    expect(saved.version).toBe(1);
+    await pool.query(approveSql, [caseId, copyId, 1, forked.headVersion, TEST_ACTOR_ID]);
+    expect(await state(caseId)).toEqual({ status: "approved", head_revision_id: copyId, approved_revision_id: copyId, head_version: forked.headVersion });
+    expect(await statusOf(copyId)).toBe("approved");
+    expect(await statusOf(approvedId)).toBe("superseded");
+  });
+
+  it("Duplica copies a draft as a draft: its head as the copy's working head, no approved revision", async () => {
+    const { caseId } = await backToDraft();
+    const newId = randomUUID();
+    await pool.query(duplicateSql, [caseId, newId, "[]", TEST_ACTOR_ID]);
+    const copy = await state(newId);
+    expect(copy).toMatchObject({ status: "draft", approved_revision_id: null, head_version: 1 });
+    expect(copy.head_revision_id).not.toBeNull();
+    expect(await statusOf(copy.head_revision_id)).toBe("working");
+    // The copy opens in the configurator and is approved with Approva, as Da approvare.
+    await pool.query(approveSql, [newId, copy.head_revision_id, 0, 1, TEST_ACTOR_ID]);
+    expect(await state(newId)).toMatchObject({ status: "approved", approved_revision_id: copy.head_revision_id });
+  });
+
+  it("Duplica copies a draft with no pages as a draft with no revision", async () => {
+    const draft = await createCase();
+    const newId = randomUUID();
+    await pool.query(duplicateSql, [draft.id, newId, "[]", TEST_ACTOR_ID]);
+    expect(await state(newId)).toEqual({ status: "draft", head_revision_id: null, approved_revision_id: null, head_version: 0 });
+  });
+});
+

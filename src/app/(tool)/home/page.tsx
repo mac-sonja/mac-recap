@@ -172,10 +172,12 @@ export default async function HomePage() {
     throw new Error(`Case studies could not be listed: ${listed.error.code}`);
   const canEdit = can(actor, "edit");
   // A log that can't be read leaves the rest of the Dashboard working: Attività says so.
+  // Owner 2026-12-10: a Bozza with pages opens in the configurator.
+  const withPages = new Set(listed.value.filter((c) => c.headRevisionId !== null).map((c) => c.id));
   const lines = activity.ok
     ? activityLines(activity.value).map((line) => ({
         ...line,
-        href: caseHref(line.caseId, line.caseStatus, canEdit),
+        href: caseHref(line.caseId, line.caseStatus, canEdit, withPages.has(line.caseId)),
       }))
     : null;
 
@@ -188,7 +190,7 @@ export default async function HomePage() {
       status: c.status,
       updatedAt: c.updatedAt,
       inReviewSince: c.inReviewSince ?? null,
-      href: caseHref(c.id, c.status, canEdit),
+      href: caseHref(c.id, c.status, canEdit, c.headRevisionId !== null),
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 

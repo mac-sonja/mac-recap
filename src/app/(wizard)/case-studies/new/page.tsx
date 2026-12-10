@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { DeleteCaseButton } from "@/app/(tool)/case-studies/_components/delete-case-button";
-import { wizardHref } from "@/app/_lib/routes";
+import { configuratorHref, wizardHref } from "@/app/_lib/routes";
 import { requireSurface } from "@/app/_lib/surface";
 import { authorize, can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
@@ -83,6 +83,8 @@ export default async function NewCaseStudyPage({ searchParams }: NewCaseStudyPag
   }
   // The wizard edits drafts otherwise only; any other status goes back to Case studies.
   if (status !== "draft") redirect("/case-studies");
+  // Owner 2026-12-10: a draft that already has pages is worked on in the configurator, never regenerated.
+  if (found.value.headRevisionId !== null && can(shell.actor, "edit")) redirect(configuratorHref(id));
   // **Elimina bozza** bottom left of every step, opposite Avanti (owner, 2026-10-22), for a role that may delete drafts.
   const deleteDraft = can(shell.actor, "delete case", { status: "draft" }) ? (
     <DeleteCaseButton caseId={id} name={name} status="draft" variant="bar" />

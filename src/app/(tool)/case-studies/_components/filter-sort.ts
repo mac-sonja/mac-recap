@@ -14,6 +14,8 @@ export interface CaseStudyRow {
   clientCode: string;
   year: number;
   status: CaseStatus;
+  /** A Bozza that already has pages (owner 2026-12-10): it opens in the configurator, not the wizard. */
+  hasPages?: boolean;
   /** Its Servizi, in display order; empty until Dettagli (the cell stays empty). */
   businessLines: readonly BusinessLine[];
   /** ISO timestamp, used for sorting. */

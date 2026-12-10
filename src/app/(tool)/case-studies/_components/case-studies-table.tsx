@@ -410,7 +410,7 @@ export function CaseStudiesTable({
             </thead>
             <tbody>
               {visible.map((row) => {
-                const href = caseHref(row.id, row.status, canEdit);
+                const href = caseHref(row.id, row.status, canEdit, row.hasPages === true);
                 return (
                   <tr
                     key={row.id}
@@ -457,6 +457,12 @@ export function CaseStudiesTable({
                       )}
                     </td>
                     <td className="px-4 py-2">
+                      {/* Owner 2026-12-10: a Bozza can be duplicated too; the copy is a Bozza. */}
+                      {row.status === "draft" && canCreate && (
+                        <div className="flex items-center gap-2">
+                          <DuplicateCaseButton caseId={row.id} name={row.name} status="draft" onDuplicated={setDuplicated} />
+                        </div>
+                      )}
                       {row.status === "approved" && (
                         <div className="flex items-center gap-2">
                           {/* Owner 2026-11-30: Duplica, left of Scarica, with `create case`. */}

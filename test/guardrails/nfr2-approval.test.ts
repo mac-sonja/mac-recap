@@ -112,12 +112,19 @@ describe("NFR2 guardrail: no path from Approvato back to Da approvare, and to Bo
 
   it("only the status-transition functions write case_study.status, and they leave approved only as a soft delete", () => {
     // Every write of `status` on case_study is behind the transition flag (the status guard
-    // refuses any other), and the flag is set only by the generic transition and approval.
+    // refuses any other), and the flag is set only by the generic transition and approval
+    // (owner 2026-12-10: approval redefined to approve a Bozza with pages too).
     const setters = migrations().filter((rel) => /set_config\('mac_recap\.status_transition', 'on'/.test(read(rel)));
-    expect(setters.sort()).toEqual(["supabase/migrations/20261012120000_case_study_transition.sql", "supabase/migrations/20261103120000_case_study_approve.sql"]);
-    const approve = read("supabase/migrations/20261103120000_case_study_approve.sql");
-    expect(approve).toMatch(/set status = 'approved'/);
-    expect(approve).not.toMatch(/set status = '(?:draft|in_review|generating)'/);
+    expect(setters.sort()).toEqual([
+      "supabase/migrations/20261012120000_case_study_transition.sql",
+      "supabase/migrations/20261103120000_case_study_approve.sql",
+      "supabase/migrations/20261210140000_case_study_draft_with_pages.sql",
+    ]);
+    for (const rel of ["supabase/migrations/20261103120000_case_study_approve.sql", "supabase/migrations/20261210140000_case_study_draft_with_pages.sql"]) {
+      const approve = read(rel);
+      expect(approve).toMatch(/set status = 'approved'/);
+      expect(approve).not.toMatch(/set status = '(?:draft|in_review|generating)'/);
+    }
   });
 
   it("the module's API has no transition, fork, update or discard that goes back", async () => {

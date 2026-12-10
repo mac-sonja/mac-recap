@@ -469,10 +469,28 @@ describe("ConfiguratorPage", () => {
     expect(html).toContain("Web design");
   });
 
-  it.each(["draft", "generating"] as const)("returns to Case studies for a case in %s", async (status) => {
-    get.mockResolvedValue(ok({ ...inReview, status }));
+  it.each(["draft", "generating"] as const)("returns to Case studies for a case in %s with no pages", async (status) => {
+    get.mockResolvedValue(ok({ ...inReview, status, headRevisionId: null }));
     await expect(render()).rejects.toThrow("REDIRECT /case-studies");
     expect(getEditableRevision).not.toHaveBeenCalled();
+  });
+
+  it("opens a Bozza brought back from Approvato editable, with Approva and no banner (owner 2026-12-10)", async () => {
+    get.mockResolvedValue(ok({ ...inReview, status: "draft", approvedRevisionId: revision.id }));
+    getEditableRevision.mockResolvedValue(ok({ ...revision, status: "approved" }));
+    const html = await render();
+    expect(html).toContain('data-status="draft"');
+    expect(html).toContain('data-editable="true"');
+    expect(html).not.toContain(dict.configurator.approvedEdit.banner);
+    expect(html).toContain(`>${dict.configurator.approve}</button>`);
+  });
+
+  it("opens a Bozza with a working head (a copy of one) editable, with Approva (owner 2026-12-10)", async () => {
+    get.mockResolvedValue(ok({ ...inReview, status: "draft" }));
+    const html = await render();
+    expect(html).toContain('data-status="draft"');
+    expect(html).toContain('data-editable="true"');
+    expect(html).toContain(`>${dict.configurator.approve}</button>`);
   });
 
   it("offers Scarta case for a Da approvare case only, never on an approved one (owner 2026-11-30, relabelled 2026-12-02)", async () => {

@@ -120,7 +120,9 @@ describe("CaseStudiesTable", () => {
     expect(cells[2].textContent).toBe("Acme");
     expect(cells[3].textContent).toBe("2026");
     expect(cells[4].textContent).toBe(dict.status.draft);
-    expect(cells[5].textContent).toBe(""); // Duplica, Scarica: a draft has neither
+    // Owner 2026-12-10: a draft has Duplica (an icon, no text) and no Scarica.
+    expect(cells[5].querySelector('[aria-label^="Scarica"]')).toBeNull();
+    expect(cells[5].querySelector(`[aria-label="${fill(dict.caseStudies.duplicate.button, { name: "Alfa" })}"]`)).not.toBeNull();
     expect(cells[6].querySelector("time")?.getAttribute("dateTime")).toBe("2026-10-12T10:00:00+00:00");
     expect(cells[6].textContent).toBe("12 ott, 12:00");
     // Servizi is hidden (owner, 2026-11-10): no cell shows the business line.
@@ -400,14 +402,19 @@ describe("CaseStudiesTable", () => {
     expect(screen.queryByRole("button", { name: /^Duplica / })).toBeNull();
     unmount();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    const buttons = screen.getAllByRole("button", { name: /^Duplica / });
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([fill(dict.caseStudies.duplicate.button, { name: "Zeta" })]);
+    // Owner 2026-12-10: draft rows have Duplica too (Alfa, newest first); Zeta is the approved one.
+    const buttons = screen.getAllByRole("button", { name: /^Duplica / }).filter((b) => b.getAttribute("aria-label") === fill(dict.caseStudies.duplicate.button, { name: "Zeta" }));
+    expect(screen.getAllByRole("button", { name: /^Duplica / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      fill(dict.caseStudies.duplicate.button, { name: "Alfa" }),
+      fill(dict.caseStudies.duplicate.button, { name: "Zeta" }),
+    ]);
     const cell = buttons[0]!.parentElement!;
     expect(cell.firstElementChild).toBe(buttons[0]);
     await user.click(buttons[0]!);
     expect(push).not.toHaveBeenCalled();
     expect(duplicate).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: dict.caseStudies.duplicate.confirm, hidden: true }));
+    // Only the open dialog's confirm is visible; the draft row's closed dialog has its own.
+    await user.click(screen.getByRole("button", { name: dict.caseStudies.duplicate.confirm }));
     expect(duplicate).toHaveBeenCalledExactlyOnceWith({ caseId: "aaaaaaaa-0000-4000-8000-000000000001" });
     expect(refresh).toHaveBeenCalled();
     expect(await screen.findByText(fill(dict.caseStudies.duplicate.done, { name: "Copia di Zeta", code: "ZET-2026-02" }))).toBeTruthy();
@@ -699,5 +706,26 @@ describe("the Approvato badge's status menu (owner, 2026-12-10)", () => {
     unmount();
     render(<CaseStudiesTable rows={rows} canCreate={false} />);
     expect(screen.queryByRole("button", { name: label })).toBeNull();
+  });
+});
+
+describe("a Bozza with pages (owner, 2026-12-10)", () => {
+  it("opens the configurator, with edit; a Bozza without pages opens the wizard", () => {
+    const withPages = rows.map((r) => (r.status === "draft" ? { ...r, hasPages: true } : r));
+    const { unmount } = render(<CaseStudiesTable rows={withPages} canCreate canEdit />);
+    fireEvent.click(screen.getByText("Alfa").closest("tr")!.querySelectorAll("td")[2]!);
+    expect(push).toHaveBeenCalledWith(`/case-studies/${DRAFT_ID}/configurator`);
+    unmount();
+    push.mockReset();
+    render(<CaseStudiesTable rows={rows} canCreate canEdit />);
+    fireEvent.click(screen.getByText("Alfa").closest("tr")!.querySelectorAll("td")[2]!);
+    expect(push).toHaveBeenCalledWith(`/case-studies/new?caseId=${DRAFT_ID}`);
+  });
+
+  it("duplicates a Bozza with the draft wording", async () => {
+    const user = userEvent.setup();
+    render(<CaseStudiesTable rows={rows} canCreate />);
+    await user.click(screen.getByRole("button", { name: fill(dict.caseStudies.duplicate.button, { name: "Alfa" }) }));
+    expect(screen.getByText(fill(dict.caseStudies.duplicate.draftDescription, { name: "Alfa" }))).toBeTruthy();
   });
 });

@@ -1358,7 +1358,8 @@ export function Configurator({
         ...subjectKey(approvalSubject),
         revisionId: own.revisionId() ?? ownRevision.id,
         expectedRevisionVersion: own.version(),
-        expectedHeadVersion: ownHeadVersion,
+        // A Bozza brought back from Approvato may have forked on its first edit (owner 2026-12-10): the fork's head version.
+        expectedHeadVersion: own.headVersion() ?? ownHeadVersion,
         // 0 (not measured) counts as not cleared.
         overflow: Object.fromEntries(FORMAT_IDS.map((id) => [id, overflowReport[id] !== null])),
       });
