@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CaseStatus } from "@/modules/access";
 import { it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
@@ -14,8 +15,11 @@ const TONE: Readonly<Record<CaseStatus, string>> = {
   approved: "bg-status-approved-tint text-status-approved-foreground before:bg-status-approved",
 };
 
-/** A case status: a tinted pill with a leading dot and its Italian label (IR-OP8). */
-export function StatusBadge({ status, className }: { status: CaseStatus; className?: string }) {
+/**
+ * A case status: a tinted pill with a leading dot and its Italian label (IR-OP8). `trailing`
+ * goes after the label (the status menu's chevron).
+ */
+export function StatusBadge({ status, className, trailing }: { status: CaseStatus; className?: string; trailing?: ReactNode }) {
   return (
     <span
       data-status={status}
@@ -26,6 +30,7 @@ export function StatusBadge({ status, className }: { status: CaseStatus; classNa
       )}
     >
       {it.status[status]}
+      {trailing}
     </span>
   );
 }

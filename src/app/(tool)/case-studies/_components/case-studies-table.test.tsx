@@ -10,7 +10,7 @@ const push = vi.fn();
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
 const duplicate = vi.fn();
-vi.mock("@/app/(tool)/case-studies/actions", () => ({ deleteCaseStudy: vi.fn(), duplicateCaseStudy: (input: unknown) => duplicate(input) }));
+vi.mock("@/app/(tool)/case-studies/actions", () => ({ deleteCaseStudy: vi.fn(), duplicateCaseStudy: (input: unknown) => duplicate(input), moveCaseToDraft: vi.fn() }));
 const requestCaseExport = vi.fn();
 vi.mock("@/app/(tool)/case-studies/export-actions", () => ({
   requestCaseExport: (input: unknown) => requestCaseExport(input),
@@ -687,5 +687,17 @@ describe("picking cases for a collection from the table", () => {
     await user.click(screen.getByRole("button", { name: dict.library.select.clear }));
     expect((tick() as HTMLInputElement).checked).toBe(false);
     expect(screen.queryByText(dict.library.select.countOne)).toBeNull();
+  });
+});
+
+describe("the Approvato badge's status menu (owner, 2026-12-10)", () => {
+  it("is a menu button on Approvato rows with canChangeStatus, a plain badge otherwise", () => {
+    const { unmount } = render(<CaseStudiesTable rows={rows} canCreate={false} canChangeStatus />);
+    const label = fill(dict.caseStudies.statusMenu.label, { name: "Zeta" });
+    expect(screen.getByRole("button", { name: label }).getAttribute("aria-haspopup")).toBe("menu");
+    expect(screen.getAllByRole("button", { name: /^Cambia lo stato di / })).toHaveLength(rows.filter((r) => r.status === "approved").length);
+    unmount();
+    render(<CaseStudiesTable rows={rows} canCreate={false} />);
+    expect(screen.queryByRole("button", { name: label })).toBeNull();
   });
 });

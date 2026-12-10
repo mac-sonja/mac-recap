@@ -11,6 +11,7 @@ import * as material from "@/modules/material";
 import { CASE_TEMPLATE } from "@/modules/rendering";
 import { it } from "@/shared/i18n/it";
 import { boundValuesOf, clientMediaFiles, clientMediaOf, clientRenderAssetsOf, editableFieldsOf, imagePoolOf, pagesOfDocument, renderAssetsOf, starterPagesOf } from "../../../_lib/configurator-data";
+import { CaseStatusMenu } from "@/app/(tool)/case-studies/_components/case-status-menu";
 import { DeleteCaseButton } from "@/app/(tool)/case-studies/_components/delete-case-button";
 import { Configurator } from "../../../_components/configurator/configurator";
 import { generatedTextsOf } from "../../../_components/configurator/default-pages";
@@ -145,6 +146,8 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
       onRename={can(shell.actor, "fill details") ? renameCase : undefined}
       // Owner 2026-11-30: Esporta on an approved case (the configurator shows it while no copy is pending).
       exportCase={current.status === "approved" && current.approvedRevisionId !== null ? { caseId: can(shell.actor, "export", { status: "approved" }) ? id : null, name: current.name } : undefined}
+      // Owner 2026-12-10: an Approvato case goes back to Bozza from its badge (only the status changes).
+      statusAction={current.status === "approved" && can(shell.actor, "approve") ? <CaseStatusMenu caseId={id} name={current.name} after="list" /> : undefined}
       // Owner 2026-11-30: a Da approvare case can be deleted from here (owner/designer and admin, as `edit`).
       deleteAction={current.status === "in_review" ? <DeleteCaseButton caseId={id} name={current.name} status="in_review" className="h-7 px-3 text-[12.5px]" /> : undefined}
       back={{ href: "/case-studies", label: it.configurator.back }}

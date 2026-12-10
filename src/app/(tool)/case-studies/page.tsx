@@ -89,6 +89,7 @@ export default async function CaseStudiesPage({
         rows={rows}
         canCreate={can(actor, "create case")}
         canEdit={can(actor, "edit")}
+        canChangeStatus={can(actor, "approve")}
         showCreate={can(actor, "create case")}
         initialQuery={initialQuery}
         initialStatus={initialStatus}

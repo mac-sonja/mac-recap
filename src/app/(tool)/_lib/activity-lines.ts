@@ -7,7 +7,8 @@ export type ActivityKind =
   | "generate"
   | "generated"
   | "generationFailed"
-  | "approved";
+  | "approved"
+  | "backToDraft";
 
 export interface ActivityLine {
   /** The newest event's id: a stable key. */
@@ -28,6 +29,7 @@ const TRANSITION_KINDS: Readonly<Record<string, ActivityKind>> = {
   generation_succeeded: "generated",
   generation_failed: "generationFailed",
   approve: "approved",
+  back_to_draft: "backToDraft",
 };
 
 function kindOf(event: CaseActivity): ActivityKind | null {

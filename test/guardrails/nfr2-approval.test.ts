@@ -84,15 +84,24 @@ describe("NFR2 guardrail: approval happens only through a person's call to appro
   });
 });
 
-// Story 4.9: Approvato is terminal. Editing an approved case forks, updates or discards a
-// copy; none of it, nor anything else, moves the case back to Da approvare or Bozza.
-describe("NFR2 guardrail: no path from Approvato back to Da approvare or Bozza (Story 4.9)", () => {
+// Story 4.9: editing an approved case forks, updates or discards a copy; none of it moves the
+// case back to Da approvare or Bozza. Owner 2026-12-10 amends it with one way out: a person's
+// **Riporta in bozza** (`back_to_draft`, Approvato → Bozza, status only), from one server action
+// that takes the actor from the session and checks `approve`. Never to Da approvare, never for an intro.
+describe("NFR2 guardrail: no path from Approvato back to Da approvare, and to Bozza only by a person (Story 4.9, owner 2026-12-10)", () => {
   const migrations = () => files("supabase/migrations", /\.sql$/);
 
-  it("the transition table has no edge out of approved", async () => {
+  it("the transition table's only edge out of approved is back_to_draft, to draft", async () => {
     const { TRANSITIONS, TRANSITION_EVENTS, nextStatus } = await import("@/modules/case-study/domain/transition");
-    expect(Object.values(TRANSITIONS).filter((edge) => edge.from === "approved")).toEqual([]);
-    for (const event of TRANSITION_EVENTS) expect(nextStatus("approved", event).ok).toBe(false);
+    expect(Object.entries(TRANSITIONS).filter(([, edge]) => edge.from === "approved")).toEqual([["back_to_draft", { from: "approved", to: "draft" }]]);
+    for (const event of TRANSITION_EVENTS) expect(nextStatus("approved", event).ok).toBe(event === "back_to_draft");
+  });
+
+  it("only the case list's server action sends a case back to draft, with the session's actor and approve", () => {
+    const callers = sources().filter((rel) => /["'`]back_to_draft["'`]/.test(read(rel)) && !rel.endsWith("domain/transition.ts") && !rel.endsWith("_lib/activity-lines.ts"));
+    expect(callers.sort()).toEqual(["src/app/(tool)/case-studies/actions.ts", "src/modules/case-study/application/client-intro.ts"]);
+    const action = read("src/app/(tool)/case-studies/actions.ts");
+    expect(action).toMatch(/const actor = await getActor\(\);[\s\S]*authorize\(actor\.value, "approve"\)[\s\S]*caseStudy\.transition\(caseId, "back_to_draft", actor\.value\)/);
   });
 
   it("the edit-approved migration never changes a case's status", () => {

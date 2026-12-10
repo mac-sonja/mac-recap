@@ -14,7 +14,6 @@ import { ClientsTable } from "./_components/clients-table";
 import type { ClientRow } from "./_components/filter-sort";
 import { clientLimits } from "./_lib/client-limits";
 import { CLIENTS_SURFACE, clientsAccess } from "./_lib/clients-surface";
-import { CLIENT_INTRO_ENABLED } from "@/shared/features";
 
 /** AI writing runs in the background of this page's actions (AD-10 amended): up to 300 s. */
 export const maxDuration = 300;
@@ -29,9 +28,8 @@ export interface ClientsPageProps {
  * account/sales/social), which gets a read-only list: only the clients with an approved
  * case, counted by approved cases, without the profile's status. Every client with its
  * non-deleted case count loads once; search and sort run in the browser. **Aggiungi
- * cliente** exists only with `manage clients`. A card with approved cases offers
- * **Scarica** (the client pack, Story 5.9a; its dialog notes when the client's intro isn't
- * approved).
+ * cliente** exists only with `manage clients`. The cards have no **Scarica** (owner,
+ * 2026-12-10): the client pack is downloaded from the client's page.
  * A failed load throws into Next's error boundary: no partial table. With
  * `?nuovo=1` and `manage clients`, the add panel (**Nuovo cliente**) opens over the list.
  * With `manage collections` (owner 2026-12-01), the cards of clients with an approved case get a
@@ -53,7 +51,7 @@ export default async function ClientsPage({ searchParams }: ClientsPageProps = {
   const listed = await caseStudy.listClientSummaries();
   if (!listed.ok) throw new Error(`Clients could not be listed: ${listed.error.code}`);
 
-  // Approved cases per client: the card's Scarica (the client pack) and, read-only, which clients show.
+  // Approved cases per client: read-only, which clients show and their counts.
   const approved = new Map<string, number>();
   let listedCases: caseStudy.ListedCaseStudy[] | undefined;
   if (caseScope !== null) {
@@ -66,22 +64,6 @@ export default async function ClientsPage({ searchParams }: ClientsPageProps = {
     }
   }
 
-  // Story 5.9a: whether each pack's intro is approved (the dialog's note), read only for cards with Scarica.
-  // A failed read leaves it unknown (null): the card keeps Scarica, the dialog claims nothing.
-  const introApproved = new Map<string, boolean | null>();
-  // The client intro is set aside: unknown (null), so the dialog claims no intro and adds no note.
-  await Promise.all(
-    [...(CLIENT_INTRO_ENABLED ? approved.keys() : [])].map(async (clientId) => {
-      const intro = await caseStudy.getClientIntro(clientId);
-      if (!intro.ok) {
-        log.warn(`client intro not read for the pack: ${intro.error.code}`, { clientId });
-        introApproved.set(clientId, null);
-        return;
-      }
-      introApproved.set(clientId, intro.value !== null && intro.value.approvedRevisionId !== null);
-    }),
-  );
-
   // Read-only: only clients with an approved case, counted by approved cases (no draft counts).
   const summaries = readOnly ? listed.value.filter(({ id }) => approved.has(id)) : listed.value;
   const rows: ClientRow[] = summaries.map(({ id, code, name, caseCount, complete, logoUrl }) => ({
@@ -90,7 +72,6 @@ export default async function ClientsPage({ searchParams }: ClientsPageProps = {
     name,
     caseCount: readOnly ? (approved.get(id) ?? 0) : caseCount,
     approvedCount: approved.get(id) ?? 0,
-    introApproved: introApproved.get(id) ?? null,
     complete,
     logoUrl,
   }));

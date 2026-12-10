@@ -8,6 +8,7 @@ import { PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_co
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { DownloadButton } from "@/app/_components/download-button";
 import { StatusBadge } from "@/app/_components/status-badge";
+import { CaseStatusMenu } from "./case-status-menu";
 import type { TagOptions } from "@/app/(tool)/collections/_components/collection-fields";
 import { CreateCollectionDialog } from "@/app/(tool)/collections/_components/create-collection-dialog";
 import { casesOfIds, type CreateCandidate } from "@/app/(tool)/collections/_components/create-steps";
@@ -40,6 +41,11 @@ export interface CaseStudiesTableProps {
    * rows show **Modifica** to it (an Approvato row itself opens its detail page for every role).
    */
   canEdit?: boolean;
+  /**
+   * Policy decision (`approve`): the Approvato badge opens a menu that takes the case back to
+   * Bozza (owner, 2026-12-10). Without it the badge is plain.
+   */
+  canChangeStatus?: boolean;
   /** The empty-state line; defaults to the Case history page's. */
   emptyMessage?: string;
   /** Where the empty state's call to action goes; defaults to the wizard's step 0. */
@@ -177,6 +183,7 @@ export function CaseStudiesTable({
   rows,
   canCreate,
   canEdit = false,
+  canChangeStatus = false,
   emptyMessage = it.caseStudies.empty,
   newHref = "/case-studies/new",
   emptyAction = it.caseStudies.emptyAction,
@@ -441,8 +448,13 @@ export function CaseStudiesTable({
                     </td>
                     <td className="px-4 py-3.5 text-foreground">{row.clientName}</td>
                     <td className="px-4 py-3.5 text-foreground-muted tabular-nums">{row.year}</td>
-                    <td className="whitespace-nowrap px-4 py-3.5">
-                      <StatusBadge status={row.status} />
+                    {/* No nowrap here: the badge keeps its own, and the status menu's dialog wraps. */}
+                    <td className="px-4 py-3.5">
+                      {canChangeStatus && row.status === "approved" ? (
+                        <CaseStatusMenu caseId={row.id} name={row.name} />
+                      ) : (
+                        <StatusBadge status={row.status} />
+                      )}
                     </td>
                     <td className="px-4 py-2">
                       {row.status === "approved" && (

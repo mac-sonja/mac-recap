@@ -97,65 +97,13 @@ describe("ClientsPage", () => {
     expect(html).not.toMatch(new RegExp(`>${LUMEN.id}<`));
   });
 
-  it("offers Scarica (the client pack) only on cards with an approved case", async () => {
+  it("puts no Scarica on the cards and reads no intro (owner, 2026-12-10: the client's page has it)", async () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     listClientSummaries.mockResolvedValue(ok([ACME, LUMEN]));
-    list.mockResolvedValue(
-      ok([
-        { status: "approved", client: { id: LUMEN.id } },
-        { status: "draft", client: { id: LUMEN.id } },
-        { status: "draft", client: { id: ACME.id } },
-      ]),
-    );
-    const html = await renderPage();
-    expect(html.match(/aria-label="Scarica il pack di [^"]+"/g)).toEqual([`aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`]);
-    // Story 5.9a: the intro is read only for cards with Scarica (the dialog's note).
-    expect(getClientIntro).toHaveBeenCalledExactlyOnceWith(LUMEN.id);
-  });
-
-  it("with the client intro set aside: reads no intro, and the pack's dialog has the cases only and no note", async () => {
-    features.CLIENT_INTRO_ENABLED = false;
-    requireSurface.mockResolvedValue(shell("owner_designer"));
-    listClientSummaries.mockResolvedValue(ok([LUMEN]));
     list.mockResolvedValue(ok([{ status: "approved", client: { id: LUMEN.id } }]));
     const html = await renderPage();
+    expect(html).not.toMatch(/aria-label="Scarica il pack di [^"]+"/);
     expect(getClientIntro).not.toHaveBeenCalled();
-    expect(html).toContain(`aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`);
-    expect(html).toContain(dict.download.packDescriptionNoIntroOne);
-    expect(html).not.toContain(dict.download.packIntroNote);
-  });
-
-  describe("the pack's dialog (Story 5.9a)", () => {
-    const withPack = () => {
-      requireSurface.mockResolvedValue(shell("owner_designer"));
-      listClientSummaries.mockResolvedValue(ok([LUMEN]));
-      list.mockResolvedValue(ok([{ status: "approved", client: { id: LUMEN.id } }]));
-    };
-
-    it("with an approved intro: Intro e… and no note", async () => {
-      withPack();
-      getClientIntro.mockResolvedValue(ok({ approvedRevisionId: "eeeeeeee-0000-4000-8000-000000000001" }));
-      const html = await renderPage();
-      expect(html).toContain(dict.download.packDescriptionOne);
-      expect(html).not.toContain(dict.download.packIntroNote);
-    });
-
-    it("with an intro that isn't approved: the note", async () => {
-      withPack();
-      getClientIntro.mockResolvedValue(ok({ approvedRevisionId: null }));
-      const html = await renderPage();
-      expect(html).toContain(dict.download.packIntroNote);
-      expect(html).toContain(dict.download.packDescriptionNoIntroOne);
-    });
-
-    it("when the intro can't be read: Scarica stays, the dialog claims nothing", async () => {
-      withPack();
-      getClientIntro.mockResolvedValue(err({ code: "CLIENT_INTRO_LOOKUP_FAILED", message: "down" }));
-      const html = await renderPage();
-      expect(html).toContain(`aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`);
-      expect(html).not.toContain(dict.download.packIntroNote);
-      expect(html).not.toContain(dict.download.packDescriptionOne);
-    });
   });
 
   describe("picking clients for a collection (owner 2026-12-01)", () => {
@@ -285,7 +233,7 @@ describe("ClientsPage", () => {
       );
     };
 
-    it("lists only the clients with an approved case, counted by approved cases, each with Scarica", async () => {
+    it("lists only the clients with an approved case, counted by approved cases, without Scarica", async () => {
       account();
       const html = await renderPage();
       // Approved cases only: for the cards, and for picking clients for a collection.
@@ -295,7 +243,7 @@ describe("ClientsPage", () => {
       expect(html).not.toContain(ACME.id);
       expect(html).toMatch(new RegExp(`<span class="[^"]*tabular-nums[^"]*">${fill(dict.clients.caseCount, { n: 2 })}</span>`));
       expect(html).not.toContain(fill(dict.clients.caseCount, { n: 5 }));
-      expect(html).toContain(`aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`);
+      expect(html).not.toContain(`aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`);
       expect(html).not.toContain(dict.clients.incomplete);
       expect(html).not.toContain(dict.clients.complete);
       expect(html).not.toContain(dict.clients.add);
