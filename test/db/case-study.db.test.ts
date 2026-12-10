@@ -1943,17 +1943,14 @@ describe("client info (Story 2.14, AD-22)", () => {
     expect(rows.map((r) => r.column_name)).toEqual(["client_id", "created_at", "created_by", "id", "mime_type", "path", "size_bytes"]);
   });
 
-  it.each([["description", 400]])("accepts a %s of %i characters (emoji = 1) and refuses one more", async (column, max) => {
+  it("accepts a description of any length and refuses a blank one (20261210120000)", async () => {
     const client = await createTestClient(pool, TEST_ACTOR_ID);
-    const { rows } = await inRolledBackTx(`update public.client set ${column} = $2 where id = $1 returning char_length(${column}) as n`, [
+    const { rows } = await inRolledBackTx("update public.client set description = $2 where id = $1 returning char_length(description) as n", [
       client.id,
-      "😀".repeat(max),
+      "😀".repeat(5000),
     ]);
-    expect(rows).toEqual([{ n: max }]);
-    await expect(
-      inRolledBackTx(`update public.client set ${column} = $2 where id = $1`, [client.id, "x".repeat(max + 1)]),
-    ).rejects.toMatchObject({ code: "23514" });
-    await expect(inRolledBackTx(`update public.client set ${column} = '   ' where id = $1`, [client.id])).rejects.toMatchObject({
+    expect(rows).toEqual([{ n: 5000 }]);
+    await expect(inRolledBackTx("update public.client set description = '   ' where id = $1", [client.id])).rejects.toMatchObject({
       code: "23514",
     });
   });
