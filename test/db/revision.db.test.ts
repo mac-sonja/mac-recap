@@ -902,6 +902,8 @@ describe("approve_revision (Story 4.8)", () => {
     ["CASE_NOT_APPROVABLE", async () => {
       const created = await createCase();
       const revision = await createRevision(created.id, 0);
+      // A draft is approvable now (owner 2026-12-10): In elaborazione is not.
+      await toGenerating(created.id);
       const { head_version } = await caseRow(created.id);
       return { caseId: created.id, revisionId: revision.id, headVersion: head_version as number };
     }],
