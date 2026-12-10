@@ -33,19 +33,38 @@ interface HomeCase {
 }
 
 /** A number and what it counts; the first tile carries the brand colour. */
-function Stat({ label, value, index, accent = false }: { label: string; value: number; index: number; accent?: boolean }) {
+function Stat({
+  label,
+  value,
+  index,
+  accent = false,
+}: {
+  label: string;
+  value: number;
+  index: number;
+  accent?: boolean;
+}) {
   return (
     <li
       style={{ animationDelay: `${index * 50}ms` }}
       className={cn(
         "flex motion-safe:animate-enter flex-col justify-between gap-6 rounded-xl p-5",
-        accent ? "bg-primary text-primary-foreground" : "bg-surface-raised shadow-card",
+        accent
+          ? "bg-primary text-primary-foreground"
+          : "bg-surface-raised shadow-card",
       )}
     >
-      <span className={cn("font-label text-[13px] font-medium", accent ? "text-primary-foreground/70" : "text-foreground-muted")}>
+      <span
+        className={cn(
+          "font-label text-[13px] font-medium",
+          accent ? "text-primary-foreground/70" : "text-foreground-muted",
+        )}
+      >
         {label}
       </span>
-      <span className="font-display text-4xl leading-none font-semibold tracking-[-0.03em] tabular-nums">{value}</span>
+      <span className="font-display text-4xl leading-none font-semibold tracking-[-0.03em] tabular-nums">
+        {value}
+      </span>
     </li>
   );
 }
@@ -67,26 +86,36 @@ function CaseList({
   return (
     <section aria-labelledby={id} className={cn(CARD, "flex flex-col")}>
       <div className="flex items-center justify-between gap-4 px-5 pt-4 pb-2">
-        <h2 id={id} className="font-heading text-[15px] font-semibold text-foreground-strong">
+        <h2
+          id={id}
+          className="font-heading text-[15px] font-semibold text-foreground-strong"
+        >
           {heading}
         </h2>
         {more}
       </div>
       {cases.length === 0 ? (
-        <p className="px-5 pt-2 pb-6 font-body text-sm text-foreground-muted">{empty}</p>
+        <p className="px-5 pt-2 pb-6 font-body text-sm text-foreground-muted">
+          {empty}
+        </p>
       ) : (
         <ul className="flex flex-col px-2 pb-2">
           {cases.map((c) => {
             const content = (
               <>
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-label text-sm font-medium text-foreground-strong">{c.name}</span>
+                  <span className="truncate font-label text-sm font-medium text-foreground-strong">
+                    {c.name}
+                  </span>
                   <span className="truncate font-label text-xs text-foreground-muted">
                     {c.clientName} · <span className="font-mono">{c.code}</span>
                   </span>
                 </span>
                 <span className="ml-auto flex shrink-0 items-center gap-3">
-                  <time dateTime={c.updatedAt} className="hidden font-label text-xs text-foreground-muted tabular-nums xl:inline">
+                  <time
+                    dateTime={c.updatedAt}
+                    className="hidden font-label text-xs text-foreground-muted tabular-nums xl:inline"
+                  >
                     {formatDateTime(c.updatedAt)}
                   </time>
                   <StatusBadge status={c.status} />
@@ -96,14 +125,19 @@ function CaseList({
             return (
               <li key={c.id}>
                 {c.href === null ? (
-                  <div className="flex items-center gap-3 rounded-md px-3 py-2.5">{content}</div>
+                  <div className="flex items-center gap-3 rounded-md px-3 py-2.5">
+                    {content}
+                  </div>
                 ) : (
                   <Link
                     href={c.href}
                     className="flex items-center gap-3 rounded-md px-3 py-2.5 transition-colors duration-150 hover:bg-surface-hover"
                   >
                     {content}
-                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-foreground-muted" />
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-foreground-muted"
+                    />
                   </Link>
                 )}
               </li>
@@ -127,14 +161,22 @@ export default async function HomePage() {
   const { actor, landing } = shell;
 
   const scope = listScopeFor(actor);
-  if (scope === null || !authorize(actor, "list cases", scope).ok) redirect(landing);
+  if (scope === null || !authorize(actor, "list cases", scope).ok)
+    redirect(landing);
 
-  const [listed, activity] = await Promise.all([caseStudy.list(scope), caseStudy.listActivity(scope)]);
-  if (!listed.ok) throw new Error(`Case studies could not be listed: ${listed.error.code}`);
+  const [listed, activity] = await Promise.all([
+    caseStudy.list(scope),
+    caseStudy.listActivity(scope),
+  ]);
+  if (!listed.ok)
+    throw new Error(`Case studies could not be listed: ${listed.error.code}`);
   const canEdit = can(actor, "edit");
   // A log that can't be read leaves the rest of the Dashboard working: Attività says so.
   const lines = activity.ok
-    ? activityLines(activity.value).map((line) => ({ ...line, href: caseHref(line.caseId, line.caseStatus, canEdit) }))
+    ? activityLines(activity.value).map((line) => ({
+        ...line,
+        href: caseHref(line.caseId, line.caseStatus, canEdit),
+      }))
     : null;
 
   const cases: HomeCase[] = listed.value
@@ -151,8 +193,11 @@ export default async function HomePage() {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   // Longest waiting first, like the To review queue it links to; without the time, the last update stands in.
-  const waitingSince = (c: HomeCase) => Date.parse(c.inReviewSince ?? c.updatedAt);
-  const toReview = cases.filter((c) => c.status === "in_review").sort((a, b) => waitingSince(a) - waitingSince(b));
+  const waitingSince = (c: HomeCase) =>
+    Date.parse(c.inReviewSince ?? c.updatedAt);
+  const toReview = cases
+    .filter((c) => c.status === "in_review")
+    .sort((a, b) => waitingSince(a) - waitingSince(b));
   const drafts = cases.filter((c) => c.status === "draft");
   const generating = cases.filter((c) => c.status === "generating");
   const firstName = actor.displayName.trim().split(/\s+/)[0] ?? "";
@@ -173,57 +218,84 @@ export default async function HomePage() {
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1.5">
         <h1 className="font-heading text-[2rem] leading-tight font-semibold tracking-[-0.025em] text-foreground-strong">
-          {firstName === "" ? it.app.name : fill(it.home.greeting, { name: firstName })}
+          {firstName === ""
+            ? it.app.name
+            : fill(it.home.greeting, { name: firstName })}
         </h1>
-        <p className="font-body text-[15px] text-foreground-muted">{it.home.lead}</p>
+        <p className="font-body text-[15px] text-foreground-muted">
+          {it.home.lead}
+        </p>
       </header>
 
-      <ul aria-label={it.home.stats.label} className="grid grid-cols-3 gap-4">
-        <Stat index={0} label={it.home.stats.toReview} value={toReview.length} accent />
-        <Stat index={1} label={it.home.stats.generating} value={generating.length} />
-        <Stat index={2} label={it.home.stats.drafts} value={drafts.length} />
-      </ul>
+      {/* One gutter for the whole grid: rows sit as far apart as columns. */}
+      <div className="flex flex-col gap-4">
+        <ul aria-label={it.home.stats.label} className="grid grid-cols-3 gap-4">
+          <Stat
+            index={0}
+            label={it.home.stats.toReview}
+            value={toReview.length}
+            accent
+          />
+          <Stat
+            index={1}
+            label={it.home.stats.generating}
+            value={generating.length}
+          />
+          <Stat index={2} label={it.home.stats.drafts} value={drafts.length} />
+        </ul>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <CaseList
-          id="home-review"
-          heading={it.home.review.heading}
-          empty={it.home.review.empty}
-          cases={toReview.slice(0, LIST_SIZE)}
-          more={toReview.length > 0 ? moreLink(caseStudiesHref("in_review"), it.home.review.seeAll) : undefined}
-        />
-        <CaseList
-          id="home-drafts"
-          heading={it.home.drafts.heading}
-          empty={it.home.drafts.empty}
-          cases={drafts.slice(0, LIST_SIZE)}
-        />
-      </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <CaseList
+            id="home-review"
+            heading={it.home.review.heading}
+            empty={it.home.review.empty}
+            cases={toReview.slice(0, LIST_SIZE)}
+            more={
+              toReview.length > 0
+                ? moreLink(caseStudiesHref("in_review"), it.home.review.seeAll)
+                : undefined
+            }
+          />
+          <CaseList
+            id="home-drafts"
+            heading={it.home.drafts.heading}
+            empty={it.home.drafts.empty}
+            cases={drafts.slice(0, LIST_SIZE)}
+          />
+        </div>
 
-      <div className={cn("grid gap-4", canCreate && "xl:grid-cols-[1fr_20rem]")}>
-        <ActivityCard
-          headingId="home-activity"
-          empty={it.home.activity.empty}
-          lines={lines}
-          more={cases.length > 0 ? seeAll : undefined}
-        />
-        {canCreate && (
-          <section
-            aria-labelledby="home-start"
-            className="flex flex-col items-start justify-between gap-6 rounded-xl bg-surface-inverse p-6 text-surface-inverse-foreground shadow-card"
-          >
-            <div className="flex flex-col gap-2">
-              <h2 id="home-start" className="font-heading text-lg leading-snug font-semibold tracking-[-0.01em]">
-                {it.home.start.heading}
-              </h2>
-              <p className="font-body text-sm leading-relaxed opacity-70">{it.home.start.body}</p>
-            </div>
-            <Link href="/case-studies/new" className={PRIMARY_ACTION}>
-              {it.home.start.action}
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
-          </section>
-        )}
+        <div
+          className={cn("grid gap-4", canCreate && "xl:grid-cols-[1fr_20rem]")}
+        >
+          <ActivityCard
+            headingId="home-activity"
+            empty={it.home.activity.empty}
+            lines={lines}
+            more={cases.length > 0 ? seeAll : undefined}
+          />
+          {canCreate && (
+            <section
+              aria-labelledby="home-start"
+              className="flex flex-col items-start justify-between gap-6 rounded-xl bg-surface-inverse p-6 text-surface-inverse-foreground shadow-card"
+            >
+              <div className="flex flex-col gap-2">
+                <h2
+                  id="home-start"
+                  className="font-heading text-lg leading-snug font-semibold tracking-[-0.01em]"
+                >
+                  {it.home.start.heading}
+                </h2>
+                <p className="font-body text-sm leading-relaxed opacity-70">
+                  {it.home.start.body}
+                </p>
+              </div>
+              <Link href="/case-studies/new" className={PRIMARY_ACTION}>
+                {it.home.start.action}
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );
