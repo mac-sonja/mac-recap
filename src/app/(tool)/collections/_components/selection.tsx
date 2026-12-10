@@ -135,7 +135,7 @@ export function RowSelectBox({
   return (
     <label
       className={cn(
-        "flex size-5 cursor-pointer items-center justify-center rounded-[5px] bg-surface-control shadow-control transition-[opacity,background-color] duration-150",
+        "flex size-5 cursor-pointer items-center justify-center rounded-[5px] bg-surface-raised shadow-control ring-1 ring-border-strong transition-[opacity,background-color] duration-150",
         "has-[:focus-visible]:opacity-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring",
         checked ? "bg-primary opacity-100 hover:bg-primary-hover" : shown ? "opacity-100" : "opacity-0 group-hover:opacity-100",
       )}

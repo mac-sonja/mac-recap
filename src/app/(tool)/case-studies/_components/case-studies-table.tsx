@@ -383,10 +383,10 @@ export function CaseStudiesTable({
           </button>
         </div>
       ) : (
-        <div className={cn(CARD, "overflow-x-auto")}>
+        <div className={cn(CARD, "overflow-x-auto ring-1 ring-border-strong")}>
           <table className="w-full border-collapse text-left font-body text-sm text-foreground">
             <caption className="sr-only">{it.caseStudies.table.caption}</caption>
-            <thead className="border-b border-border">
+            <thead className="border-b border-border-strong">
               <tr>
                 {selection !== undefined && (
                   <th scope="col" className="w-0 py-3 pr-0 pl-4">
@@ -412,7 +412,7 @@ export function CaseStudiesTable({
                       href !== null ? (event) => openRow(event, href) : row.status === "generating" ? noteGenerating : undefined
                     }
                     className={cn(
-                      "group border-b border-border transition-colors duration-150 last:border-b-0",
+                      "group border-b border-border-strong transition-colors duration-150 last:border-b-0",
                       href !== null && "cursor-pointer hover:bg-surface-hover",
                     )}
                   >
