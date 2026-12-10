@@ -288,7 +288,7 @@ describe("client mode (Story 4.11a)", () => {
   };
   const text = (record: "client" | "case", field: string, index?: number): DocumentElement =>
     ({ elementId: EL, type: "text", style: "text", binding: { record, field, ...(index === undefined ? {} : { index }) } }) as DocumentElement;
-  const limits = { ...OPTIONS, limits: { ...LIMITS, descriptionMax: 400 } as ClientLimits };
+  const limits = OPTIONS;
 
   it("offers only the client's bindings: name, description, sector, its own rows and testimonial, the logos", () => {
     expect(boundEditorOf(text("client", "name"), "client")).toEqual({ kind: "name" });
@@ -322,13 +322,13 @@ describe("client mode (Story 4.11a)", () => {
     });
   });
 
-  it("saves the description through updateClient, refusing an empty or too long one", () => {
+  it("saves the description through updateClient, refusing an empty one, with no length limit", () => {
     expect(planFieldSave(CLIENT_FIELDS, { field: "description", text: "  Luce.  " }, CASE_ID, limits)).toMatchObject({
       ok: true,
       save: { action: "updateClient", input: { clientId: CLIENT_ID, name: "Lumen Srl", industry: "illuminazione", description: "Luce.", logoId: LOGO } },
     });
     expect(planFieldSave(CLIENT_FIELDS, { field: "description", text: " " }, CASE_ID, limits)).toMatchObject({ ok: false, reason: "required" });
-    expect(planFieldSave(CLIENT_FIELDS, { field: "description", text: "x".repeat(401) }, CASE_ID, limits)).toMatchObject({ ok: false, reason: "tooLong", max: 400 });
+    expect(planFieldSave(CLIENT_FIELDS, { field: "description", text: "x".repeat(5000) }, CASE_ID, limits)).toMatchObject({ ok: true });
   });
 
   it("a new sector or logo saves through updateClient with the client's other fields, and shows at once", () => {

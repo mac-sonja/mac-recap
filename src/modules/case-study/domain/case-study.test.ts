@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   BUSINESS_LINES,
   CLIENT_BRIEF_MAX,
-  CLIENT_DESCRIPTION_MAX,
   addClientSectorInputSchema,
   CLIENT_NAME_MAX,
   CLIENT_SECTOR_LABEL_MAX,
@@ -321,23 +320,10 @@ describe("client info limits (code points after trimming)", () => {
     expect(emoji.repeat(3).length).toBe(6);
   });
 
-  it("accepts a description at its limit (emoji = 1) and refuses one over it as CLIENT_FIELD_TOO_LONG", () => {
-    const accepted = parseClientInput(
-      createClientInputSchema,
-      { name: "Lumen", ...info, description: `  ${emoji.repeat(CLIENT_DESCRIPTION_MAX)}  ` },
-      MESSAGES,
-    );
+  it("accepts a description of any length, trimmed", () => {
+    const accepted = parseClientInput(createClientInputSchema, { name: "Lumen", ...info, description: `  ${emoji.repeat(5000)}  ` }, MESSAGES);
     expect(accepted.ok).toBe(true);
-    if (accepted.ok) expect(accepted.value.description).toBe(emoji.repeat(CLIENT_DESCRIPTION_MAX));
-
-    const over = parseClientInput(createClientInputSchema, { name: "Lumen", ...info, description: "x".repeat(CLIENT_DESCRIPTION_MAX + 1) }, MESSAGES);
-    expect(over).toEqual({ ok: false, error: { code: "CLIENT_FIELD_TOO_LONG", message: expect.any(String), details: { fields: ["description"] } } });
-  });
-
-  it("keeps INVALID_INPUT when another field fails too", () => {
-    const result = parseClientInput(createClientInputSchema, { name: " ", ...info, description: "x".repeat(401) }, MESSAGES);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatchObject({ code: "INVALID_INPUT", details: { fields: ["description", "name"] } });
+    if (accepted.ok) expect(accepted.value.description).toBe(emoji.repeat(5000));
   });
 });
 

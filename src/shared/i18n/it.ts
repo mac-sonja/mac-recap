@@ -560,8 +560,6 @@ export const it = {
         /** Polite live-region line once a sector is selected from the field; `{label}` is its name. */
         selected: "{label} selezionato.",
       },
-      /** The description's live counter: `{n}` characters of `{max}`. */
-      counter: "{n}/{max}",
       /** `{size}` MB and `{px}` pixels on the short side (PNG, JPEG and WebP only). */
       logoHint: "PNG, JPEG, WebP o SVG fino a {size} MB. Per PNG, JPEG e WebP almeno {px} px sul lato corto.",
       /** Under the logo of a client that has one. */

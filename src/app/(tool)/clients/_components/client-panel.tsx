@@ -44,7 +44,7 @@ import type {
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import type { ClientLimits } from "../_lib/client-limits";
-import { charCount, ERROR } from "@/app/_components/results-fields";
+import { ERROR } from "@/app/_components/results-fields";
 import { DeleteClientButton } from "./delete-client-button";
 import { checkNewSector, newSectorError } from "./new-sector";
 import { IndustryPills } from "./industry-pills";
@@ -140,7 +140,6 @@ export function ClientPanel({
     newSector: `${baseId}-new-sector`,
     newSectorError: `${baseId}-new-sector-error`,
     description: `${baseId}-description`,
-    counter: `${baseId}-description-counter`,
     descriptionError: `${baseId}-description-error`,
     logoLabel: `${baseId}-logo-label`,
     logoHint: `${baseId}-logo-hint`,
@@ -416,13 +415,6 @@ export function ClientPanel({
       if (fields.includes("description"))
         next.description = copy.errors.required;
       if (fields.includes("logoId")) next.logo = copy.errors.required;
-    } else if (
-      code === "CLIENT_FIELD_TOO_LONG" &&
-      fields.includes("description")
-    ) {
-      next.description = fill(it.clients.errors.fieldTooLong, {
-        max: limits.descriptionMax,
-      });
     }
     if (Object.keys(next).length === 0) return false;
     showErrors(next);
@@ -471,11 +463,6 @@ export function ClientPanel({
       invalid.name = fill(it.clients.errors.nameTooLong, {
         max: limits.nameMax,
       });
-    if (charCount(info.description) > limits.descriptionMax) {
-      invalid.description = fill(it.clients.errors.fieldTooLong, {
-        max: limits.descriptionMax,
-      });
-    }
     if (Object.keys(invalid).length > 0) return showErrors(invalid);
 
     const adding = clientRef.current === null;
@@ -625,7 +612,6 @@ export function ClientPanel({
   }
 
   const editing = client !== null;
-  const descriptionCount = charCount(description.trim());
   const altName = name.trim() || client?.name || "";
   const describedBy = (...list: (string | false)[]) =>
     list.filter(Boolean).join(" ") || undefined;
@@ -876,26 +862,9 @@ export function ClientPanel({
             )}
           </div>
           <div className="mt-2 flex flex-col gap-2">
-            <div className="flex items-baseline">
-              <label htmlFor={ids.description} className={FIELD_LABEL}>
-                {copy.labels.description}
-              </label>
-              <p
-                id={ids.counter}
-                aria-live="polite"
-                className={cn(
-                  "ml-auto font-mono text-xs tabular-nums",
-                  descriptionCount > limits.descriptionMax
-                    ? "text-danger"
-                    : "text-foreground-muted",
-                )}
-              >
-                {fill(copy.counter, {
-                  n: descriptionCount,
-                  max: limits.descriptionMax,
-                })}
-              </p>
-            </div>
+            <label htmlFor={ids.description} className={FIELD_LABEL}>
+              {copy.labels.description}
+            </label>
             <textarea
               id={ids.description}
               name="description"
@@ -903,7 +872,6 @@ export function ClientPanel({
               placeholder={copy.descriptionPlaceholder}
               aria-invalid={errors.description !== undefined || undefined}
               aria-describedby={describedBy(
-                ids.counter,
                 errors.description !== undefined && ids.descriptionError,
               )}
               value={description}

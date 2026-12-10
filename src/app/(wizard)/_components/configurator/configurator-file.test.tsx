@@ -128,7 +128,6 @@ const FIELD_OPTIONS: NonNullable<ConfiguratorProps["fieldOptions"]> = {
   sectors: [{ key: "illuminazione", label: "Illuminazione" }],
   limits: {
     nameMax: 120,
-    descriptionMax: 400,
     briefMax: 5000,
     resultLabelMax: 80,
     resultValueMax: 20,
