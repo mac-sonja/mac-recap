@@ -53,14 +53,16 @@ export interface ActivityCardProps {
    * component passes the server's, so the server and hydration render the same words.
    */
   now?: string;
+  /** Five entries tall instead of three (the Dashboard, owner 2026-12-10). */
+  tall?: boolean;
 }
 
 /**
  * The event log as short sentences (Home's and the approved case page's *Attività*): an
  * icon by kind, who did what to which case, and how long ago, with the full date on hover.
- * Three entries tall, the rest scrolls inside its card.
+ * Three entries tall (five with `tall`), the rest scrolls inside its card.
  */
-export function ActivityCard({ headingId, empty, lines, more, now }: ActivityCardProps) {
+export function ActivityCard({ headingId, empty, lines, more, now, tall = false }: ActivityCardProps) {
   const at = now === undefined ? undefined : new Date(now);
   return (
     <section aria-labelledby={headingId} className={cn(CARD, "flex flex-col")}>
@@ -73,12 +75,15 @@ export function ActivityCard({ headingId, empty, lines, more, now }: ActivityCar
       {lines === null || lines.length === 0 ? (
         <p className="px-5 pt-2 pb-6 font-body text-sm text-foreground-muted">{lines === null ? it.home.activity.failed : empty}</p>
       ) : (
-        // Three entries tall (owner, 2026-10-21; a one-line entry is 67 px), the rest
+        // Three entries tall (owner, 2026-10-21; a one-line entry is 67 px), five with `tall`; the rest
         // scrolls inside the card; focusable so it scrolls from the keyboard too.
         <ul
           tabIndex={0}
           aria-labelledby={headingId}
-          className="flex max-h-[201px] flex-col overflow-y-auto overscroll-contain px-5 pb-2 focus-visible:outline-offset-[-2px]"
+          className={cn(
+            "flex flex-col overflow-y-auto overscroll-contain px-5 pb-2 focus-visible:outline-offset-[-2px]",
+            tall ? "max-h-[335px]" : "max-h-[201px]",
+          )}
         >
           {lines.map((line) => {
             const Icon = ACTIVITY_ICON[line.kind];

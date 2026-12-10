@@ -227,9 +227,12 @@ export default async function HomePage() {
         </p>
       </header>
 
-      {/* One gutter for the whole grid: rows sit as far apart as columns. */}
-      <div className="flex flex-col gap-4">
-        <ul aria-label={it.home.stats.label} className="grid grid-cols-3 gap-4">
+      {/* One 26 px gutter for the whole grid: rows sit as far apart as columns. */}
+      <div className="flex flex-col gap-[26px]">
+        <ul
+          aria-label={it.home.stats.label}
+          className="grid grid-cols-3 gap-[26px]"
+        >
           <Stat
             index={0}
             label={it.home.stats.toReview}
@@ -244,7 +247,7 @@ export default async function HomePage() {
           <Stat index={2} label={it.home.stats.drafts} value={drafts.length} />
         </ul>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-[26px] xl:grid-cols-2">
           <CaseList
             id="home-review"
             heading={it.home.review.heading}
@@ -265,9 +268,13 @@ export default async function HomePage() {
         </div>
 
         <div
-          className={cn("grid gap-4", canCreate && "xl:grid-cols-[1fr_20rem]")}
+          className={cn(
+            "grid gap-[26px]",
+            canCreate && "xl:grid-cols-[1fr_20rem]",
+          )}
         >
           <ActivityCard
+            tall
             headingId="home-activity"
             empty={it.home.activity.empty}
             lines={lines}
