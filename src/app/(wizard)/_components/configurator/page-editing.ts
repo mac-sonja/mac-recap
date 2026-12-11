@@ -1,4 +1,4 @@
-import type { AnimationElement, AnimationId, Background, Block, Crop, DocumentElement, MediaFit, Page, TextElement, TextStyle } from "@/modules/generation";
+import type { AnimationElement, AnimationId, Background, Block, Crop, DocumentElement, ImageElement, MediaFit, MockupSetup, Page, TextElement, TextStyle } from "@/modules/generation";
 import { layouts, type FormatId, type Layout } from "@/modules/rendering";
 import { it } from "@/shared/i18n/it";
 import { findElement, type Selection } from "./selection";
@@ -206,20 +206,51 @@ export function insertAnimation(
 }
 
 /**
- * A new image or video of `file` (`fill`) in block `blockId` of page `pageKey`, before element
- * `beforeElementId` (a drop) or at the block's end; selected. Unlike `placeMedia`, it never takes
- * the place of the image under it: the mockup generator's **Inserisci** (owner 2026-12-11) adds,
- * as Animazione does. Refused: no such block, a full one.
+ * A media file put at `beforeElementId` in block `blockId` (or at its end): an image or video
+ * element, Riempi, selected (owner 2026-12-11: a mockup's Inserisci, then with its `mockup` setup,
+ * so a double-click reopens it). `noBlock` / `blockFull` as `insertAnimation`.
  */
-export function insertMedia(pages: readonly Page[], pageKey: string, blockId: string, file: MediaFile, newId: () => string, beforeElementId?: string): PageEdit {
+export function insertMedia(
+  pages: readonly Page[],
+  pageKey: string,
+  blockId: string,
+  file: MediaFile,
+  newId: () => string,
+  beforeElementId?: string,
+  mockup?: MockupSetup,
+): PageEdit {
   const index = pages.findIndex((p) => p.pageKey === pageKey);
   const block = index < 0 ? undefined : pages[index]!.blocks.find((b) => b.blockId === blockId);
   if (block === undefined) return refused("noBlock");
   if (block.elements.length >= MAX_ELEMENTS_PER_BLOCK) return refused("blockFull");
-  const element: DocumentElement = { elementId: newId(), type: file.kind, assetId: file.id, fit: "fill" };
+  const element: DocumentElement =
+    file.kind === "image" && mockup !== undefined
+      ? { elementId: newId(), type: "image", assetId: file.id, fit: "fill", mockup: { ...mockup } }
+      : { elementId: newId(), type: file.kind, assetId: file.id, fit: "fill" };
   const pos = dropIndex(block.elements, beforeElementId);
   const next = withPage(pages, index, (page) => page.blocks.find((b) => b.blockId === blockId)!.elements.splice(pos, 0, element));
   return { ok: true, pages: next, selection: { pageKey, blockId, elementId: element.elementId } };
+}
+
+/**
+ * Image `elementId` of page `pageKey` (a block's top-level element) made again in the mockup
+ * generator (owner 2026-12-11): its new file and setup; its fit and crop stay. `pages` itself when
+ * there is no such image.
+ */
+export function withMockup(pages: readonly Page[], pageKey: string, elementId: string, assetId: string, mockup: MockupSetup): readonly Page[] {
+  const index = pages.findIndex((p) => p.pageKey === pageKey);
+  if (index < 0) return pages;
+  for (const [b, block] of pages[index]!.blocks.entries()) {
+    const at = block.elements.findIndex((el) => el.elementId === elementId);
+    if (at < 0) continue;
+    const el = block.elements[at]!;
+    if (el.type !== "image") return pages;
+    const next: ImageElement = { ...el, assetId, mockup: { ...mockup } };
+    return withPage(pages, index, (page) => {
+      page.blocks[b]!.elements[at] = next;
+    });
+  }
+  return pages;
 }
 
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);

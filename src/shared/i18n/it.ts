@@ -1771,7 +1771,10 @@ export const it = {
       cancel: "Annulla",
       download: "Scarica PNG",
       insert: "Inserisci",
+      /** A mockup on the page, reopened by a double-click (owner 2026-12-11): its new PNG replaces it. */
+      save: "Salva",
       inserting: "Inserimento…",
+      saving: "Salvataggio…",
       insertFailed: "Non siamo riusciti a salvare il mockup nei Media. Riprova.",
       downloading: "Un momento…",
       wrongFile: "Questo file non va. Usa un’immagine o un video.",

@@ -213,7 +213,28 @@ const cropOnlyWhenCropped = (el: { fit: MediaFit; crop?: Crop }, ctx: z.Refineme
   }
 };
 
-export const imageElementSchema = z.strictObject({ ...mediaElementShape, type: z.literal("image") }).superRefine(cropOnlyWhenCropped);
+/** The mockup generator's devices (owner 2026-12-11): a hand holding a phone, a laptop. */
+export const MOCKUP_DEVICES = ["hand-phone", "laptop"] as const;
+export type MockupDevice = (typeof MOCKUP_DEVICES)[number];
+
+/**
+ * How an image made in the mockup generator was set up (owner 2026-12-11), so a double-click
+ * reopens it as it was left: the device, the file on its screen (`sourceId`; null for a file
+ * from the computer, which isn't kept) and its framing on the flat screen (`zoom` 1–3, `x` and
+ * `y` the media's offset in the screen's pixels).
+ */
+export const mockupSetupSchema = z.strictObject({
+  device: z.enum(MOCKUP_DEVICES),
+  sourceId: z.uuid().nullable(),
+  zoom: z.number().min(1).max(3),
+  x: z.number().finite(),
+  y: z.number().finite(),
+});
+export type MockupSetup = z.infer<typeof mockupSetupSchema>;
+
+export const imageElementSchema = z
+  .strictObject({ ...mediaElementShape, type: z.literal("image"), mockup: mockupSetupSchema.optional() })
+  .superRefine(cropOnlyWhenCropped);
 export type ImageElement = z.infer<typeof imageElementSchema>;
 
 export const videoElementSchema = z.strictObject({ ...mediaElementShape, type: z.literal("video") }).superRefine(cropOnlyWhenCropped);

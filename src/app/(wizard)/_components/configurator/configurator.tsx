@@ -16,6 +16,7 @@ import {
   type Crop,
   type DocumentKind,
   type MediaFit,
+  type MockupSetup,
   type Page,
   type TextGroupAlign,
 } from "@/modules/generation";
@@ -63,6 +64,7 @@ import {
   forgetAssets,
   insertAnimation,
   insertMedia,
+  withMockup,
   insertNewElement,
   MAX_ELEMENTS_PER_BLOCK,
   MAX_PAGES_PER_FORMAT,
@@ -616,12 +618,15 @@ export function Configurator({
    * The mockup generator (Beta, owner 2026-12-11), opened by Elementi's Mockup for a block as
    * Animazione is: its Inserisci puts the mockup there as an image (`before`: where it was dropped).
    */
-  const [mockupTarget, setMockupTarget] = useState<{ pageKey: string; blockId: string; before?: string } | null>(null);
+  const [mockupTarget, setMockupTarget] = useState<{ pageKey: string; blockId: string; before?: string; elementId?: string } | null>(null);
   /** Bumped once a mockup is in the Media: the Media tab reads its files again. */
   const [mediaRefresh, setMediaRefresh] = useState(0);
   const [animationDialog, setAnimationDialog] = useState<{ pageKey: string; blockId: string; elementId?: string; before?: string } | null>(null);
 
-  /** A double-click (or Enter) on an element: a text with its own words opens for typing; any other text says it can't yet; an animation opens its dialog. */
+  /** **Sostituisci dai Media** (`openMedia`, set up further down), for a double-click on an image or video. */
+  const openMediaLater = useRef<() => void>(() => {});
+
+  /** A double-click (or Enter) on an element: a text with its own words opens for typing; any other text says it can't yet; an animation opens its dialog; a mockup its generator; another image or video Sostituisci dai Media. */
   const requestEdit = useCallback(
     (pageKey: string, elementId: string) => {
       // MAC's own pages are never edited here: a collection is the only place their title changes.
@@ -635,6 +640,14 @@ export function Configurator({
         }
         setSelection(at);
         setAnimationDialog({ pageKey, blockId: at.blockId, elementId });
+        return;
+      }
+      // Owner 2026-12-11: a mockup reopens its generator, as it was left; any other image or video opens Sostituisci dai Media.
+      if ((target?.type === "image" || target?.type === "video") && at?.blockId !== undefined) {
+        if (!editable) return;
+        setSelection(at);
+        if (target.type === "image" && target.mockup !== undefined) setMockupTarget({ pageKey, blockId: at.blockId, elementId });
+        else openMediaLater.current();
         return;
       }
       const text = textElementAt(formats[formatId], pageKey, elementId);
@@ -857,6 +870,13 @@ export function Configurator({
     return el?.type === "animation" ? { animation: el.animation, assetIds: el.assetIds, fit: el.fit, size: el.size } : null;
   })();
 
+  /** The mockup the generator reopens (a double-click on it), as it was left; undefined for a new one. */
+  const mockupInitial = (() => {
+    if (mockupTarget?.elementId === undefined) return undefined;
+    const { element: el } = resolveSelection(formats[formatId], { pageKey: mockupTarget.pageKey, blockId: mockupTarget.blockId, elementId: mockupTarget.elementId });
+    return el?.type === "image" ? el.mockup : undefined;
+  })();
+
   /** The dialog's Inserisci or Salva: a new animation at the end of the block, or the existing one changed (one undo step). */
   const submitAnimation = useCallback(
     (choice: AnimationChoice) => {
@@ -875,28 +895,31 @@ export function Configurator({
   );
 
   /** Puts an uploaded mockup on the page: read through a ref, so the edit sees the document as it is once the upload is done. */
-  const placeMockup = useRef<(assetId: string) => boolean>(() => false);
+  const placeMockup = useRef<(assetId: string, setup: MockupSetup) => boolean>(() => false);
   useEffect(() => {
-    placeMockup.current = (assetId: string) => {
+    placeMockup.current = (assetId: string, setup: MockupSetup) => {
       const target = mockupTarget;
       if (!editable || target === null) return false;
-      return applyPageEdit(insertMedia(formats[formatId], target.pageKey, target.blockId, { id: assetId, kind: "image" }, newId, target.before));
+      const current = formats[formatId];
+      if (target.elementId === undefined) {
+        return applyPageEdit(insertMedia(current, target.pageKey, target.blockId, { id: assetId, kind: "image" }, newId, target.before, setup));
+      }
+      // Reopened from the page: the new PNG and setup replace it, one undo step.
+      const next = withMockup(current, target.pageKey, target.elementId, assetId, setup);
+      if (next === current) return false;
+      commit({ ...formats, [formatId]: next }, formatId);
+      return true;
     };
   });
 
-  /**
-   * The mockup dialog's Inserisci (owner 2026-12-11): the PNG goes in the Media (as a dropped file
-   * does), then on the page as an image where the Mockup element was put; one undo step. Drawn at
-   * once from the PNG itself while its rendition is made; false if the upload failed.
-   */
   const insertMockup = useCallback(
-    async (png: File): Promise<boolean> => {
+    async (png: File, setup: MockupSetup): Promise<boolean> => {
       if (!editable || mockupTarget === null) return false;
       const assetId = await uploadMockup(subject, png);
       if (assetId === null) return false;
       setAssets((current) => (assetId in current ? current : { ...current, [assetId]: { url: URL.createObjectURL(png), kind: "image" } }));
       // In the Media either way: a refused placement (a block filled meanwhile) has said why.
-      placeMockup.current(assetId);
+      placeMockup.current(assetId, setup);
       setMockupTarget(null);
       setMediaRefresh((n) => n + 1);
       return true;
@@ -1184,6 +1207,10 @@ export function Configurator({
     setRightOpen(true);
     setRightTab("media");
   }, [rightOpen, rightTab]);
+
+  useEffect(() => {
+    openMediaLater.current = openMedia;
+  }, [openMedia]);
 
   useEffect(() => {
     if (!focusMedia.current) return;
@@ -1984,6 +2011,7 @@ export function Configurator({
               assets={assets}
               fileName={`mockup-${header.code}`}
               onInsert={insertMockup}
+              {...(mockupInitial === undefined ? {} : { initial: mockupInitial })}
               onClose={() => setMockupTarget(null)}
             />
             {!leftOpen && !preview && (

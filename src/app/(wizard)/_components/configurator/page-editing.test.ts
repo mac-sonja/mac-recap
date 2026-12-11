@@ -25,6 +25,7 @@ import {
   deletePage,
   insertAnimation,
   insertMedia,
+  withMockup,
   insertNewElement,
   MAX_ANIMATION_MEDIA,
   MAX_BLOCKS_PER_PAGE,
@@ -682,6 +683,24 @@ describe("insertAnimation and withAnimation (Story 4.5c)", () => {
     if (!before.ok) throw new Error("insert");
     expect(before.pages[0]!.blocks[0]!.elements.map((e) => (e.type === "image" ? e.assetId : e.elementId))).toEqual([T, A2, A1]);
     expect(insertMedia(pages(), P, "dddddddd-0000-4000-8000-000000000099", { id: A1, kind: "image" }, ids())).toEqual({ ok: false, reason: "noBlock" });
+  });
+
+  it("a mockup keeps its setup on the image, valid in the schema, and withMockup replaces its file and setup only", () => {
+    const setup = { device: "laptop" as const, sourceId: A2, zoom: 1.5, x: -20, y: 12 };
+    const made = insertMedia(pages(), P, B, { id: A1, kind: "image" }, ids(), undefined, setup);
+    if (!made.ok) throw new Error("insert");
+    const image = made.pages[0]!.blocks[0]!.elements[1]!;
+    expect(image).toMatchObject({ type: "image", assetId: A1, fit: "fill", mockup: setup });
+    expect(() => pageSchema.parse(made.pages[0])).not.toThrow();
+    const again = { ...setup, device: "hand-phone" as const, sourceId: null, zoom: 2 };
+    const next = withMockup(made.pages, P, image.elementId, A2, again);
+    expect(next[0]!.blocks[0]!.elements[1]).toEqual({ ...image, assetId: A2, mockup: again });
+    expect(() => pageSchema.parse(next[0])).not.toThrow();
+    // Not an image, or no such element: nothing changes.
+    expect(withMockup(made.pages, P, "dddddddd-0000-4000-8000-000000000023", A2, again)).toBe(made.pages);
+    expect(withMockup(made.pages, P, "dddddddd-0000-4000-8000-000000000099", A2, again)).toBe(made.pages);
+    // A zoom outside 1–3 isn't a valid setup.
+    expect(() => pageSchema.parse(withMockup(made.pages, P, image.elementId, A2, { ...again, zoom: 4 })[0])).toThrow();
   });
 
   it("patches type, media, fit and size (clamped), and changes nothing for the same values or another element", () => {
