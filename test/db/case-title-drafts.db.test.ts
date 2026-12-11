@@ -39,7 +39,8 @@ function texts(doc: CaseStudyDocument): { format: string; page: string; block: s
       if (el.type === "text_group" || el.type === "row") walk(el.items as readonly DocumentElement[], at);
     }
   };
-  for (const [format, { pages }] of Object.entries(doc.formats)) {
+  // Formats by name: jsonb stores an object's keys in its own order.
+  for (const [format, { pages }] of Object.entries(doc.formats).sort(([a], [b]) => a.localeCompare(b))) {
     for (const p of pages) for (const b of p.blocks) walk(b.elements, { format, page: p.pageKey, block: b.name });
   }
   return out;
