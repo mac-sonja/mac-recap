@@ -101,11 +101,11 @@ describe("Sidebar", () => {
     expect(render({ showNewCaseStudy: true, showCaseStudies: true, toReviewCount: 0 })).not.toContain("da approvare");
   });
 
-  it("shows the count as a solid red circle with just the number (owner, 2026-12-11)", () => {
+  it("shows the count as a solid circle in the Da approvare orange, with just the number (owner, 2026-12-11)", () => {
     const html = render({ showNewCaseStudy: true, showCaseStudies: true, toReviewCount: 3 });
     const badge = html.match(/<a [^>]*stato=in_review[^>]*>3<\/a>/)?.[0] ?? "";
     expect(badge).toContain("rounded-full");
-    expect(badge).toContain("bg-danger");
+    expect(badge).toContain("bg-status-review");
     expect(badge).not.toMatch(/\bborder\b|ring-|shadow-/);
   });
 
