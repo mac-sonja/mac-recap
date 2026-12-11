@@ -187,6 +187,8 @@ export const it = {
       approvedButton: "Elimina",
       /** The button at the foot of a Da approvare case's configurator (owner, 2026-12-02). */
       inReviewButton: "Scarta case",
+      /** Left of Approva in a Bozza's configurator (owner, 2026-12-11). */
+      topButton: "Scarta e elimina",
       /** `{name}` is the case name (the Case list row). */
       title: "Eliminare {name}?",
       /** In an opened draft, whose name may be mid-edit. */

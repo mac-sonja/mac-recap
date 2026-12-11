@@ -153,6 +153,12 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
       statusAction={current.status === "approved" && can(shell.actor, "approve") ? <CaseStatusMenu caseId={id} name={current.name} after="list" /> : undefined}
       // Owner 2026-11-30: a Da approvare case can be deleted from here (owner/designer and admin, as `edit`).
       deleteAction={current.status === "in_review" ? <DeleteCaseButton caseId={id} name={current.name} status="in_review" className="h-7 px-3 text-[12.5px]" /> : undefined}
+      // Owner 2026-12-11: a Bozza can be discarded and deleted from here, left of Approva (`delete case` in draft).
+      discardAction={
+        draftWithPages && can(shell.actor, "delete case", { status: "draft" }) ? (
+          <DeleteCaseButton caseId={id} name={current.name} status="draft" variant="top" />
+        ) : undefined
+      }
       back={{ href: "/case-studies", label: it.configurator.back }}
       template={doc?.template ?? CASE_TEMPLATE}
       formats={doc === null ? starterPagesOf(listed.value, form.value) : pagesOfDocument(doc.formats)}
