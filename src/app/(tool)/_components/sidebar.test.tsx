@@ -51,13 +51,10 @@ describe("Sidebar", () => {
     expect(active).toContain("text-foreground");
   });
 
-  it("puts the search above Nuova case history, only with the case list", () => {
+  it("has no search bar (search lives on each page)", () => {
     const html = render({ showNewCaseStudy: true, showCaseStudies: true });
-    const search = html.indexOf('role="search"');
-    expect(search).toBeGreaterThan(-1);
-    expect(search).toBeLessThan(html.indexOf("Nuova case history"));
-    expect(html).toContain('placeholder="Cerca…"');
-    expect(render({ showNewCaseStudy: false, showCaseStudies: false })).not.toContain('role="search"');
+    expect(html).not.toContain('role="search"');
+    expect(html).not.toContain('type="search"');
   });
 
   it("has no Templates or Organizzazione entries, and offers Esci (Story 6.1)", () => {
@@ -148,8 +145,7 @@ describe("Sidebar", () => {
   it("puts Clienti right after Case when allowed", () => {
     const html = render({ showNewCaseStudy: true, showCaseStudies: true, showClients: true });
     const hrefs = [...html.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1]);
-    // The first link is the collapsed search (a magnifier to the case list).
-    expect(hrefs).toEqual(["/case-studies", "/case-studies/new", "/home", "/case-studies", "/clients"]);
+    expect(hrefs).toEqual(["/case-studies/new", "/home", "/case-studies", "/clients"]);
     expect(html).toContain("Clienti");
     expect(html.match(/sr-only xl:not-sr-only/g)?.length).toBe(4);
   });
