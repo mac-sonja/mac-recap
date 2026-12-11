@@ -1784,6 +1784,8 @@ export const it = {
       inserting: "Inserimento…",
       saving: "Salvataggio…",
       insertFailed: "Non siamo riusciti a salvare il mockup nei Media. Riprova.",
+      /** The case's (20) or client's (3) Media are at their file limit. */
+      mediaFull: "I Media sono pieni: elimina un file dalla scheda Media e riprova.",
       downloading: "Un momento…",
       wrongFile: "Questo file non va. Usa un’immagine o un video.",
       loadFailed: "Non siamo riusciti ad aprire il file. Riprova o scegline un altro.",
