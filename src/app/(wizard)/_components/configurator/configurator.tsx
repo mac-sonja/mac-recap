@@ -1731,7 +1731,6 @@ export function Configurator({
               <CaseExportButton caseId={exportCase.caseId} name={exportCase.name} currentFormat={formatId} />
             ) : undefined
           }
-          onMockup={() => setMockupOpen(true)}
         />
         {(canApprove || canUpdate) && (
           <OverflowReport template={ownPart?.template ?? template} formats={measuredFormats} assets={assets} values={valuesOf(ownPart ?? undefined)} onReport={onOverflowReport} />
@@ -1856,6 +1855,7 @@ export function Configurator({
             onTextSettings={textSettings}
             onGroupAlign={groupAlign}
             onAddElement={addFromElementi}
+            onMockup={() => setMockupOpen(true)}
             onDragElement={editable ? setDragging : undefined}
             onRemove={removeSelected}
             onLayout={pickLayout}

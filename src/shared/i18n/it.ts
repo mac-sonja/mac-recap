@@ -1744,8 +1744,8 @@ export const it = {
     },
     /** The mockup generator (Beta, owner 2026-12-11): a hand holding a phone or a laptop, a media dragged onto its screen. */
     mockup: {
-      /** The top bar's call to action. */
-      open: "Crea mockup",
+      /** The last button of Elementi: opens the generator. */
+      element: "Mockup",
       title: "Mockup",
       beta: "Beta",
       lead: "Trascina un’immagine o un video sullo schermo, poi spostalo per inquadrarlo.",
