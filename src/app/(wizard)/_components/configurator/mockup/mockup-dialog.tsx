@@ -510,38 +510,41 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose 
           {media.length === 0 ? (
             <p className="font-label text-[12.5px] text-foreground-muted">{copy.noMedia}</p>
           ) : (
-            <div role="group" aria-label={copy.fromMedia} className="grid max-h-[17rem] auto-rows-max grid-cols-3 content-start gap-1.5 overflow-y-auto p-0.5">
-              {media.map((file) => (
-                <button
-                  key={file.id}
-                  type="button"
-                  draggable
-                  data-mockup-file={file.id}
-                  aria-label={fill(copy.place, { name: file.originalFileName })}
-                  title={file.originalFileName}
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData(ASSET_MIME, file.id);
-                    event.dataTransfer.effectAllowed = "copy";
-                  }}
-                  onClick={() => showAsset(file)}
-                  className="relative grid aspect-square cursor-grab place-items-center overflow-hidden rounded-md bg-surface-control text-foreground-muted shadow-control transition-transform duration-150 ease-out active:scale-[0.97] active:cursor-grabbing"
-                >
-                  {file.thumbnailUrl !== null ? (
-                    // A presigned GET of the thumbnail, as in the Media tab; no next/image.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={file.thumbnailUrl} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover" />
-                  ) : file.kind === "video" ? (
-                    <Film aria-hidden="true" className="size-4" />
-                  ) : (
-                    <ImageIcon aria-hidden="true" className="size-4" />
-                  )}
-                  {file.kind === "video" && file.thumbnailUrl !== null && (
-                    <span aria-hidden="true" className="absolute bottom-1 left-1 rounded-[4px] bg-scrim/60 px-1 font-mono text-[10px] text-surface-inverse-foreground">
-                      ▶
-                    </span>
-                  )}
-                </button>
-              ))}
+            // Fills the column down to Dal computer (owner 2026-12-11), as tall as the photo beside it allows.
+            <div className="relative min-h-40 flex-1">
+              <div role="group" aria-label={copy.fromMedia} className="absolute inset-0 grid auto-rows-max grid-cols-3 content-start gap-1.5 overflow-y-auto p-0.5">
+                {media.map((file) => (
+                  <button
+                    key={file.id}
+                    type="button"
+                    draggable
+                    data-mockup-file={file.id}
+                    aria-label={fill(copy.place, { name: file.originalFileName })}
+                    title={file.originalFileName}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(ASSET_MIME, file.id);
+                      event.dataTransfer.effectAllowed = "copy";
+                    }}
+                    onClick={() => showAsset(file)}
+                    className="relative grid aspect-square cursor-grab place-items-center overflow-hidden rounded-md bg-surface-control text-foreground-muted shadow-control transition-transform duration-150 ease-out active:scale-[0.97] active:cursor-grabbing"
+                  >
+                    {file.thumbnailUrl !== null ? (
+                      // A presigned GET of the thumbnail, as in the Media tab; no next/image.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={file.thumbnailUrl} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover" />
+                    ) : file.kind === "video" ? (
+                      <Film aria-hidden="true" className="size-4" />
+                    ) : (
+                      <ImageIcon aria-hidden="true" className="size-4" />
+                    )}
+                    {file.kind === "video" && file.thumbnailUrl !== null && (
+                      <span aria-hidden="true" className="absolute bottom-1 left-1 rounded-[4px] bg-scrim/60 px-1 font-mono text-[10px] text-surface-inverse-foreground">
+                        ▶
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
