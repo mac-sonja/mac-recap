@@ -34,8 +34,8 @@ const colourOf = (background: Background): string | undefined =>
 function BlockView({ block, area, ctx }: { block: Block; area: GridArea | undefined; ctx: RenderContext }) {
   const photo = block.background.kind === "image" ? shownAsset(block.background.assetId, ctx) : undefined;
   const only = block.elements.length === 1 ? block.elements[0] : undefined;
-  // Riempi: an image (or video) alone in its block goes edge to edge.
-  const bleed = only !== undefined && (only.type === "image" || only.type === "video") && only.fit === "fill";
+  // Riempi and Ritaglia: an image (or video) alone in its block goes edge to edge (Adatta keeps the padding).
+  const bleed = only !== undefined && (only.type === "image" || only.type === "video") && (only.fit === "fill" || only.fit === "crop");
   // Video's info block (room for Instagram's bar on top) gets more air between its lines.
   const vinfo = ctx.formatId === "video_9_16" && (block.paddingTop ?? 0) > 0;
   const style: Style = {};
