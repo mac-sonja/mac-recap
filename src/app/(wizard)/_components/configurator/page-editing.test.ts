@@ -156,7 +156,7 @@ describe("addElement", () => {
       ["text", dict.configurator.newTexts.text, "human_added"],
     ]);
     for (const kind of ["image", "video"] as const) {
-      expect(ok(addElement(before, firstBlock(before), kind, ids())).pages[0]!.blocks[0]!.elements.at(-1)).toMatchObject({ type: kind, assetId: null, fit: "fill" });
+      expect(ok(addElement(before, firstBlock(before), kind, ids())).pages[0]!.blocks[0]!.elements.at(-1)).toMatchObject({ type: kind, assetId: null, fit: "crop" });
     }
   });
 
@@ -499,7 +499,7 @@ describe("placeMedia (Story 4.5b)", () => {
   it("drops a new element before the element under the pointer", () => {
     const edit = placeMedia(pages(), { pageKey: P, blockId: B, elementId: TXT }, { id: FILE, kind: "image" }, "before", ids());
     const placed = elementsOf(edit)[0]!;
-    expect(placed).toMatchObject({ type: "image", assetId: FILE, fit: "fill" });
+    expect(placed).toMatchObject({ type: "image", assetId: FILE, fit: "crop" });
     expect(edit).toMatchObject({ ok: true, selection: { elementId: placed.elementId } });
     expect(elementsOf(edit)).toHaveLength(4);
   });
@@ -604,14 +604,15 @@ describe("withFit and withCrop (Story 4.5b-3)", () => {
     expect(withFit(before, P, "dddddddd-0000-4000-8000-000000000099", "fit")).toBe(before);
   });
 
-  it("sets a cropped image's crop, clamped to the schema's range, and only with Ritaglia", () => {
+  it("sets a cropped image's crop, clamped to the schema's range; a Riempi one becomes Ritaglia, an Adatta one is left", () => {
     const cropped = pages({ fit: "crop" });
     const next = withCrop(cropped, P, IMG, { x: -0.5, y: 1.4, zoom: 9 });
     expect(media(next)).toMatchObject({ fit: "crop", crop: { x: 0, y: 1, zoom: 4 } });
     expect(() => pageSchema.parse(next[0])).not.toThrow();
     expect(withCrop(next, P, IMG, { x: 0, y: 1, zoom: 4 })).toBe(next);
-    const filled = pages();
-    expect(withCrop(filled, P, IMG, { x: 0.5, y: 0.5, zoom: 2 })).toBe(filled);
+    expect(media(withCrop(pages(), P, IMG, { x: 0.5, y: 0.5, zoom: 2 }))).toMatchObject({ fit: "crop", crop: { x: 0.5, y: 0.5, zoom: 2 } });
+    const fitted = pages({ fit: "fit" });
+    expect(withCrop(fitted, P, IMG, { x: 0.5, y: 0.5, zoom: 2 })).toBe(fitted);
   });
 
   it("works on a video too", () => {
@@ -675,7 +676,7 @@ describe("insertAnimation and withAnimation (Story 4.5c)", () => {
     const atEnd = insertMedia(pages(), P, B, { id: A1, kind: "image" }, ids());
     if (!atEnd.ok) throw new Error("insert");
     const added = atEnd.pages[0]!.blocks[0]!.elements[1]!;
-    expect(added).toEqual({ elementId: expect.any(String), type: "image", assetId: A1, fit: "fill" });
+    expect(added).toEqual({ elementId: expect.any(String), type: "image", assetId: A1, fit: "crop" });
     expect(atEnd.selection).toEqual({ pageKey: P, blockId: B, elementId: added.elementId });
     expect(() => pageSchema.parse(atEnd.pages[0])).not.toThrow();
     // Dropped on an image: a second image goes before it, the first one stays.
@@ -690,7 +691,7 @@ describe("insertAnimation and withAnimation (Story 4.5c)", () => {
     const made = insertMedia(pages(), P, B, { id: A1, kind: "image" }, ids(), undefined, setup);
     if (!made.ok) throw new Error("insert");
     const image = made.pages[0]!.blocks[0]!.elements[1]!;
-    expect(image).toMatchObject({ type: "image", assetId: A1, fit: "fill", mockup: setup });
+    expect(image).toMatchObject({ type: "image", assetId: A1, fit: "crop", mockup: setup });
     expect(() => pageSchema.parse(made.pages[0])).not.toThrow();
     const again = { ...setup, device: "hand-phone" as const, sourceId: null, zoom: 2 };
     const next = withMockup(made.pages, P, image.elementId, A2, again);

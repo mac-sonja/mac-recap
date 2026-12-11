@@ -2,7 +2,7 @@
 
 import { Film, ImageIcon } from "lucide-react";
 import { useId, useState } from "react";
-import { MEDIA_FITS, type ImageElement, type MediaFit, type VideoElement } from "@/modules/generation";
+import { type ImageElement, type MediaFit, type VideoElement } from "@/modules/generation";
 import type { ListedAsset } from "@/modules/material";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
@@ -30,12 +30,16 @@ export interface MediaPanelProps {
  * name ("Nessun file" when empty, "Non più nei Media" when its file is no longer listed), and **Sostituisci
  * dai Media** (**Scegli dai Media** when empty), which opens the Media tab: a click on a
  * tile there fills the selected element. Then **Adattamento** (Story 4.5b-3, mockup `#fit`):
- * Riempi, Adatta or Ritaglia; with Ritaglia, **Zoom** (100–400 %) and the hint that a drag
- * on the canvas chooses what shows.
+ * Ritaglia (the default) or Adatta; with Ritaglia, **Zoom** (100–400 %) and the hint that a drag
+ * on the canvas chooses what shows. Riempi is no longer offered: an older Riempi element looks
+ * like Ritaglia without a crop, so it shows Ritaglia pressed.
  */
+const FITS = ["crop", "fit"] as const satisfies readonly MediaFit[];
+
 export function MediaPanel({ element, files, editable, onOpenMedia, onSoon, onFit, onZoom, onZoomDone }: MediaPanelProps) {
   const f = it.configurator.tools.fit;
   const zoomId = useId();
+  const shown: MediaFit = element.fit === "fit" ? "fit" : "crop";
   const zoom = Math.round((element.crop?.zoom ?? 1) * 100);
   const locked = editable ? undefined : ({ "aria-disabled": true, "aria-describedby": SOON_ID } as const);
   const t = it.configurator.tools.file;
@@ -80,11 +84,11 @@ export function MediaPanel({ element, files, editable, onOpenMedia, onSoon, onFi
       </div>
       <p className={cn(EYEBROW, "mt-4")}>{f.heading}</p>
       <div role="group" aria-label={f.heading} className={cn(SEG, "flex")}>
-        {MEDIA_FITS.map((fit) => (
+        {FITS.map((fit) => (
           <button
             key={fit}
             type="button"
-            aria-pressed={element.fit === fit}
+            aria-pressed={shown === fit}
             onClick={editable ? () => onFit(fit) : () => onSoon(f.heading)}
             {...locked}
             className={cn(SEG_BUTTON, "flex-1 px-1.5")}
@@ -93,7 +97,7 @@ export function MediaPanel({ element, files, editable, onOpenMedia, onSoon, onFi
           </button>
         ))}
       </div>
-      {element.fit === "crop" && (
+      {shown === "crop" && (
         <>
           <div className="mt-3 flex items-center gap-2.5">
             <label htmlFor={zoomId} className="w-12 shrink-0 font-label text-[12.5px] text-foreground-muted">
