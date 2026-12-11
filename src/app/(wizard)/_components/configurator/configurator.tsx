@@ -25,6 +25,7 @@ import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { Dialog } from "@/app/_components/dialog";
 import { AnimationDialog } from "./animation-dialog";
+import { MockupDialog } from "./mockup/mockup-dialog";
 import { BoundFieldPanel } from "./bound-field-panel";
 import {
   boundEditorOf,
@@ -609,6 +610,8 @@ export function Configurator({
 
   /** The Animazione dialog (Story 4.5c): a new animation for a block, or an existing one to change. */
   /** `before`: a dropped Animazione goes before that element (Story 4.3e); else at the block's end. */
+  /** The mockup generator (Beta, owner 2026-12-11). */
+  const [mockupOpen, setMockupOpen] = useState(false);
   const [animationDialog, setAnimationDialog] = useState<{ pageKey: string; blockId: string; elementId?: string; before?: string } | null>(null);
 
   /** A double-click (or Enter) on an element: a text with its own words opens for typing; any other text says it can't yet; an animation opens its dialog. */
@@ -1852,6 +1855,7 @@ export function Configurator({
             onTextSettings={textSettings}
             onGroupAlign={groupAlign}
             onAddElement={addFromElementi}
+            onMockup={() => setMockupOpen(true)}
             onDragElement={editable ? setDragging : undefined}
             onRemove={removeSelected}
             onLayout={pickLayout}
@@ -1935,6 +1939,7 @@ export function Configurator({
               onSubmit={submitAnimation}
               onClose={() => setAnimationDialog(null)}
             />
+            <MockupDialog open={mockupOpen} files={pickable} assets={assets} fileName={`mockup-${header.code}`} onClose={() => setMockupOpen(false)} />
             {!leftOpen && !preview && (
               <button
                 ref={showLeft}

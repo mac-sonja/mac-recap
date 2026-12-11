@@ -37,6 +37,8 @@ export interface DialogProps {
   closeLabel?: string;
   /** A wider dialog (max 32rem instead of 28rem), e.g. for a field with a dropdown list. */
   wide?: boolean;
+  /** A much wider dialog (max 64rem), for a workspace such as the mockup generator. Wins over `wide`. */
+  extraWide?: boolean;
 }
 
 /**
@@ -45,7 +47,7 @@ export interface DialogProps {
  * a second Dialog while one is open is refused with a warning. Focus moves into the
  * dialog on open and returns to the opener on close. A backdrop click does not close it.
  */
-export function Dialog({ open, onClose, title, description, children, actions, closeLabel, wide = false }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, actions, closeLabel, wide = false, extraWide = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -108,7 +110,7 @@ export function Dialog({ open, onClose, title, description, children, actions, c
       tabIndex={-1}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      className={`m-auto w-full ${wide ? "max-w-lg" : "max-w-md"} rounded-xl bg-surface-raised p-6 text-foreground shadow-popover backdrop:bg-scrim/40 backdrop:backdrop-blur-[2px] open:motion-safe:animate-dialog-in`}
+      className={`m-auto w-full ${extraWide ? "max-w-5xl" : wide ? "max-w-lg" : "max-w-md"} rounded-xl bg-surface-raised p-6 text-foreground shadow-popover backdrop:bg-scrim/40 backdrop:backdrop-blur-[2px] open:motion-safe:animate-dialog-in`}
     >
       <div className="flex items-start justify-between gap-4">
         <h2 id={titleId} className="font-heading text-lg font-semibold tracking-[-0.01em] text-foreground-strong">

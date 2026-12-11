@@ -1,0 +1,11 @@
+{
+  "image": { "width": 1704, "height": 1268 },
+  "screen": { "width": 393, "height": 852, "radius": 60 },
+  "corners": [
+    [665, 150.5],
+    [945, 195],
+    [945, 997],
+    [665, 972]
+  ],
+  "keepDark": { "sampleX": 880, "minBrightness": 45 }
+}
