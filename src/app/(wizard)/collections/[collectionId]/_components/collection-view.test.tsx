@@ -36,7 +36,8 @@ const { refresh, push } = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() })
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 
 const { requestCollectionExport, getCollectionExportStatus } = vi.hoisted(() => ({ requestCollectionExport: vi.fn(), getCollectionExportStatus: vi.fn() }));
-vi.mock("@/app/(wizard)/collections/[collectionId]/actions", () => ({ requestCollectionExport, getCollectionExportStatus }));
+vi.mock("@/app/(wizard)/collections/[collectionId]/actions", () => ({ prepareCollectionExport: requestCollectionExport, getCollectionExportStatus }));
+vi.mock("@/app/_lib/browser-export/browser-download", () => ({ startBrowserFile: () => "browser-1", pollBrowserFile: () => ({ kind: "pending" }) }));
 
 const { CollectionView } = await import("./collection-view");
 

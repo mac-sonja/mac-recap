@@ -3,7 +3,7 @@
 import { failure, type ActionResult } from "@/app/_lib/action-result";
 import { authorize, getActor } from "@/modules/access";
 import * as rendering from "@/modules/rendering/server";
-import type { ExportTicket } from "@/modules/rendering/server";
+import type { ExportTicket, PreparedExport } from "@/modules/rendering/server";
 
 /**
  * **Scarica** on a client (Story 5.9a): input `{ clientId, formats }`. Builds the client's
@@ -47,4 +47,20 @@ export async function getClientExportStatus(input: unknown): Promise<ActionResul
   if (!decision.ok) return failure(decision.error);
   const status = await rendering.packStatus(actor.value, input);
   return status.ok ? status : failure(status.error);
+}
+
+/**
+ * **Scarica** on a client, made in the browser (owner 2026-12-11): input as
+ * `requestClientExport`, authorized the same way. The pack's pages' HTML and their files'
+ * short-lived links; nothing is stored or enqueued.
+ */
+export async function prepareClientExport(input: unknown): Promise<ActionResult<PreparedExport>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const pack = authorize(actor.value, "download client pack", { status: "approved" });
+  if (!pack.ok) return failure(pack.error);
+  const decision = authorize(actor.value, "export", { status: "approved" });
+  if (!decision.ok) return failure(decision.error);
+  const prepared = await rendering.preparePack(input);
+  return prepared.ok ? prepared : failure(prepared.error);
 }

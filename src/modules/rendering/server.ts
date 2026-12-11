@@ -10,7 +10,9 @@ import * as material from "@/modules/material";
 import { readCollection, readCollectionEdits, readCollectionPost } from "@/modules/rendering/adapters/collection/read-collection";
 import { createSupabaseExportRepository } from "@/modules/rendering/adapters/supabase/export-repository";
 import { createSupabaseExportStorage } from "@/modules/rendering/adapters/supabase/export-storage";
+import type { DrawInputDeps } from "@/modules/rendering/application/draw-input";
 import type { ExportSourceDeps, PackSourceDeps } from "@/modules/rendering/application/export-source";
+import { makePrepareCollection, makePrepareExport, makePreparePack, type PreparedExport, type VideoOriginals } from "@/modules/rendering/application/prepare-export";
 import {
   makeCollectionStatus,
   makeExportStatus,
@@ -28,6 +30,7 @@ import { ok, type Result } from "@/shared/result";
 export { EXPORT_STALE, FORMAT_NOT_EXPORTABLE, NOT_APPROVED } from "@/modules/rendering/domain/export";
 export type { ExportRecord } from "@/modules/rendering/domain/export";
 export type { ExportTicket } from "@/modules/rendering/application/request-export";
+export type { PreparedDrawing, PreparedExport } from "@/modules/rendering/application/prepare-export";
 
 /** The reads every export starts from, through the case-study and material modules' index. */
 export const exportSourceDeps = (): ExportSourceDeps => ({
@@ -131,4 +134,36 @@ export function requestCollection(actor: Actor, input: unknown): Promise<Result<
  */
 export function collectionStatus(actor: Actor, input: unknown): Promise<Result<ExportTicket>> {
   return makeCollectionStatus(deps())(actor, input);
+}
+
+/** What the browser's drawing reads (owner 2026-12-11): the parts' files, their renditions and the logos. */
+const drawInputDeps = (): DrawInputDeps & VideoOriginals => ({
+  listCaseMedia: (caseId) => material.listAssets({ caseId }),
+  listClientMedia: (clientId) => caseStudy.listClientMaterial({ clientId }),
+  getRendition: material.getRendition,
+  getClientRendition: material.getClientRendition,
+  readClientLogo: caseStudy.readClientLogo,
+  getVideoOriginal: material.getVideoOriginal,
+  getClientVideoOriginal: material.getClientVideoOriginal,
+});
+
+/**
+ * A case's file for the browser to make (owner 2026-12-11: downloads are drawn in the browser,
+ * no worker): input as `requestExport`; its pages' HTML and their files' short-lived links.
+ * Nothing is stored or enqueued. Call only after `authorize(actor, 'export', { status:
+ * 'approved' })`. Errors: as `requestExport`, and `RENDITION_NOT_READY`.
+ */
+export function prepareExport(input: unknown): Promise<Result<PreparedExport>> {
+  return makePrepareExport({ ...exportSourceDeps(), ...drawInputDeps() })(input);
+}
+
+/** A client's pack for the browser to make: input as `requestPack`. Authorize as `requestPack`. */
+export function preparePack(input: unknown): Promise<Result<PreparedExport>> {
+  return makePreparePack({ ...packSourceDeps(), ...drawInputDeps() })(input);
+}
+
+/** A collection for the browser to make: input as `requestCollection`. Authorize as `requestCollection`. */
+export function prepareCollection(input: unknown): Promise<Result<PreparedExport>> {
+  const all = deps();
+  return makePrepareCollection({ ...all, ...drawInputDeps() })(input);
 }

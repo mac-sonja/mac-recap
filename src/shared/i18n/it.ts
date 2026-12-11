@@ -720,6 +720,8 @@ export const it = {
     collectionTooLarge: "La raccolta è troppo grande per un solo file. Togli qualche case e riprova.",
     /** The failure toast on a collection's Esporta: names the collection. */
     failedCollection: "L’esportazione della raccolta {name} non è finita.",
+    /** Owner 2026-12-11 (files made in the browser): a photo's display copy is still being made (`RENDITION_NOT_READY`). */
+    renditionsNotReady: "Alcune foto sono ancora in preparazione. Riprova tra un minuto.",
     caseTitle: "Scarica {name}",
     /** Owner 2026-11-30: Esporta in an approved case's configurator; read by screen readers, and the dialog's title. */
     caseExportLabel: "Esporta la case {name}",

@@ -3,7 +3,7 @@
 import { failure, type ActionResult } from "@/app/_lib/action-result";
 import { authorize, getActor } from "@/modules/access";
 import * as rendering from "@/modules/rendering/server";
-import type { ExportTicket } from "@/modules/rendering/server";
+import type { ExportTicket, PreparedExport } from "@/modules/rendering/server";
 
 /**
  * **Scarica** on an approved case (Story 5.3): input `{ caseId, format }`, or
@@ -41,4 +41,19 @@ export async function getCaseExportStatus(input: unknown): Promise<ActionResult<
   if (!decision.ok) return failure(decision.error);
   const status = await rendering.exportStatus(actor.value, input);
   return status.ok ? status : failure(status.error);
+}
+
+/**
+ * **Scarica** on an approved case, made in the browser (owner 2026-12-11): input as
+ * `requestCaseExport`. The pages' HTML and their files' short-lived links; nothing is stored
+ * or enqueued. 403 `FORBIDDEN` unless the role may `export` an approved case; errors as
+ * `requestCaseExport`, and `RENDITION_NOT_READY` (a photo is still being prepared).
+ */
+export async function prepareCaseExport(input: unknown): Promise<ActionResult<PreparedExport>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "export", { status: "approved" });
+  if (!decision.ok) return failure(decision.error);
+  const prepared = await rendering.prepareExport(input);
+  return prepared.ok ? prepared : failure(prepared.error);
 }

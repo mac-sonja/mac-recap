@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fill, it as dict } from "@/shared/i18n/it";
 
 const { requestClientExport, getClientExportStatus } = vi.hoisted(() => ({ requestClientExport: vi.fn(), getClientExportStatus: vi.fn() }));
-vi.mock("@/app/(tool)/clients/export-actions", () => ({ requestClientExport, getClientExportStatus }));
+vi.mock("@/app/(tool)/clients/export-actions", () => ({ prepareClientExport: requestClientExport, getClientExportStatus }));
+vi.mock("@/app/_lib/browser-export/browser-download", () => ({ startBrowserFile: () => "browser-1", pollBrowserFile: () => ({ kind: "pending" }) }));
 
 const { ClientPackButton } = await import("./client-pack-button");
 

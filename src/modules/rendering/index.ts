@@ -37,6 +37,8 @@ export {
 // The formats that export today (Story 5.3/5.4), pure: the picker offers exactly these.
 export { EXPORT_FORMAT_IDS, isExportFormatId } from "@/modules/rendering/domain/export";
 export type { ExportFormatId } from "@/modules/rendering/domain/export";
+export { exportElement, exportPageHtml } from "@/modules/rendering/application/export-document";
+export type { DrawInput, PreparedDrawing, PreparedExport } from "@/modules/rendering/application/export-document";
 export { composeParts, renderComposed } from "@/modules/rendering/compose";
 export type { BrandPart, CasePart, ClientIntroPart, ComposedFile, ComposedSegment, ComposeOptions, ComposePart } from "@/modules/rendering/compose";
 // MAC's own intro and outro of every Presentazione file: code constants, drawn by `renderFormat(BRAND_TEMPLATE, …)`.

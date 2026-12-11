@@ -112,12 +112,12 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
   // Story 5.3: Scarica on an approved case.
   "src/app/(tool)/case-studies/export-actions.ts": {
     label: "export",
-    actions: { requestCaseExport: SHARERS, getCaseExportStatus: SHARERS },
+    actions: { requestCaseExport: SHARERS, getCaseExportStatus: SHARERS, prepareCaseExport: SHARERS },
   },
   // Story 5.9a: Scarica on a client (its pack); Story 5.9b: every role (`download client pack`).
   "src/app/(tool)/clients/export-actions.ts": {
     label: "client-export",
-    actions: { requestClientExport: SHARERS, getClientExportStatus: SHARERS },
+    actions: { requestClientExport: SHARERS, getClientExportStatus: SHARERS, prepareClientExport: SHARERS },
   },
   // Story 5.10a: collections, for every role (`manage collections`).
   "src/app/(tool)/collections/actions.ts": {
@@ -141,6 +141,7 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
       regenerateCollectionPost: EVERYONE,
       requestCollectionExport: EVERYONE,
       getCollectionExportStatus: EVERYONE,
+      prepareCollectionExport: EVERYONE,
     },
   },
 };

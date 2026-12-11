@@ -13,9 +13,9 @@ const duplicate = vi.fn();
 vi.mock("@/app/(tool)/case-studies/actions", () => ({ deleteCaseStudy: vi.fn(), duplicateCaseStudy: (input: unknown) => duplicate(input), moveCaseToDraft: vi.fn() }));
 const requestCaseExport = vi.fn();
 vi.mock("@/app/(tool)/case-studies/export-actions", () => ({
-  requestCaseExport: (input: unknown) => requestCaseExport(input),
-  getCaseExportStatus: vi.fn(),
+  prepareCaseExport: (input: unknown) => requestCaseExport(input),
 }));
+vi.mock("@/app/_lib/browser-export/browser-download", () => ({ startBrowserFile: () => "browser-1", pollBrowserFile: () => ({ kind: "pending" }) }));
 
 vi.mock("@/app/(tool)/collections/actions", () => ({ createCollection: vi.fn() }));
 
