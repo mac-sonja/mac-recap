@@ -16,6 +16,8 @@ export interface MockupSpec {
   /** `radius` rounds the top corners, and the bottom ones too unless `bottomRadius` says otherwise (a laptop's are square). */
   screen: { width: number; height: number; radius: number; bottomRadius?: number };
   corners: readonly (readonly number[])[];
+  /** The photo's screen shows sample content: cover it with a blank white screen until a media is placed. */
+  blankWhenEmpty?: boolean;
 }
 
 /** The screen's CSS `border-radius` / canvas `roundRect` radii: top-left, top-right, bottom-right, bottom-left. */

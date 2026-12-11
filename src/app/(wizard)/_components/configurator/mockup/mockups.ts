@@ -1,5 +1,5 @@
 import { MOCKUP_DEVICES, type MockupDevice } from "@/modules/generation";
-import { cornersOf, homography, invert, matrix3d, project, radii, type Mat3, type MockupSpec, type Point } from "./geometry";
+import { cornersOf, homography, invert, matrix3d, radii, type Mat3, type MockupSpec } from "./geometry";
 import handPhone from "./hand-phone.json";
 import laptop from "./laptop.json";
 
@@ -21,8 +21,6 @@ export interface Mockup {
   /** The screen element's CSS transform and border radius. */
   transform: string;
   borderRadius: string;
-  /** The screen's centre in the photo: where the empty-state hint sits. */
-  centre: Point;
 }
 
 function mockup(id: MockupId, spec: MockupSpec): Mockup {
@@ -47,7 +45,6 @@ function mockup(id: MockupId, spec: MockupSpec): Mockup {
     borderRadius: radii(spec)
       .map((r) => `${r}px`)
       .join(" "),
-    centre: project(toPhoto, w / 2, h / 2),
   };
 }
 
