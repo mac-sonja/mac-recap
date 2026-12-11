@@ -53,7 +53,7 @@ describe("CollectionsPage (Story 5.10a)", () => {
     expect(mocks.requireSurface).toHaveBeenCalledWith("manage collections");
     expect(html).toMatch(/<h1[^>]*>Raccolte<\/h1>/);
     expect(html).toContain('href="/collections/c1"');
-    expect(html.indexOf(">Branding<")).toBeLessThan(html.indexOf(">Video<"));
+    expect(html.indexOf(">Branding<")).toBeLessThan(html.indexOf(">Video &amp; Motion<"));
     expect(html).toContain("3 case");
     expect(html).toContain("Giulia");
     expect(html).toContain(`>${dict.collections.add}</button>`);

@@ -33,7 +33,7 @@ const ID = "aaaaaaaa-0000-4000-8000-000000000001";
 const LUMEN: ClientRef = { id: "cccccccc-0000-4000-8000-000000000001", name: "Lumen Srl", code: "LUM" };
 const TORINO: ClientRef = { id: "cccccccc-0000-4000-8000-000000000002", name: "Città di Torino", code: "CIT" };
 const CLIENTS: ClientRef[] = [TORINO, LUMEN];
-const BUSINESS_LINES: BusinessLine[] = ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo"];
+const BUSINESS_LINES: BusinessLine[] = ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo", "campagna_comunicazione", "editorial_design", "report", "ux_ui_design", "app", "fotografia", "packaging_design"];
 const EMPTY: DetailsForm = { context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" };
 /** The client's limits (Story 2.21: a case's Risultati and Testimonial take them). */
 const STORY_LIMITS = { resultLabelMax: 80, resultValueMax: 20, testimonialQuoteMax: 600, testimonialAuthorMax: 120 };
@@ -230,7 +230,7 @@ describe("CaseDetailsStep, a new case", () => {
     expect(document.body.textContent).not.toMatch(/Lingua|Italiano|English/);
     const group = screen.getByRole("group", { name: "Servizi" });
     expect(within(group).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual(
-      ["Branding", "Social media", "Video", "Web design", "Advertising", "Eventi", "Sviluppo"].map((label) => [label, "false"]),
+      ["Branding", "Social media", "Video & Motion", "Web design", "Advertising", "Eventi", "Sviluppo", "Campagna di comunicazione", "Editorial Design", "Report", "UX/UI design", "App", "Fotografia", "Packaging Design"].map((label) => [label, "false"]),
     );
     expect(screen.getAllByRole("textbox").map((t) => t.getAttribute("name"))).toEqual([
       "name",
@@ -266,7 +266,7 @@ describe("CaseDetailsStep, a new case", () => {
     expect(describedText(avanti())).toBe("Per andare avanti manca: Anno, Servizi.");
     await user.clear(field("Anno"));
     await user.type(field("Anno"), "2025");
-    await user.click(pill("Video"));
+    await user.click(pill("Video & Motion"));
     expect(avanti().getAttribute("aria-disabled")).toBe("false");
     expect(avanti().hasAttribute("aria-describedby")).toBe(false);
   });
@@ -328,11 +328,11 @@ describe("CaseDetailsStep, a new case", () => {
     await user.type(field("Titolo della case history"), "Rebrand");
     await pickClient(user);
     await user.click(pill("Eventi"));
-    await user.click(pill("Video"));
+    await user.click(pill("Video & Motion"));
     await user.click(pill("Branding"));
-    expect(["Branding", "Video", "Eventi"].map((label) => pill(label).getAttribute("aria-pressed"))).toEqual(["true", "true", "true"]);
-    await user.click(pill("Video"));
-    expect(pill("Video").getAttribute("aria-pressed")).toBe("false");
+    expect(["Branding", "Video & Motion", "Eventi"].map((label) => pill(label).getAttribute("aria-pressed"))).toEqual(["true", "true", "true"]);
+    await user.click(pill("Video & Motion"));
+    expect(pill("Video & Motion").getAttribute("aria-pressed")).toBe("false");
     await user.click(pill("Branding"));
     await user.click(pill("Eventi"));
     expect(describedText(avanti())).toBe("Per andare avanti manca: Servizi.");
@@ -348,7 +348,7 @@ describe("CaseDetailsStep, a new case", () => {
     renderNew({ initialClientId: LUMEN.id });
     expect(field("Cliente").value).toBe("Lumen Srl (LUM)");
     await user.type(field("Titolo della case history"), "Rebrand");
-    await user.click(pill("Video"));
+    await user.click(pill("Video & Motion"));
     await user.click(avanti());
     expect(createCaseStudy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ clientId: LUMEN.id }));
   });
@@ -385,7 +385,7 @@ describe("CaseDetailsStep, a new case", () => {
     const user = userEvent.setup();
     renderNew();
     await user.type(field("Titolo della case history"), "Rebrand");
-    await user.click(pill("Video"));
+    await user.click(pill("Video & Motion"));
     await user.type(field("Cliente"), "zzz{Enter}");
     expect(createCaseStudy).not.toHaveBeenCalled();
     expect(screen.queryByText("Scegli per quale cliente è.")).toBeNull();
@@ -396,7 +396,7 @@ describe("CaseDetailsStep, a new case", () => {
     const user = userEvent.setup();
     renderNew({ initialClientId: LUMEN.id });
     await user.type(field("Titolo della case history"), "Rebrand");
-    await user.click(pill("Video"));
+    await user.click(pill("Video & Motion"));
     expect(avanti().getAttribute("aria-disabled")).toBe("false");
     await user.clear(field("Cliente"));
     await user.type(field("Cliente"), "citta");
@@ -413,7 +413,7 @@ describe("CaseDetailsStep, a new case", () => {
     expect(screen.queryByRole("combobox", { name: "Cliente" })).toBeNull();
     expect(screen.getByRole("link", { name: "pagina Clienti" }).getAttribute("href")).toBe("/clients");
     await user.type(field("Titolo della case history"), "Rebrand");
-    await user.click(pill("Video"));
+    await user.click(pill("Video & Motion"));
     expect(avanti().getAttribute("aria-disabled")).toBe("true");
     expect(describedText(avanti())).toBe("Non c’è ancora nessun cliente. Aggiungilo dalla pagina Clienti.");
     await user.click(avanti());
@@ -555,7 +555,7 @@ describe("CaseDetailsStep, leaving a new case before Avanti", () => {
 
   it.each([
     ["a name", () => fireEvent.change(field("Titolo della case history"), { target: { value: "R" } })],
-    ["a service", () => fireEvent.click(pill("Video"))],
+    ["a service", () => fireEvent.click(pill("Video & Motion"))],
     ["a text", () => fireEvent.change(textarea("Contesto"), { target: { value: "c" } })],
     ["a result", () => fireEvent.change(screen.getByLabelText("Risultato 1, numero"), { target: { value: "+3" } })],
     ["a quote", () => fireEvent.change(screen.getByLabelText("Frase del cliente"), { target: { value: "Sì." } })],
@@ -628,7 +628,7 @@ describe("CaseDetailsStep, an existing draft", () => {
     expect(client.readOnly).toBe(false);
     expect(client.value).toBe("Lumen Srl (LUM)");
     expect(field("Anno").value).toBe("2025");
-    expect(pill("Video").getAttribute("aria-pressed")).toBe("true");
+    expect(pill("Video & Motion").getAttribute("aria-pressed")).toBe("true");
     expect(pill("Eventi").getAttribute("aria-pressed")).toBe("true");
     expect(pill("Branding").getAttribute("aria-pressed")).toBe("false");
     expect(textarea("Contesto").value).toBe("C");
@@ -707,11 +707,11 @@ describe("CaseDetailsStep, an existing draft", () => {
     updateCaseStudyDetails.mockResolvedValue({ ok: false, status, error: { code, message: "m" } });
     const user = userEvent.setup();
     renderExisting();
-    await user.click(pill("Video"));
+    await user.click(pill("Video & Motion"));
     await user.click(avanti());
     expect(screen.getByRole("alert").textContent).toBe(line);
     expect(push).not.toHaveBeenCalled();
-    expect(pill("Video").getAttribute("aria-pressed")).toBe("true");
+    expect(pill("Video & Motion").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("a link clicked with an unsaved Servizi change saves it first, then follows", async () => {
@@ -734,7 +734,7 @@ describe("CaseDetailsStep, an existing draft", () => {
         />
       </>,
     );
-    fireEvent.click(pill("Video"));
+    fireEvent.click(pill("Video & Motion"));
     const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
     act(() => {
       screen.getByRole("link", { name: "Indietro" }).dispatchEvent(click);
@@ -754,7 +754,7 @@ describe("CaseDetailsStep, an existing draft", () => {
   ])("a link whose details save fails with %s stays, without navigating, and shows the alert", async (code, status, line) => {
     updateCaseStudyDetails.mockResolvedValue({ ok: false, status, error: { code, message: "m" } });
     renderWithLink(existingStep());
-    fireEvent.click(pill("Video"));
+    fireEvent.click(pill("Video & Motion"));
     expect(clickLink("Indietro")).toBe(false);
     await flush();
     expect(updateCaseStudyDetails).toHaveBeenCalledOnce();
@@ -788,7 +788,7 @@ describe("CaseDetailsStep, an existing draft", () => {
     it("does not ask when the edits can be saved", async () => {
       updateCaseStudyDetails.mockResolvedValue({ ok: true, value: created() });
       renderWithLink(existingStep({ businessLines: [] }));
-      fireEvent.click(pill("Video"));
+      fireEvent.click(pill("Video & Motion"));
       expect(clickLink("Indietro")).toBe(false);
       await flush();
       expect(confirm).not.toHaveBeenCalled();

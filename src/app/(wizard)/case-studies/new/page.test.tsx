@@ -26,7 +26,7 @@ vi.mock("@/modules/case-study", () => ({
   listClients: () => listClients(),
   YEAR_MIN: 1900,
   YEAR_MAX: 2100,
-  BUSINESS_LINES: ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo"],
+  BUSINESS_LINES: ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo", "campagna_comunicazione", "editorial_design", "report", "ux_ui_design", "app", "fotografia", "packaging_design"],
   CLIENT_RESULT_LABEL_MAX: 80,
   CLIENT_RESULT_VALUE_MAX: 20,
   CLIENT_TESTIMONIAL_QUOTE_MAX: 600,
@@ -311,7 +311,7 @@ describe("NewCaseStudyPage", () => {
       expect(combobox(html)).not.toContain("readonly");
       expect(listClients).toHaveBeenCalledOnce();
       expect(pill(html, "Branding")).toContain('aria-pressed="true"');
-      expect(pill(html, "Video")).toContain('aria-pressed="false"');
+      expect(pill(html, "Video &amp; Motion")).toContain('aria-pressed="false"');
       // Risultati and Testimonial come back as saved (Story 2.21); the old free-text Risultati is gone.
       expect(html).not.toMatch(/<textarea [^>]*name="results"/);
       expect(html).toMatch(/<input [^>]*name="results\.0\.label"[^>]*value="Candidature ricevute"/);

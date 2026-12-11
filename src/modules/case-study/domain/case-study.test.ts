@@ -119,7 +119,7 @@ describe("createCaseStudyInputSchema", () => {
 
 describe("BUSINESS_LINES", () => {
   it("lists the business lines in display order", () => {
-    expect(BUSINESS_LINES).toEqual(["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo"]);
+    expect(BUSINESS_LINES).toEqual(["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo", "campagna_comunicazione", "editorial_design", "report", "ux_ui_design", "app", "fotografia", "packaging_design"]);
   });
 
   it.each([

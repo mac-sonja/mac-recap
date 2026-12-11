@@ -387,10 +387,10 @@ describe("a collection's page (Story 5.10a)", () => {
     renderView();
     await user.click(screen.getByRole("button", { name: copy.tags.edit }));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Video" }));
+    await user.click(within(dialog).getByRole("button", { name: "Video & Motion" }));
     await user.click(within(dialog).getByRole("button", { name: copy.tags.save }));
     await waitFor(() => expect(actions.retag).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, businessLines: ["branding", "video"], industries: ["moda"] }));
-    await waitFor(() => expect(within(screen.getByRole("list", { name: copy.tags.label })).getByText("Video")).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByRole("list", { name: copy.tags.label })).getByText("Video & Motion")).toBeTruthy());
   });
 });
 
@@ -1036,12 +1036,12 @@ describe("unsaved changes and Salva (owner 2026-12-01)", () => {
     renderView();
     await moveBeta(user);
     await user.click(screen.getByRole("button", { name: copy.tags.edit }));
-    await user.click(within(dialog()).getByRole("button", { name: "Video" }));
+    await user.click(within(dialog()).getByRole("button", { name: "Video & Motion" }));
     await user.click(within(dialog()).getByRole("button", { name: copy.tags.save }));
     await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
     await user.click(within(dialog()).getByRole("button", { name: copy.save.cancel }));
     await waitFor(() => expect(dialog().textContent).toContain(copy.tags.title));
-    expect(within(dialog()).getByRole("button", { name: "Video" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(dialog()).getByRole("button", { name: "Video & Motion" }).getAttribute("aria-pressed")).toBe("true");
     expect(calls()).toBe(0);
   });
 

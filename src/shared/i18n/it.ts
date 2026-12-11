@@ -213,11 +213,18 @@ export const it = {
   businessLines: {
     branding: "Branding",
     social_media: "Social media",
-    video: "Video",
+    video: "Video & Motion",
     web_design: "Web design",
     advertising: "Advertising",
     eventi: "Eventi",
     sviluppo: "Sviluppo",
+    campagna_comunicazione: "Campagna di comunicazione",
+    editorial_design: "Editorial Design",
+    report: "Report",
+    ux_ui_design: "UX/UI design",
+    app: "App",
+    fotografia: "Fotografia",
+    packaging_design: "Packaging Design",
   },
   /** The new-case-study wizard (Story 2.5): frame, stepper and step 1 Dettagli (Story 2.17). */
   wizard: {

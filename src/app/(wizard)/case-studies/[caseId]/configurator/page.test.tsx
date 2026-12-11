@@ -285,7 +285,7 @@ describe("ConfiguratorPage", () => {
     expect(props.fieldOptions).toMatchObject({
       sectors: SECTORS,
       years: { min: 1900, max: 2100 },
-      businessLines: ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo"],
+      businessLines: ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo", "campagna_comunicazione", "editorial_design", "report", "ux_ui_design", "app", "fotografia", "packaging_design"],
       limits: expect.objectContaining({ nameMax: 120, resultValueMax: 20, resultLabelMax: 80 }),
     });
     expect(props.fieldActions).toEqual({
