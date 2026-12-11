@@ -1742,6 +1742,36 @@ export const it = {
       /** A picked file's order, for a screen reader: `{name}` and its position `{n}`. */
       picked: "{name}, numero {n}",
     },
+    /** The mockup generator (Beta, owner 2026-12-11): a hand holding a phone, a media dragged onto its screen. */
+    mockup: {
+      /** The top bar's call to action. */
+      open: "Crea mockup",
+      title: "Mockup",
+      beta: "Beta",
+      lead: "Trascina un’immagine o un video sullo schermo, poi spostalo per inquadrarlo.",
+      /** The stage, for a screen reader. */
+      stage: "Schermo del mockup. Trascina per spostare il media, usa la rotella o + e − per lo zoom, le frecce per muoverlo.",
+      /** Over the empty screen. */
+      dropHere: "Trascina qui un media",
+      /** Over the screen while something is dragged over it. */
+      dropNow: "Rilascia qui",
+      fromMedia: "Dai Media",
+      fromComputer: "Dal computer",
+      chooseFile: "Scegli un file",
+      noMedia: "Ancora nessuna immagine o video nei Media della case. Scegline uno dal computer.",
+      /** A tile, for a screen reader: `{name}` is the file. */
+      place: "Metti {name} sullo schermo",
+      zoom: "Zoom",
+      /** `{n}` is the zoom in per cent. */
+      zoomValue: "{n}%",
+      clear: "Svuota",
+      close: "Chiudi",
+      download: "Scarica PNG",
+      downloading: "Un momento…",
+      wrongFile: "Questo file non va. Usa un’immagine o un video.",
+      loadFailed: "Non siamo riusciti ad aprire il file. Riprova o scegline un altro.",
+      exportFailed: "Non siamo riusciti a creare il PNG. Riprova con un file dal computer.",
+    },
     view: {
       label: "Vista",
       grid: "Anteprime",

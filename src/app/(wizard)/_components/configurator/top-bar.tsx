@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Eye, Pencil, Redo2, Undo2 } from "lucide-react";
+import { ArrowLeft, Eye, Pencil, Redo2, Smartphone, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, SECONDARY_ACTION } from "@/app/_components/button-styles";
@@ -65,6 +65,8 @@ export interface TopBarProps {
   update?: { blocker: string | null; pending: boolean; onUpdate: () => void; onDiscard: () => void };
   /** Owner 2026-11-30: **Esporta** on an approved case; hidden (kept mounted) while `update` shows Scarta and Salva. */
   exportAction?: ReactNode;
+  /** Owner 2026-12-11: **Crea mockup** (Beta) beside Anteprima, out of Anteprima; absent, not shown. */
+  onMockup?: () => void;
 }
 
 /** *Salvato*, *Salvataggio…*, or *Non salvato. Nuovo tentativo…* after a failed save. */
@@ -267,6 +269,7 @@ export function TopBar({
   hideApproval = false,
   update,
   exportAction,
+  onMockup,
 }: TopBarProps) {
   const approvalReasonId = useId();
   const updateReasonId = useId();
@@ -299,6 +302,15 @@ export function TopBar({
         >
           {preview ? <Pencil aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
         </button>
+        {onMockup !== undefined && !preview && (
+          <button type="button" data-mockup-open onClick={onMockup} className={cn(SECONDARY_ACTION, "h-8 shrink-0 gap-1.5 px-3 text-[13px]")}>
+            <Smartphone aria-hidden="true" className="size-3.5" />
+            {it.configurator.mockup.open}
+            <span className="rounded-full bg-surface-control px-1.5 py-px font-label text-[10px] font-semibold tracking-[0.04em] text-foreground-muted uppercase">
+              {it.configurator.mockup.beta}
+            </span>
+          </button>
+        )}
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-2">
