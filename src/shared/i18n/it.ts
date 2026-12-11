@@ -22,10 +22,6 @@ export const it = {
       /** Every role: the collections (Story 5.10a), after the cases and the library. */
       collections: "Raccolte",
       /** Above Nuova case history: searches the case list and opens it filtered. */
-      search: {
-        label: "Cerca progetto o cliente",
-        placeholder: "Cerca…",
-      },
       /** After Case in the sidebar: `{n}` cases waiting for a review. */
       toReview: "{n} da approvare",
     },

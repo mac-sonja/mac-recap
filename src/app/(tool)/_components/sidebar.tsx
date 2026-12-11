@@ -1,12 +1,10 @@
 "use client";
 
-import { Building2, Folder, Layers, LayoutDashboard, Library, Plus, Search, Users, type LucideIcon } from "lucide-react";
+import { Building2, Folder, Layers, LayoutDashboard, Library, Plus, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { usePathname } from "next/navigation";
 import { PRESSABLE } from "@/app/_components/button-styles";
 import { caseStudiesHref } from "@/app/_lib/routes";
-import { SEARCH_FIELD, SEARCH_ICON } from "@/app/_components/field-styles";
 import type { ThemeChoice } from "@/app/_lib/theme";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
@@ -101,52 +99,6 @@ function NavLink({
   );
 }
 
-/**
- * The search above **Nuova case history**: Enter opens the Case history page filtered
- * by the text (`?q=`), which searches names, clients, codes and business lines.
- * Collapsed (1024–1279 px) it is a magnifier that opens the Case history page.
- */
-function SidebarSearch() {
-  const router = useRouter();
-  const id = useId();
-  const [text, setText] = useState("");
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const query = text.trim();
-    router.push(query === "" ? "/case-studies" : `/case-studies?q=${encodeURIComponent(query)}`);
-    setText("");
-  }
-
-  return (
-    <>
-      <form role="search" onSubmit={submit} className="relative mb-3 hidden xl:block">
-        <label htmlFor={id} className="sr-only">
-          {it.shell.nav.search.label}
-        </label>
-        <Search aria-hidden="true" className={SEARCH_ICON} />
-        <input
-          id={id}
-          type="search"
-          autoComplete="off"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder={it.shell.nav.search.placeholder}
-          className={SEARCH_FIELD}
-        />
-      </form>
-      <Link
-        href="/case-studies"
-        title={it.shell.nav.search.label}
-        aria-label={it.shell.nav.search.label}
-        className="mb-3 flex h-9 items-center justify-center rounded-md text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground xl:hidden"
-      >
-        <Search aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
-      </Link>
-    </>
-  );
-}
-
 export function Sidebar({
   showNewCaseStudy,
   showCaseStudies,
@@ -177,7 +129,6 @@ export function Sidebar({
             {it.app.wordmarkSuffix}
           </span>
         </p>
-        {showCaseStudies && <SidebarSearch />}
         {showNewCaseStudy && (
           <Link
             href="/case-studies/new"
