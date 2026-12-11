@@ -1,16 +1,13 @@
-import { referencedAssetIds } from "@/modules/case-study";
 import { JOB_ABORTED, type Job, type JobFailure, type JobHandler, type JobOutcome } from "@/modules/jobs";
-import { composeParts, type ComposeOptions } from "@/modules/rendering/compose";
-import { exportHtml, exportPagesHtml } from "@/modules/rendering/application/export-html";
+import { makeDrawInput, type DrawInputDeps } from "@/modules/rendering/application/draw-input";
+import { exportHtmlOf } from "@/modules/rendering/application/export-html";
 import {
   bundleHashOfDrawings,
-  composePartOf,
   drawingOfCase,
   readCollectionSources,
   readExportSources,
   readPackSources,
   sameParts,
-  type DrawPart,
   type CollectionSourceDeps,
   type ExportDrawing,
   type PackSourceDeps,
@@ -30,38 +27,19 @@ import {
   type ExportPayload,
   type ExportRecord,
 } from "@/modules/rendering/domain/export";
-import { BUSINESS_LINES, type BusinessLine } from "@/modules/case-study";
 import { getFormat } from "@/modules/rendering/domain/formats";
 import type { ExportBrowser } from "@/modules/rendering/ports/export-browser";
 import type { ExportRepository } from "@/modules/rendering/ports/export-repository";
 import type { ExportStorage } from "@/modules/rendering/ports/export-storage";
-import type { BoundValues, RenderAsset } from "@/modules/rendering/templates/types";
-import { it } from "@/shared/i18n/it";
 import { log, type LogContext } from "@/shared/log";
 import { err, ok, type Result } from "@/shared/result";
 
-/** A case or client image or video, as its listing gives it. */
-export interface MediaFile {
-  id: string;
-  kind: string;
-}
-
-/** A signed GET of a rendition (`material.getRendition` / `getClientRendition`). */
-type GetRendition = (assetId: string, specName: string) => Promise<Result<{ url: string; contentType: string }>>;
+export type { MediaFile } from "@/modules/rendering/application/draw-input";
 
 /** What the export handler needs, injected so unit tests use a fake browser and no database (wired in `worker.ts`). */
-export interface ExportHandlerDeps extends PackSourceDeps, CollectionSourceDeps {
+export interface ExportHandlerDeps extends PackSourceDeps, CollectionSourceDeps, DrawInputDeps {
   exports: Pick<ExportRepository, "findByHash" | "insert">;
   storage: Pick<ExportStorage, "upload" | "read">;
-  /** `material.listAssets`: the case's live files. */
-  listCaseMedia(caseId: string): Promise<Result<readonly MediaFile[]>>;
-  /** `case-study.listClientMaterial`: the client's live files. */
-  listClientMedia(clientId: string): Promise<Result<readonly MediaFile[]>>;
-  getRendition: GetRendition;
-  /** The client files' renditions (deferred work: exports resolve client files through `client_rendition`). */
-  getClientRendition: GetRendition;
-  /** The client's current logo file, or `null` when it has none or its object is missing. */
-  readClientLogo(clientId: string): Promise<Result<{ bytes: Uint8Array; contentType: string } | null>>;
   /** Downloads a signed URL's bytes; throws on failure. */
   fetchBytes(url: string, signal: AbortSignal): Promise<Uint8Array>;
   /** An SVG logo as PNG bytes, network off. */
@@ -95,39 +73,10 @@ const PERMANENT = new Set([
 const asFailure = (error: { code: string; message: string; retryable?: boolean }): Result<never, JobFailure> =>
   fail(error.code as Uppercase<string>, error.message, error.retryable ?? !PERMANENT.has(error.code));
 
-/** The rendition a still export draws: an image's display copy, a video's poster frame. */
-const STILL_SPEC: Readonly<Record<string, string>> = { image: "image.display", video: "video.poster" };
-
-/**
- * A referenced file whose rendition is not made yet (or whose file just went): the export
- * waits and retries, so a stored file (reused for its hash forever) never misses an image.
- */
-const NOT_READY = new Set(["RENDITION_NOT_READY", "NOT_FOUND"]);
-
-/** Logo failures that asking again cannot fix: the pages are drawn without the logo. */
-const LOGO_SKIPPED = new Set(["LOGO_UNSAFE", "LOGO_RASTERISE_FAILED"]);
-
 /** How many pages a PDF has: its `/Type /Page` objects (Chromium writes no object streams). */
 export function pdfPageCount(bytes: Uint8Array): number {
   return Buffer.from(bytes).toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
 }
-
-const isBusinessLine = (line: string): line is BusinessLine => (BUSINESS_LINES as readonly string[]).includes(line);
-
-/**
- * The clients a drawing's parts draw, each once, in order: the drawing's own client first (a
- * case's or a pack's only one), then any other a collection's parts belong to (Story 5.10b).
- */
-function clientsOf(drawing: ExportDrawing): { id: string; logoId: string | null }[] {
-  const clients = [drawing.client];
-  for (const part of drawing.parts) {
-    if (clients.some((c) => c.id.toLowerCase() === part.clientId.toLowerCase())) continue;
-    clients.push({ id: part.clientId, logoId: part.content.client.logoId });
-  }
-  return clients;
-}
-
-const dataUrl = (contentType: string, bytes: Uint8Array) => `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
 
 /**
  * The payload's case id, for `job_failed` (a failed export never changes the case's
@@ -158,130 +107,17 @@ function caseIdOf(job: Job): string | null {
  * 1920×1080 pages, or one 1080×1080 PNG per slide in a ZIP), stores the file and writes
  * the immutable `export` row. It never touches the case's status.
  */
-/** How a drawing's parts are composed: a pack's rule, and a collection's own copies of MAC's pages. */
-function composeOptionsOf(drawing: ExportDrawing): ComposeOptions {
-  return { ...(drawing.pack ? { pack: true } : {}), ...(drawing.brand === undefined ? {} : { brand: drawing.brand }) };
-}
-
 export function makeExportHandler(deps: ExportHandlerDeps): JobHandler {
-  async function mediaAssets(drawing: ExportDrawing, signal: AbortSignal): Promise<Result<Record<string, RenderAsset>, Failure>> {
-    const wanted = new Set<string>();
-    if (drawing.summary !== undefined) {
-      // A collection's summary post (owner, 2026-12-01): only its shown pages.
-      for (const id of referencedAssetIds({ pages: drawing.summary.pages })) wanted.add(id);
-    } else {
-      // Only the pages the file draws: a pack drops each case's own intro and Carosello Chiusura.
-      const composed = composeParts(
-        drawing.parts.map((part) => composePartOf(part)),
-        drawing.format,
-        composeOptionsOf(drawing),
-      );
-      for (const segment of composed.segments) for (const id of referencedAssetIds({ pages: segment.pages })) wanted.add(id);
-    }
-    if (wanted.size === 0) return ok({});
-    // A summary post's images are the files of the cases it was written from; it draws no client file.
-    const caseIds =
-      drawing.summary !== undefined ? [...drawing.summary.caseIds] : drawing.parts.flatMap((part) => (part.caseId === null ? [] : [part.caseId]));
-    // Each part's client's files: one client for a case or a pack, several for a collection (5.10b).
-    const clientIds = drawing.summary !== undefined ? [] : clientsOf(drawing).map((client) => client.id);
-    const [caseLists, clientLists] = await Promise.all([
-      Promise.all(caseIds.map((id) => deps.listCaseMedia(id))),
-      Promise.all(clientIds.map((id) => deps.listClientMedia(id))),
-    ]);
-    const caseFiles: MediaFile[] = [];
-    for (const listed of caseLists) {
-      // A post's case deleted since it was written: its images draw as placeholders.
-      if (!listed.ok && drawing.summary !== undefined && listed.error.code === "NOT_FOUND") continue;
-      if (!listed.ok) return listed;
-      caseFiles.push(...listed.value);
-    }
-    const clientFiles: MediaFile[] = [];
-    for (const listed of clientLists) {
-      if (!listed.ok) return listed;
-      clientFiles.push(...listed.value);
-    }
-    const sources: [MediaFile, GetRendition][] = [
-      ...caseFiles.map((file): [MediaFile, GetRendition] => [file, deps.getRendition]),
-      ...clientFiles.map((file): [MediaFile, GetRendition] => [file, deps.getClientRendition]),
-    ].filter(([file]) => wanted.has(file.id.toLowerCase()) && Object.hasOwn(STILL_SPEC, file.kind));
-
-    const assets: Record<string, RenderAsset> = {};
-    for (const [file, getRendition] of sources) {
-      signal.throwIfAborted();
-      if (Object.hasOwn(assets, file.id)) continue;
-      const link = await getRendition(file.id, STILL_SPEC[file.kind]);
-      if (!link.ok) {
-        if (NOT_READY.has(link.error.code)) {
-          return err({ code: "RENDITION_NOT_READY", message: "A display copy is not ready yet.", retryable: true });
-        }
-        return link;
-      }
-      const url = dataUrl(link.value.contentType, await deps.fetchBytes(link.value.url, signal));
-      assets[file.id] = file.kind === "video" ? { url, kind: "video", posterUrl: url } : { url, kind: "image" };
-    }
-    return ok(assets);
-  }
-
-  async function logoUrl(drawing: ExportDrawing, client: { id: string; logoId: string | null }): Promise<Result<string | null>> {
-    if (client.logoId === null) return ok(null);
-    const logo = await deps.readClientLogo(client.id);
-    if (!logo.ok) return logo;
-    if (logo.value === null || logo.value.bytes.length === 0) return ok(null);
-    if (logo.value.contentType === "image/svg+xml") {
-      const png = await deps.rasteriseSvg(logo.value.bytes);
-      if (png.ok) return ok(dataUrl("image/png", png.value));
-      if (!LOGO_SKIPPED.has(png.error.code)) return png;
-      // A case of this client: a collection's parts belong to several.
-      const caseId = drawing.parts.find((p) => p.caseId !== null && p.clientId.toLowerCase() === client.id.toLowerCase())?.caseId ?? undefined;
-      log.warn(`export drawn without the logo: ${png.error.code}`, { caseId, clientId: client.id });
-      return ok(null);
-    }
-    return ok(dataUrl(logo.value.contentType, logo.value.bytes));
-  }
-
-  /** Each client's logo as the pages draw it, by client id (lower case). */
-  async function logoUrls(drawing: ExportDrawing): Promise<Result<Map<string, string | null>>> {
-    const logos = new Map<string, string | null>();
-    for (const client of clientsOf(drawing)) {
-      const url = await logoUrl(drawing, client);
-      if (!url.ok) return url;
-      logos.set(client.id.toLowerCase(), url.value);
-    }
-    return ok(logos);
-  }
-
-  function valuesOf(part: DrawPart, logo: string | null): BoundValues {
-    const { client, case: c } = part.content;
-    return {
-      client: { name: client.name, sector: client.sector, description: client.description, logoUrl: logo, results: client.results, testimonial: client.testimonial },
-      case: { year: c.year, services: c.services.filter(isBusinessLine).map((line) => it.businessLines[line]), results: c.results, testimonial: c.testimonial },
-    };
-  }
+  const drawInput = makeDrawInput(deps, { kind: "inline", fetchBytes: deps.fetchBytes, rasteriseSvg: deps.rasteriseSvg });
 
   async function draw(drawing: ExportDrawing, signal: AbortSignal): Promise<Result<Uint8Array, Failure>> {
-    const { format, summary } = drawing;
-    // A summary post binds no client field: no logo is read.
-    const [assets, logos] = await Promise.all([
-      mediaAssets(drawing, signal),
-      summary !== undefined ? Promise.resolve(ok(new Map<string, string | null>())) : logoUrls(drawing),
-    ]);
-    if (!assets.ok) return assets;
-    if (!logos.ok) return logos;
-    const fontCss = await deps.fontCss();
+    const { format } = drawing;
+    const drawn = await drawInput(drawing, signal);
+    if (!drawn.ok) return drawn;
     const size = getFormat(format).pixelSize;
     let html: string;
     try {
-      html =
-        summary !== undefined
-          ? // Owner, 2026-12-01: the post's pages by its own template, not `composeParts` (it composes case and intro parts only).
-            exportPagesHtml({ template: summary.template, pages: summary.pages, assets: assets.value, format, size, fontCss })
-          : exportHtml({
-              parts: drawing.parts.map((part) => composePartOf(part, valuesOf(part, logos.value.get(part.clientId.toLowerCase()) ?? null), assets.value)),
-              format,
-              size,
-              fontCss,
-              compose: composeOptionsOf(drawing),
-            });
+      html = exportHtmlOf(drawn.value, size, await deps.fontCss());
     } catch {
       return err({ code: "EXPORT_RENDER_FAILED", message: "The pages could not be drawn.", retryable: false });
     }

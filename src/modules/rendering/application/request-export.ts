@@ -82,7 +82,7 @@ export interface RequestExportDeps extends ExportSourceDeps {
   recordEvent(actor: Actor, input: { caseId: string; type: string; revisionId: string; data: Record<string, string> }): Promise<Result<unknown>>;
 }
 
-const invalid = (fields: string[]) => err({ code: "INVALID_INPUT", message: `Invalid or missing: ${fields.join(", ")}.`, details: { fields } });
+export const invalid = (fields: string[]) => err({ code: "INVALID_INPUT", message: `Invalid or missing: ${fields.join(", ")}.`, details: { fields } });
 
 const isUuid = (value: unknown) => z.uuid().safeParse(value).success;
 
@@ -99,7 +99,7 @@ function statusFields(input: unknown, subjectKey: "caseId" | "clientId" | "colle
   return bad.length > 0 ? bad : ["input"];
 }
 
-function fieldsOf(issues: readonly { path: readonly PropertyKey[] }[]): string[] {
+export function fieldsOf(issues: readonly { path: readonly PropertyKey[] }[]): string[] {
   return [...new Set(issues.map((issue) => String(issue.path[0] ?? "input")))];
 }
 
@@ -136,7 +136,7 @@ export function makeEnsureExport(deps: Pick<RequestExportDeps, "exports">) {
  * Errors: `FORMAT_NOT_EXPORTABLE` (Video), `INVALID_INPUT` naming the field for an id
  * outside the registry or a repeated one.
  */
-function formatsOf(input: { format: string } | { formats: string[] }): Result<ExportFormatId[]> {
+export function formatsOf(input: { format: string } | { formats: string[] }): Result<ExportFormatId[]> {
   const field = "format" in input ? "format" : "formats";
   const given = "format" in input ? [input.format] : input.formats;
   for (const format of given) {

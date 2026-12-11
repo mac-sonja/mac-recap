@@ -4,7 +4,7 @@ import { failure, type ActionResult } from "@/app/_lib/action-result";
 import { authorize, getActor } from "@/modules/access";
 import * as collection from "@/modules/collection";
 import * as rendering from "@/modules/rendering/server";
-import type { ExportTicket } from "@/modules/rendering/server";
+import type { ExportTicket, PreparedExport } from "@/modules/rendering/server";
 import { kickAiJobs } from "@/server/ai-jobs";
 
 // Story 5.10a: one collection's Pagine panel and top bar; 5.11a: its own text edits, hidden
@@ -196,4 +196,20 @@ export async function getCollectionExportStatus(input: unknown): Promise<ActionR
   if (!approved.ok) return failure(approved.error);
   const status = await rendering.collectionStatus(actor.value, input);
   return status.ok ? status : failure(status.error);
+}
+
+/**
+ * **Esporta** on a collection, made in the browser (owner 2026-12-11): input as
+ * `requestCollectionExport`, authorized the same way. Its pages' HTML and their files'
+ * short-lived links (`leftOut` as there); nothing is stored or enqueued.
+ */
+export async function prepareCollectionExport(input: unknown): Promise<ActionResult<PreparedExport>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "manage collections");
+  if (!decision.ok) return failure(decision.error);
+  const approved = authorize(actor.value, "export", { status: "approved" });
+  if (!approved.ok) return failure(approved.error);
+  const prepared = await rendering.prepareCollection(input);
+  return prepared.ok ? prepared : failure(prepared.error);
 }
