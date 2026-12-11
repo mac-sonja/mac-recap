@@ -7,5 +7,6 @@
     [1034, 637],
     [366, 852]
   ],
+  "blankWhenEmpty": true,
   "notch": { "width": 92, "height": 32, "radius": 10 }
 }

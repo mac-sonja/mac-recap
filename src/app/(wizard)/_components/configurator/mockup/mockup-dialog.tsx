@@ -397,6 +397,14 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose 
                   {/* Static files from public/: no next/image. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={m.photo} alt="" draggable={false} className="absolute inset-0 size-full" />
+                  {shown === null && m.spec.blankWhenEmpty === true && (
+                    // A photo whose screen shows sample content (the desktop): blanked while empty, like the phone's.
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-0 left-0 origin-top-left bg-white"
+                      style={{ width: spec.screen.width, height: spec.screen.height, borderRadius: m.borderRadius, transform: m.transform }}
+                    />
+                  )}
                   {shown !== null && box !== null && (
                     <div
                       data-mockup-screen
@@ -433,15 +441,6 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose 
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={m.frame} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full" />
                 </div>
-              )}
-              {(shown === null || over) && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface-raised px-3 py-1.5 font-label text-[12.5px] font-medium whitespace-nowrap text-foreground shadow-card"
-                  style={{ left: `${(m.centre[0] / spec.image.width) * 100}%`, top: `${(m.centre[1] / spec.image.height) * 100}%` }}
-                >
-                  {over ? copy.dropNow : copy.dropHere}
-                </span>
               )}
             </div>
           </div>

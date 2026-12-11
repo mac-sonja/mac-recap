@@ -1760,20 +1760,16 @@ export const it = {
       /** A picked file's order, for a screen reader: `{name}` and its position `{n}`. */
       picked: "{name}, numero {n}",
     },
-    /** The mockup generator (Beta, owner 2026-12-11): a hand holding a phone or a laptop, a media dragged onto its screen. */
+    /** The mockup generator (Beta, owner 2026-12-11): a hand holding a phone or a desktop (a laptop photo), a media dragged onto its screen. */
     mockup: {
       title: "Mockup",
       beta: "Beta",
       lead: "Trascina un’immagine o un video sullo schermo e spostalo per inquadrarlo. Inserisci lo mette nella pagina e nei Media.",
       /** The picker's heading and its mockups (also the PNG's name ending, in lower case). */
       device: "Dispositivo",
-      devices: { "hand-phone": "Smartphone", laptop: "Laptop" },
+      devices: { "hand-phone": "Smartphone", laptop: "Desktop" },
       /** The stage, for a screen reader. */
       stage: "Schermo del mockup. Trascina per spostare il media, usa la rotella o + e − per lo zoom, le frecce per muoverlo.",
-      /** Over the empty screen. */
-      dropHere: "Trascina qui un media",
-      /** Over the screen while something is dragged over it. */
-      dropNow: "Rilascia qui",
       fromMedia: "Dai Media",
       fromComputer: "Dal computer",
       chooseFile: "Scegli un file",
