@@ -6,7 +6,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { createCaseStudy } from "@/app/(tool)/case-studies/actions";
 import { PRESSABLE, PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
-import { FIELD, FIELD_LABEL } from "@/app/_components/field-styles";
+import { FIELD, FIELD_HINT, FIELD_LABEL } from "@/app/_components/field-styles";
 import { wizardHref } from "@/app/_lib/routes";
 import type { ClientRef } from "@/modules/case-study";
 import { it } from "@/shared/i18n/it";
@@ -27,6 +27,7 @@ export interface NewCaseDialogProps {
  * wizard that asks only for the client. **Avanti** creates the draft with the
  * placeholder title *Nome progetto* and no business line (Dettagli sets both) and
  * opens Materiale. **Annulla** or Esc goes back to Case history; nothing is created.
+ * Under the search, *Nuovo cliente?* links to Clienti (owner, 2026-12-11).
  */
 export function NewCaseDialog({ clients, initialClientId, year }: NewCaseDialogProps) {
   const router = useRouter();
@@ -86,7 +87,14 @@ export function NewCaseDialog({ clients, initialClientId, year }: NewCaseDialogP
               invalid={error !== null}
               describedBy={error === null ? undefined : errorId}
               className={FIELD}
+              noMatchLink={false}
             />
+            <p className={cn(FIELD_HINT, "mt-0.5")}>
+              {it.wizard.newClient}{" "}
+              <Link href="/clients" className="underline underline-offset-2 hover:text-foreground-strong">
+                {it.wizard.newClientLink}
+              </Link>
+            </p>
           </>
         ) : (
           <p className="font-body text-sm text-foreground">
