@@ -26,6 +26,7 @@ import { cn } from "@/shared/utils";
 import { Dialog } from "@/app/_components/dialog";
 import { AnimationDialog } from "./animation-dialog";
 import { MockupDialog } from "./mockup/mockup-dialog";
+import { uploadMockup } from "./mockup/upload-mockup";
 import { BoundFieldPanel } from "./bound-field-panel";
 import {
   boundEditorOf,
@@ -61,6 +62,7 @@ import {
   deletePage,
   forgetAssets,
   insertAnimation,
+  insertMedia,
   insertNewElement,
   MAX_ELEMENTS_PER_BLOCK,
   MAX_PAGES_PER_FORMAT,
@@ -610,8 +612,13 @@ export function Configurator({
 
   /** The Animazione dialog (Story 4.5c): a new animation for a block, or an existing one to change. */
   /** `before`: a dropped Animazione goes before that element (Story 4.3e); else at the block's end. */
-  /** The mockup generator (Beta, owner 2026-12-11). */
-  const [mockupOpen, setMockupOpen] = useState(false);
+  /**
+   * The mockup generator (Beta, owner 2026-12-11), opened by Elementi's Mockup for a block as
+   * Animazione is: its Inserisci puts the mockup there as an image (`before`: where it was dropped).
+   */
+  const [mockupTarget, setMockupTarget] = useState<{ pageKey: string; blockId: string; before?: string } | null>(null);
+  /** Bumped once a mockup is in the Media: the Media tab reads its files again. */
+  const [mediaRefresh, setMediaRefresh] = useState(0);
   const [animationDialog, setAnimationDialog] = useState<{ pageKey: string; blockId: string; elementId?: string; before?: string } | null>(null);
 
   /** A double-click (or Enter) on an element: a text with its own words opens for typing; any other text says it can't yet; an animation opens its dialog. */
@@ -824,11 +831,12 @@ export function Configurator({
     (key: ElementKey) => {
       if (!editable) return;
       const current = formats[formatId];
-      if (key === "animation") {
-        // The animation goes in once a style and media are chosen (mockup `addElement`).
+      if (key === "animation" || key === "mockup") {
+        // The animation (or the mockup) goes in once it is chosen in its dialog (mockup `addElement`).
         if (selection?.blockId === undefined || block === undefined) say(it.configurator.edit.needBlock);
         // A full block says so before any choice is made.
         else if (block.elements.length >= MAX_ELEMENTS_PER_BLOCK) say(it.configurator.edit.blockFull);
+        else if (key === "mockup") setMockupTarget({ pageKey: selection.pageKey, blockId: selection.blockId });
         else setAnimationDialog({ pageKey: selection.pageKey, blockId: selection.blockId });
         return;
       }
@@ -864,6 +872,36 @@ export function Configurator({
       if (next !== current) commit({ ...formats, [formatId]: next }, formatId);
     },
     [animationDialog, applyPageEdit, commit, editable, formatId, formats],
+  );
+
+  /** Puts an uploaded mockup on the page: read through a ref, so the edit sees the document as it is once the upload is done. */
+  const placeMockup = useRef<(assetId: string) => boolean>(() => false);
+  useEffect(() => {
+    placeMockup.current = (assetId: string) => {
+      const target = mockupTarget;
+      if (!editable || target === null) return false;
+      return applyPageEdit(insertMedia(formats[formatId], target.pageKey, target.blockId, { id: assetId, kind: "image" }, newId, target.before));
+    };
+  });
+
+  /**
+   * The mockup dialog's Inserisci (owner 2026-12-11): the PNG goes in the Media (as a dropped file
+   * does), then on the page as an image where the Mockup element was put; one undo step. Drawn at
+   * once from the PNG itself while its rendition is made; false if the upload failed.
+   */
+  const insertMockup = useCallback(
+    async (png: File): Promise<boolean> => {
+      if (!editable || mockupTarget === null) return false;
+      const assetId = await uploadMockup(subject, png);
+      if (assetId === null) return false;
+      setAssets((current) => (assetId in current ? current : { ...current, [assetId]: { url: URL.createObjectURL(png), kind: "image" } }));
+      // In the Media either way: a refused placement (a block filled meanwhile) has said why.
+      placeMockup.current(assetId);
+      setMockupTarget(null);
+      setMediaRefresh((n) => n + 1);
+      return true;
+    },
+    [editable, mockupTarget, subject],
   );
 
   /** A selected animation's Tipo, Adattamento or Dimensione; a Dimensione slide is one undo step. */
@@ -903,18 +941,20 @@ export function Configurator({
       if (drag.kind === "new") {
         const key = drag.element;
         if (key === "block") applyPageEdit(addBlock(current, target.pageKey, undefined, formatId, templateOf(target.pageKey), newId));
-        else if (key !== "animation") applyDrop(insertNewElement(current, target, key, newId));
+        else if (key !== "animation" && key !== "mockup") applyDrop(insertNewElement(current, target, key, newId));
         else {
           const into = current.find((p) => p.pageKey === target.pageKey)?.blocks.find((b) => b.blockId === target.blockId);
           if (into === undefined) say(it.configurator.edit.dropOffBlock);
           else if (into.elements.length >= MAX_ELEMENTS_PER_BLOCK) say(it.configurator.edit.blockFull);
           else {
             setSelection({ pageKey: target.pageKey, blockId: into.blockId });
-            setAnimationDialog({
+            const at = {
               pageKey: target.pageKey,
               blockId: into.blockId,
               ...(target.beforeElementId === undefined ? {} : { before: target.beforeElementId }),
-            });
+            };
+            if (key === "mockup") setMockupTarget(at);
+            else setAnimationDialog(at);
           }
         }
         return;
@@ -1855,7 +1895,6 @@ export function Configurator({
             onTextSettings={textSettings}
             onGroupAlign={groupAlign}
             onAddElement={addFromElementi}
-            onMockup={() => setMockupOpen(true)}
             onDragElement={editable ? setDragging : undefined}
             onRemove={removeSelected}
             onLayout={pickLayout}
@@ -1939,7 +1978,14 @@ export function Configurator({
               onSubmit={submitAnimation}
               onClose={() => setAnimationDialog(null)}
             />
-            <MockupDialog open={mockupOpen} files={pickable} assets={assets} fileName={`mockup-${header.code}`} onClose={() => setMockupOpen(false)} />
+            <MockupDialog
+              open={mockupTarget !== null}
+              files={pickable}
+              assets={assets}
+              fileName={`mockup-${header.code}`}
+              onInsert={insertMockup}
+              onClose={() => setMockupTarget(null)}
+            />
             {!leftOpen && !preview && (
               <button
                 ref={showLeft}
@@ -1991,6 +2037,7 @@ export function Configurator({
             onPickMedia={editable ? pickFile : undefined}
             onMediaListed={listed}
             mediaRemoval={removal}
+            mediaRefresh={mediaRefresh}
             onHide={() => toggleRight(false)}
             hideRef={hideRight}
           />

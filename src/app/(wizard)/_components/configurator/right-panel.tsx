@@ -118,6 +118,8 @@ export interface RightPanelProps {
   onMediaListed?: (files: readonly ListedAsset[]) => void;
   /** The Media tab's bin on its own files (owner 2026-12-04); undefined for a role that may not remove them. */
   mediaRemoval?: MediaRemoval;
+  /** Bumped when a file reached the Media from elsewhere (a mockup's Inserisci): the tab reads its files again. */
+  mediaRefresh?: number;
   onHide: () => void;
   hideRef: Ref<HTMLButtonElement>;
 }
@@ -181,6 +183,7 @@ export function RightPanel({
   onPickMedia,
   onMediaListed,
   mediaRemoval,
+  mediaRefresh,
   onHide,
   hideRef,
 }: RightPanelProps) {
@@ -461,6 +464,7 @@ export function RightPanel({
         onPick={onPickMedia}
         onListed={onMediaListed}
         removal={mediaRemoval}
+        {...(mediaRefresh === undefined ? {} : { refresh: mediaRefresh })}
       />
     </aside>
   );

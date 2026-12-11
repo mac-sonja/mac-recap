@@ -424,6 +424,7 @@ describe("configurator copy", () => {
       "Immagine",
       "Video",
       "Animazione",
+      "Mockup",
     ]);
     expect([t("configurator.tabs.pages"), t("configurator.tabs.media"), t("configurator.search.placeholder")]).toEqual(["Pagine", "Media", "Cerca"]);
     expect([t("configurator.panels.hideLeft"), t("configurator.panels.showLeft")]).toEqual([

@@ -205,6 +205,23 @@ export function insertAnimation(
   return { ok: true, pages: next, selection: { pageKey, blockId, elementId: element.elementId } };
 }
 
+/**
+ * A new image or video of `file` (`fill`) in block `blockId` of page `pageKey`, before element
+ * `beforeElementId` (a drop) or at the block's end; selected. Unlike `placeMedia`, it never takes
+ * the place of the image under it: the mockup generator's **Inserisci** (owner 2026-12-11) adds,
+ * as Animazione does. Refused: no such block, a full one.
+ */
+export function insertMedia(pages: readonly Page[], pageKey: string, blockId: string, file: MediaFile, newId: () => string, beforeElementId?: string): PageEdit {
+  const index = pages.findIndex((p) => p.pageKey === pageKey);
+  const block = index < 0 ? undefined : pages[index]!.blocks.find((b) => b.blockId === blockId);
+  if (block === undefined) return refused("noBlock");
+  if (block.elements.length >= MAX_ELEMENTS_PER_BLOCK) return refused("blockFull");
+  const element: DocumentElement = { elementId: newId(), type: file.kind, assetId: file.id, fit: "fill" };
+  const pos = dropIndex(block.elements, beforeElementId);
+  const next = withPage(pages, index, (page) => page.blocks.find((b) => b.blockId === blockId)!.elements.splice(pos, 0, element));
+  return { ok: true, pages: next, selection: { pageKey, blockId, elementId: element.elementId } };
+}
+
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 
 /**

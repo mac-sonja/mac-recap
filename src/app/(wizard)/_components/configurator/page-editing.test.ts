@@ -24,6 +24,7 @@ import {
   forgetAssets,
   deletePage,
   insertAnimation,
+  insertMedia,
   insertNewElement,
   MAX_ANIMATION_MEDIA,
   MAX_BLOCKS_PER_PAGE,
@@ -666,6 +667,21 @@ describe("insertAnimation and withAnimation (Story 4.5c)", () => {
     const full = pages();
     full[0]!.blocks[0]!.elements = Array.from({ length: MAX_ELEMENTS_PER_BLOCK }, (_, i) => ({ elementId: `cccccccc-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, type: "divider" as const }));
     expect(insertAnimation(full, P, B, { animation: "wheel_02", assetIds: [A1] }, ids())).toEqual({ ok: false, reason: "blockFull" });
+  });
+
+  it("insertMedia (a mockup's Inserisci) adds an image before the dropped-on element, never in its place, and refuses as insertAnimation", () => {
+    const T = "dddddddd-0000-4000-8000-000000000023";
+    const atEnd = insertMedia(pages(), P, B, { id: A1, kind: "image" }, ids());
+    if (!atEnd.ok) throw new Error("insert");
+    const added = atEnd.pages[0]!.blocks[0]!.elements[1]!;
+    expect(added).toEqual({ elementId: expect.any(String), type: "image", assetId: A1, fit: "fill" });
+    expect(atEnd.selection).toEqual({ pageKey: P, blockId: B, elementId: added.elementId });
+    expect(() => pageSchema.parse(atEnd.pages[0])).not.toThrow();
+    // Dropped on an image: a second image goes before it, the first one stays.
+    const before = insertMedia(atEnd.pages, P, B, { id: A2, kind: "image" }, ids(), added.elementId);
+    if (!before.ok) throw new Error("insert");
+    expect(before.pages[0]!.blocks[0]!.elements.map((e) => (e.type === "image" ? e.assetId : e.elementId))).toEqual([T, A2, A1]);
+    expect(insertMedia(pages(), P, "dddddddd-0000-4000-8000-000000000099", { id: A1, kind: "image" }, ids())).toEqual({ ok: false, reason: "noBlock" });
   });
 
   it("patches type, media, fit and size (clamped), and changes nothing for the same values or another element", () => {

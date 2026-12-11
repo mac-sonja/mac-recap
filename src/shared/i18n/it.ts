@@ -1605,6 +1605,8 @@ export const it = {
       image: "Immagine",
       video: "Video",
       animation: "Animazione",
+      /** Opens the mockup generator (Beta); its Inserisci puts the mockup on the page as an image. */
+      mockup: "Mockup",
     },
     /** A selected element's name, keyed by element type (a text shows its style's name). */
     elementTypes: {
@@ -1744,11 +1746,9 @@ export const it = {
     },
     /** The mockup generator (Beta, owner 2026-12-11): a hand holding a phone or a laptop, a media dragged onto its screen. */
     mockup: {
-      /** The last button of Elementi: opens the generator. */
-      element: "Mockup",
       title: "Mockup",
       beta: "Beta",
-      lead: "Trascina un’immagine o un video sullo schermo, poi spostalo per inquadrarlo.",
+      lead: "Trascina un’immagine o un video sullo schermo e spostalo per inquadrarlo. Inserisci lo mette nella pagina e nei Media.",
       /** The picker's heading and its mockups (also the PNG's name ending, in lower case). */
       device: "Dispositivo",
       devices: { "hand-phone": "Smartphone", laptop: "Laptop" },
@@ -1768,8 +1768,11 @@ export const it = {
       /** `{n}` is the zoom in per cent. */
       zoomValue: "{n}%",
       clear: "Svuota",
-      close: "Chiudi",
+      cancel: "Annulla",
       download: "Scarica PNG",
+      insert: "Inserisci",
+      inserting: "Inserimento…",
+      insertFailed: "Non siamo riusciti a salvare il mockup nei Media. Riprova.",
       downloading: "Un momento…",
       wrongFile: "Questo file non va. Usa un’immagine o un video.",
       loadFailed: "Non siamo riusciti ad aprire il file. Riprova o scegline un altro.",

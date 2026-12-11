@@ -223,6 +223,8 @@ export interface MediaTabProps {
   onListed?: (files: readonly ListedAsset[]) => void;
   /** The bin on the tab's own files (never on the second group's); undefined: no bin. */
   removal?: MediaRemoval;
+  /** Bumped when a file reached the Media from elsewhere (a mockup's Inserisci): the files are read again, then polled while its thumbnail is made. */
+  refresh?: number;
 }
 
 /**
@@ -250,7 +252,7 @@ export interface MediaTabProps {
  * back with a message. A file on any page, or a client image that would leave fewer than the
  * minimum, is asked about first in a dialog; once removed it leaves every page too.
  */
-export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES, rules, assets, onPage, query, view, say, onPick, onListed, removal }: MediaTabProps) {
+export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES, rules, assets, onPage, query, view, say, onPick, onListed, removal, refresh = 0 }: MediaTabProps) {
   const [files, setFiles] = useState<readonly ListedAsset[]>(initialFiles);
   const [uploading, setUploading] = useState(0);
   const [storageOff, setStorageOff] = useState(false);
@@ -351,6 +353,14 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
     // relist reads only the case id and state setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, pollWindow]);
+
+  // A file put in the Media from elsewhere: read the files again; a new poll window if its thumbnail is still being made.
+  useEffect(() => {
+    if (refresh === 0) return;
+    void relist().then(() => setPollWindow((n) => n + 1));
+    // relist reads only the case id and state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh]);
 
   async function star(file: ListedAsset) {
     if (favouriteBusy.current.has(file.id)) return;
