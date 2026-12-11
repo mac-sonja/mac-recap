@@ -942,10 +942,11 @@ export function Configurator({
   });
 
   const insertMockup = useCallback(
-    async (png: File, setup: MockupSetup): Promise<boolean> => {
+    async (png: File, setup: MockupSetup): Promise<boolean | "full"> => {
       if (!editable || mockupTarget === null) return false;
       const assetId = await uploadMockup(subject, png);
       if (assetId === null) return false;
+      if (assetId === "full") return "full";
       setAssets((current) => (assetId in current ? current : { ...current, [assetId]: { url: URL.createObjectURL(png), kind: "image" } }));
       // In the Media either way: a refused placement (a block filled meanwhile) has said why.
       placeMockup.current(assetId, setup);
