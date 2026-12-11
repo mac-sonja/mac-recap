@@ -851,7 +851,7 @@ export function Canvas({
         // A click on the canvas around the pages clears the selection (never in Anteprima).
         if (!preview && event.target === event.currentTarget) onSelect(null);
       }}
-      className="flex h-full min-h-0 flex-col items-center overflow-auto px-7 pt-5 pb-20"
+      className="relative flex h-full min-h-0 flex-col items-center overflow-auto overscroll-contain px-7 pt-5 pb-20"
     >
       {video && (
         <div data-canvas-meta="" className="mb-3 flex w-full justify-center">

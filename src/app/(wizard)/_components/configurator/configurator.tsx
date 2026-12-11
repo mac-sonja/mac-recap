@@ -1753,7 +1753,7 @@ export function Configurator({
   const toolTemplate = toolPart?.template ?? template;
 
   return (
-    <div data-editable={editable} className="flex h-dvh flex-col bg-surface text-foreground">
+    <div data-editable={editable} className="relative flex h-dvh flex-col overflow-hidden bg-surface text-foreground">
       {filed?.element}
       <p className="m-auto max-w-prose p-8 text-center font-body text-base text-foreground lg:hidden">{it.configurator.narrowScreen}</p>
 
