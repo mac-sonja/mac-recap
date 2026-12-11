@@ -59,8 +59,8 @@ export interface MaterialStepProps {
   caseId?: string;
   /** The live files, oldest first (or in position order). */
   initialAssets: StepAsset[];
-  /** `MAX_ASSETS_PER_CASE`, or the client cap. */
-  maxAssets: number;
+  /** The client cap; a case has none (owner 2026-12-11). */
+  maxAssets?: number;
   /** `MAX_FILE_BYTES`. */
   maxFileBytes: number;
   /** `ALLOWED_CONTENT_TYPES`. */
@@ -235,7 +235,7 @@ export function MaterialStep({
   }, []);
 
   const tooLarge = fill(copy.errors.tooLarge, { size: Math.round(maxFileBytes / (1024 * 1024)) });
-  const limit = copyOverrides?.limit ?? fill(copy.errors.limit, { max: maxAssets });
+  const limit = copyOverrides?.limit ?? (maxAssets === undefined ? copy.errors.failed : fill(copy.errors.limit, { max: maxAssets }));
   const rejections: Readonly<Record<(typeof REJECTION_CODES)[number], string>> = {
     FILE_LIMIT_REACHED: limit,
     FILE_TOO_LARGE: tooLarge,
@@ -434,7 +434,7 @@ export function MaterialStep({
     const current = rowsRef.current;
     const live = current.filter((row) => row.state === "listed").length;
     const inFlight = current.filter((row) => row.state === "pending" && row.error === undefined).length;
-    let slots = maxAssets - live - inFlight;
+    let slots = maxAssets === undefined ? Infinity : maxAssets - live - inFlight;
 
     const jobs: UploadJob[] = [];
     const lines: string[] = [];
@@ -546,7 +546,7 @@ export function MaterialStep({
                 {copy.list.label}
               </h3>
               <span className="font-label text-xs text-foreground-muted">
-                {fill(copy.list.count, { n: listed.length, max: maxAssets })}
+                {maxAssets === undefined ? fill(copy.list.countAll, { n: listed.length }) : fill(copy.list.count, { n: listed.length, max: maxAssets })}
               </span>
             </div>
             <ul aria-labelledby={`${reasonId}-list`} className="overflow-hidden rounded-lg border border-border">

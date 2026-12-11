@@ -19,8 +19,8 @@ export interface AssetRepository {
   /** Non-deleted assets of the case; `err` only when the read fails. */
   countLive(caseId: string): Promise<Result<number>>;
   /**
-   * Inserts the asset under a per-case lock that re-checks the cap. `err
-   * FILE_LIMIT_REACHED` (cap reached), `NOT_FOUND` (case unknown or soft-deleted),
+   * Inserts the asset under a per-case lock (no file cap since 2026-12-11). `err
+   * NOT_FOUND` (case unknown or soft-deleted),
    * `ASSET_ALREADY_CONFIRMED` (this asset id exists); nothing is written on any `err`.
    */
   create(asset: NewAsset): Promise<Result<Asset>>;
@@ -53,8 +53,7 @@ export interface AssetRepository {
    * Compensation only: undoes `softDelete` when its `asset_removed` event could
    * not be written (no feature restores a removed file). Clears `deleted_at`
    * under the same lock as `create`: `ok(true)` undone, `ok(false)` it was
-   * already live (nothing written). `err NOT_FOUND` (no such asset in the case),
-   * `FILE_LIMIT_REACHED` (cap reached).
+   * already live (nothing written). `err NOT_FOUND` (no such asset in the case).
    */
   undoSoftDelete(caseId: string, assetId: string): Promise<Result<boolean>>;
   /**

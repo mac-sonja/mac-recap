@@ -70,7 +70,6 @@ export type {
 export {
   ALLOWED_CONTENT_TYPES,
   ASSET_KINDS,
-  MAX_ASSETS_PER_CASE,
   MAX_FILE_BYTES,
 } from "@/modules/material/domain/files";
 export type { AllowedContentType, AssetKind } from "@/modules/material/domain/files";
@@ -121,7 +120,7 @@ const storyLimits = (): CaseStoryLimits => ({
  * browser sends the raw file to `url` with those headers. Input
  * `{ caseId, contentType, sizeBytes }`. Call only after `authorize(actor, 'upload')`.
  * Errors: `INVALID_INPUT`, `FILE_TYPE_NOT_ALLOWED`, `FILE_TOO_LARGE`,
- * `FILE_LIMIT_REACHED`, `NOT_FOUND`, `STORAGE_NOT_CONFIGURED`.
+ * `NOT_FOUND`, `STORAGE_NOT_CONFIGURED`.
  */
 export function presignUpload(actor: Actor, input: unknown): Promise<Result<PresignedAssetUpload>> {
   return makePresignUpload(deps())(actor, input);
@@ -132,7 +131,7 @@ export function presignUpload(actor: Actor, input: unknown): Promise<Result<Pres
  * `asset_uploaded`. Input `{ caseId, assetId, contentType, fileName }`. Call only
  * after `authorize(actor, 'upload')`. An image or video also gets a `rendition`
  * job (a failed enqueue is only logged). Errors: `UPLOAD_NOT_FOUND`, `UPLOAD_REJECTED`,
- * `FILE_LIMIT_REACHED`, `ASSET_ALREADY_CONFIRMED`, `NOT_FOUND`, `STORAGE_NOT_CONFIGURED`.
+ * `ASSET_ALREADY_CONFIRMED`, `NOT_FOUND`, `STORAGE_NOT_CONFIGURED`.
  */
 export function confirmUpload(actor: Actor, input: unknown): Promise<Result<Asset>> {
   return makeConfirmUpload(deps())(actor, input);

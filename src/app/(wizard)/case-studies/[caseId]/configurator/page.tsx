@@ -33,9 +33,8 @@ import {
 /** The field edits' saves (Story 4.3d): each through the client's or the case's own action, with its validation and permission. */
 const FIELD_ACTIONS: FieldActions = { updateClient, addClientSector, updateCaseFields, saveCaseResults, saveCaseTestimonial };
 
-/** The Media tab's drop zone: Story 2.7's limits, images and videos only. */
+/** The Media tab's drop zone: Story 2.7's size limit (no file cap), images and videos only. */
 const MEDIA_RULES: MediaUploadRules = {
-  maxFiles: material.MAX_ASSETS_PER_CASE,
   maxFileBytes: material.MAX_FILE_BYTES,
   contentTypes: material.ALLOWED_CONTENT_TYPES.filter((type) => type.startsWith("image/") || type.startsWith("video/")),
 };

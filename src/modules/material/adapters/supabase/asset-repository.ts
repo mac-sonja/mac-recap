@@ -18,6 +18,7 @@ const ASSET_COLUMNS = "id, case_id, kind, original_file_name, content_type, size
 
 const REFUSALS: Readonly<Record<string, Omit<AppError, "details">>> = {
   NOT_FOUND: { code: "NOT_FOUND", message: "No such case study or file." },
+  // Raised only by the database before 20261211170000_material_no_file_cap.sql.
   FILE_LIMIT_REACHED: { code: "FILE_LIMIT_REACHED", message: "This case study already has 20 files." },
   ASSET_ALREADY_CONFIRMED: { code: "ASSET_ALREADY_CONFIRMED", message: "This upload was already confirmed." },
 };
