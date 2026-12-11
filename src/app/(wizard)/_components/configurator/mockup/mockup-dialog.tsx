@@ -342,7 +342,7 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose 
       description={copy.lead}
       actions={
         <>
-          <button type="button" onClick={onClose} className={cn(SECONDARY_ACTION, "h-9 px-4")}>
+          <button type="button" onClick={onClose} className={cn(SECONDARY_ACTION, "mr-auto h-9 px-4")}>
             {copy.cancel}
           </button>
           <button
@@ -510,7 +510,7 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose 
           {media.length === 0 ? (
             <p className="font-label text-[12.5px] text-foreground-muted">{copy.noMedia}</p>
           ) : (
-            <div role="group" aria-label={copy.fromMedia} className="grid max-h-[17rem] grid-cols-3 gap-1.5 overflow-y-auto p-0.5">
+            <div role="group" aria-label={copy.fromMedia} className="grid max-h-[17rem] auto-rows-max grid-cols-3 content-start gap-1.5 overflow-y-auto p-0.5">
               {media.map((file) => (
                 <button
                   key={file.id}
