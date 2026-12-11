@@ -52,7 +52,7 @@ function NavLink({
   meta?: string | null;
   /** Where the note goes, when it is a link of its own, laid over the item's right end (links can't nest). */
   metaHref?: string;
-  /** A count shown as a solid orange circle, the Da approvare colour (the cases to approve), with `meta` as its spoken name. */
+  /** A count shown as a solid circle in the Crea nuova case history palette (the cases to approve), with `meta` as its spoken name. */
   badge?: number | null;
 }) {
   const link = (
@@ -83,7 +83,7 @@ function NavLink({
           href={metaHref}
           aria-label={meta}
           title={meta}
-          className="absolute top-1/2 right-2.5 hidden h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-full bg-status-review px-1.5 font-label text-xs leading-none font-medium text-warning-foreground tabular-nums transition-opacity duration-150 hover:opacity-85 xl:flex"
+          className="absolute top-1/2 right-2.5 hidden h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-full bg-primary px-1.5 font-label text-xs leading-none font-semibold text-primary-foreground tabular-nums transition-colors duration-150 hover:bg-primary-hover xl:flex"
         >
           {badge}
         </Link>

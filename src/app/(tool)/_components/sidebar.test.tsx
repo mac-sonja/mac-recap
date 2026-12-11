@@ -102,7 +102,7 @@ describe("Sidebar", () => {
     const html = render({ showNewCaseStudy: true, showCaseStudies: true, toReviewCount: 3 });
     const badge = html.match(/<a [^>]*stato=in_review[^>]*>3<\/a>/)?.[0] ?? "";
     expect(badge).toContain("rounded-full");
-    expect(badge).toContain("bg-status-review");
+    expect(badge).toContain("bg-primary");
     expect(badge).not.toMatch(/\bborder\b|ring-|shadow-/);
   });
 
