@@ -153,6 +153,8 @@ export interface BoundValues {
     testimonial: BoundTestimonial | null;
   };
   case: {
+    /** The case's title (Titolo della case history). */
+    name: string;
     year: number | null;
     services: readonly string[];
     results: readonly BoundResult[];

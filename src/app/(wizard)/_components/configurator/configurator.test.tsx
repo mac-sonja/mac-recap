@@ -66,7 +66,7 @@ function starterFormats(): Record<FormatId, Page[]> {
 
 const VALUES: BoundValues = {
   client: { name: "Lumen Srl", sector: "Illuminazione", description: "", logoUrl: null, results: [], testimonial: null },
-  case: { year: 2026, services: ["Branding"], results: [], testimonial: null },
+  case: { name: "", year: 2026, services: ["Branding"], results: [], testimonial: null },
 };
 
 const formats = starterFormats();
@@ -1934,15 +1934,16 @@ describe("Configurator Ripristina (owner 2026-12-02, was Pagine di default, Stor
     const doc = draft();
     const pages = pagesOf(doc);
     const edited = structuredClone(pages.presentazione_16_9);
-    const titleId = ownTextIds(edited[0]!).find((id) => textElementAt(edited, "intro", id)?.text === TEXTS.title.text)!;
-    const title = textElementAt(edited, "intro", titleId)!;
-    title.text = "Un titolo riscritto";
+    // The intro's title is the case's name (a binding); its subtitle is generated text.
+    const subtitleId = ownTextIds(edited[0]!).find((id) => textElementAt(edited, "intro", id)?.text === TEXTS.subtitle.text)!;
+    const subtitle = textElementAt(edited, "intro", subtitleId)!;
+    subtitle.text = "Un sottotitolo riscritto";
     pages.presentazione_16_9 = edited;
     setup(false, pages, { generatedTexts: generatedTextsOf(doc), images: [IMAGE] });
-    expect(pageNode("intro").textContent).toContain("Un titolo riscritto");
+    expect(pageNode("intro").textContent).toContain("Un sottotitolo riscritto");
     restore("intro");
-    expect(pageNode("intro").textContent).not.toContain("Un titolo riscritto");
-    expect(pageNode("intro").textContent).toContain(TEXTS.title.text);
+    expect(pageNode("intro").textContent).not.toContain("Un sottotitolo riscritto");
+    expect(pageNode("intro").textContent).toContain(TEXTS.subtitle.text);
   });
 
   it("lays the page `content` out again as 3 immagini, keeping its key, name and section, in one undo step", async () => {
@@ -3751,7 +3752,7 @@ describe("Configurator client and case fields", () => {
   };
   const FIELD_VALUES: BoundValues = {
     client: { name: "Lumen Srl", sector: "Illuminazione", description: "Lampade.", logoUrl: "https://cdn.test/logo.png", results: [], testimonial: null },
-    case: { year: 2026, services: ["Branding"], results: FIELDS.case.results, testimonial: { quote: "Bravi.", author: "Ada" } },
+    case: { name: "", year: 2026, services: ["Branding"], results: FIELDS.case.results, testimonial: { quote: "Bravi.", author: "Ada" } },
   };
   const OPTIONS: NonNullable<ConfiguratorProps["fieldOptions"]> = {
     sectors: [
@@ -3830,7 +3831,8 @@ describe("Configurator client and case fields", () => {
     [...canvas().querySelectorAll<HTMLElement>("[data-canvas-page] .mr-txt[data-element-id]")].filter((n) => {
       const at = { pageKey: n.closest<HTMLElement>("[data-canvas-page]")!.dataset.canvasPage!, id: n.dataset.elementId! };
       const page = formats.presentazione_16_9.find((p) => p.pageKey === at.pageKey);
-      return page !== undefined && textElementAt([page], at.pageKey, at.id)?.binding?.field === "name";
+      const binding = page === undefined ? undefined : textElementAt([page], at.pageKey, at.id)?.binding;
+      return binding?.record === "client" && binding.field === "name";
     });
   async function flush() {
     for (let i = 0; i < 5; i += 1) {

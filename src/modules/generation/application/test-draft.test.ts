@@ -126,8 +126,8 @@ describe("buildTestDraft (Story 3.10)", () => {
     const doc = build();
     const texts = markedTexts(doc);
     const distinct = new Set(texts.map((t) => t.text));
-    // Each of the eight keys shows up somewhere in the document.
-    expect(distinct.size).toBe(TEMPLATE_TEXT_KEYS.length);
+    // Each key but `title` shows up somewhere in the document (the intro's title is the case's name).
+    expect(distinct.size).toBe(TEMPLATE_TEXT_KEYS.length - 1);
     for (const t of texts) {
       expect(t.text?.startsWith(`${TEST_DRAFT_MARKER} `)).toBe(true);
       expect(t.provenance).toBe("generated");
@@ -142,7 +142,7 @@ describe("buildTestDraft (Story 3.10)", () => {
   it("texts are distinct even when the context and solution answers are the same", () => {
     const same = "La stessa risposta.";
     const texts = markedTexts(build({ form: { ...FORM, context: same, solution: same } }));
-    expect(new Set(texts.map((t) => t.text)).size).toBe(TEMPLATE_TEXT_KEYS.length);
+    expect(new Set(texts.map((t) => t.text)).size).toBe(TEMPLATE_TEXT_KEYS.length - 1);
   });
 
   it("a long answer is cut so the document stays valid", () => {

@@ -106,8 +106,8 @@ describe("generate handler: success", () => {
     expect((await handler.run(job, live)).ok).toBe(true);
     const input = (vi.mocked(deps.createWorkingRevision).mock.calls[0] as unknown as [Actor, { doc: { formats: Record<string, unknown> }; meta: unknown }])[1];
     expect(input.meta).toEqual({ model: "claude-opus-5-5", fellBack: true, promptVersion: "case-narrative@1" });
-    expect(JSON.stringify(input.doc.formats.video_9_16)).toContain("V title");
-    expect(JSON.stringify(input.doc.formats.video_9_16)).not.toContain("P title");
+    expect(JSON.stringify(input.doc.formats.video_9_16)).toContain("V subtitle");
+    expect(JSON.stringify(input.doc.formats.video_9_16)).not.toContain("P subtitle");
     expect(JSON.stringify(input.doc.formats.presentazione_16_9)).toContain('"aspect":"technical"');
     expect(deps.recordEvent).toHaveBeenCalledWith(SYSTEM, expect.objectContaining({ data: { jobId: job.id, kind: "generate", missingAspect: "graphic" } }));
   });

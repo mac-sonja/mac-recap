@@ -38,10 +38,11 @@ const draft = (): CaseStudyDocument =>
 const TEXTS = testDraftTexts({ context: "Lumen non aveva una voce online.", solution: "" }, [A, B, C, D]);
 
 /** The keys each format's starter pages show. */
+/** The intro's title is the case's name (a binding), so no format shows the generated `title`. */
 const KEYS: Readonly<Record<FormatId, readonly TemplateTextKey[]>> = {
-  presentazione_16_9: TEMPLATE_TEXT_KEYS,
-  carosello_1_1: ["title", "subtitle", "challengeHead", "challengeBody", "ideaHead", "ideaBody"],
-  video_9_16: ["title", "subtitle"],
+  presentazione_16_9: TEMPLATE_TEXT_KEYS.filter((key) => key !== "title"),
+  carosello_1_1: ["subtitle", "challengeHead", "challengeBody", "ideaHead", "ideaBody"],
+  video_9_16: ["subtitle"],
 };
 
 const dp = (formatId: FormatId, key: string) => {
@@ -114,7 +115,8 @@ describe("generatedTextsOf", () => {
       newId: ids(),
     });
     const found = generatedTextsOf(doc);
-    expect(found.carosello_1_1?.title).toEqual({ text: "carosello_1_1 title" });
+    expect(found.carosello_1_1?.title).toBeUndefined();
+    expect(found.carosello_1_1?.subtitle).toEqual({ text: "carosello_1_1 subtitle" });
     expect(found.video_9_16?.subtitle).toEqual({ text: "video_9_16 subtitle" });
     expect(found.presentazione_16_9?.ideaBody).toEqual({ text: "presentazione_16_9 ideaBody", aspect: "graphic" });
   });
@@ -168,13 +170,13 @@ describe("applyDefaultPage", () => {
 
   it("puts the generated text back over an edited one, with its refs, as generated", () => {
     const pages = pagesOf(draft(), "presentazione_16_9");
-    const title = textsOf(pages[0]!).find((t) => t.text === TEXTS.title.text)!;
-    title.text = "Un titolo riscritto";
-    title.provenance = "human_edited";
+    const subtitle = textsOf(pages[0]!).find((t) => t.text === TEXTS.subtitle.text)!;
+    subtitle.text = "Un sottotitolo riscritto";
+    subtitle.provenance = "human_edited";
     const edit = ok(applyDefaultPage(pages, "intro", dp("presentazione_16_9", "intro"), fillOf("presentazione_16_9")));
-    const restored = textsOf(edit.pages[0]!).find((t) => t.text === TEXTS.title.text);
-    expect(restored).toMatchObject({ provenance: "generated", sourceRefs: [{ kind: "asset", id: A }] });
-    expect(textsOf(edit.pages[0]!).some((t) => t.text === "Un titolo riscritto")).toBe(false);
+    const restored = textsOf(edit.pages[0]!).find((t) => t.text === TEXTS.subtitle.text);
+    expect(restored).toMatchObject({ provenance: "generated", sourceRefs: TEXTS.subtitle.sourceRefs });
+    expect(textsOf(edit.pages[0]!).some((t) => t.text === "Un sottotitolo riscritto")).toBe(false);
     // The intro's photo is the page's own image.
     expect(imagesOf(edit.pages[0]!)).toEqual([A]);
     expectValid(edit.pages, "presentazione_16_9");
@@ -234,14 +236,14 @@ describe("applyDefaultPage", () => {
   });
 
   it("a key with no generated text comes back empty", () => {
-    const texts: FormatTexts = { title: { text: "Solo il titolo" } };
-    const pages = pagesOf(draft(), "video_9_16");
-    const edit = ok(applyDefaultPage(pages, "intro", dp("video_9_16", "intro"), fillOf("video_9_16", { texts })));
+    const texts: FormatTexts = { subtitle: { text: "Solo il sottotitolo" } };
+    const pages = pagesOf(draft(), "presentazione_16_9");
+    const edit = ok(applyDefaultPage(pages, "intro", dp("presentazione_16_9", "intro"), fillOf("presentazione_16_9", { texts })));
     const words = textsOf(edit.pages[0]!).map((t) => t.text);
-    expect(words).toContain("Solo il titolo");
+    expect(words).toContain("Solo il sottotitolo");
     expect(words).toContain("");
     expect(words.some((w) => w?.includes("⟦"))).toBe(false);
-    expectValid(edit.pages, "video_9_16");
+    expectValid(edit.pages, "presentazione_16_9");
   });
 
   it("refuses an unknown page", () => {

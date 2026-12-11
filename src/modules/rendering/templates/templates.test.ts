@@ -161,8 +161,9 @@ describe("default pages", () => {
     it("fills texts and images from the context, in order", () => {
       const [intro] = defaultPages("presentazione_16_9")[0].build(ctxOf());
       expect(intro.blocks[0].background).toEqual({ kind: "image", assetId: IMAGES[0] });
+      // The large title is the case's name, a binding.
+      expect(textsOf([intro]).find((t) => t.style === "xl")?.binding).toEqual({ record: "case", field: "name" });
       expect(textsOf([intro]).map((t) => t.text).filter((t) => t?.startsWith("["))).toEqual([
-        "[title]",
         "[subtitle]",
         "[challengeHead]",
         "[challengeBody]",
@@ -180,7 +181,7 @@ describe("default pages", () => {
       const texts = textsOf(buildAll(formatId, ctxOf()));
       expect(texts.every((t) => t.provenance === "generated")).toBe(true);
       const bindings = texts.flatMap((t) => [...(t.binding ? [t.binding] : []), ...(t.bindings ?? [])]).map((b) => `${b.record}.${b.field}${"index" in b && b.index !== undefined ? `[${b.index}]` : ""}`);
-      expect(bindings).toEqual(expect.arrayContaining(["client.name", "client.sector", "case.year", "case.testimonialQuote", "case.testimonialAuthor"]));
+      expect(bindings).toEqual(expect.arrayContaining(["client.name", "client.sector", "case.name", "case.year", "case.testimonialQuote", "case.testimonialAuthor"]));
       expect(bindings).toEqual(expect.arrayContaining(["case.resultLabel[0]", "case.resultValue[2]"]));
       // The meta line binds the sector and the year together.
       expect(texts.some((t) => JSON.stringify(t.bindings) === JSON.stringify([{ record: "client", field: "sector" }, { record: "case", field: "year" }]))).toBe(true);
@@ -242,7 +243,7 @@ describe("default pages", () => {
 
   it("fills missing texts with empty strings", () => {
     const pages = buildAll("presentazione_16_9", ctxOf({ texts: {} }));
-    expect(textsOf(pages).filter((t) => t.text === "").length).toBe(6 + 3 * 2);
+    expect(textsOf(pages).filter((t) => t.text === "").length).toBe(5 + 3 * 2);
     for (const p of pages) expect(pageSchema.safeParse(p).success).toBe(true);
   });
 
@@ -432,7 +433,7 @@ describe("mac-client@1, the placeholder client template (Story 3.11)", () => {
         results: [{ label: "Visite", value: "+180%" }],
         testimonial: { quote: "Ci hanno capiti.", author: "Ada" },
       },
-      case: { year: null, services: [], results: [], testimonial: null },
+      case: { name: "", year: null, services: [], results: [], testimonial: null },
     };
     const html = renderToStaticMarkup(renderFormat(CLIENT_TEMPLATE, formatId, { pages: clientPages(formatId, clientCtx({ resultRows: 1 })), assets: {}, values }));
     for (const shown of ["Lumen Srl", "Energia", "[introHead]", "+180%", "Ci hanno capiti."]) expect(html).toContain(shown);

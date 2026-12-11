@@ -82,7 +82,7 @@ describe("payloads and inputs", () => {
           part: { subject: { kind: "case", id: CASE }, revisionId: REV },
           template: "mac-case@1",
           client: { name: "L", sector: "", description: "", logoId: null, results: [], testimonial: null },
-          case: { year: 2026, services: [], results: [], testimonial: null },
+          case: { name: "", year: 2026, services: [], results: [], testimonial: null },
         },
       ],
       "presentazione_16_9",
@@ -147,7 +147,7 @@ describe("client packs (Story 5.9a)", () => {
     part,
     template: "mac-case@1",
     client: { name: "Lumen", sector: "Lusso", description: "", logoId: null, results: [], testimonial: null },
-    case: { year: 2026, services: [], results: [], testimonial: null },
+    case: { name: "", year: 2026, services: [], results: [], testimonial: null },
   });
   const client = { id: CLIENT, code: "LUM", name: "Lumen Srl" };
 
@@ -196,7 +196,7 @@ describe("collections (Story 5.10b)", () => {
     part,
     template: "mac-case@1",
     client: { name: clientName, sector: "Lusso", description: "", logoId: null, results: [], testimonial: null },
-    case: { year: 2026, services: [], results: [], testimonial: null },
+    case: { name: "", year: 2026, services: [], results: [], testimonial: null },
   });
   const collection = { id: COLLECTION, name: "Pitch moda" };
 

@@ -220,6 +220,8 @@ export interface ExportPartContent {
     testimonial: Testimonial | null;
   };
   case: {
+    /** The case's title (Titolo della case history), the intro's large title. */
+    name: string;
     year: number | null;
     /** Business line keys, in the case's order. */
     services: readonly string[];
@@ -235,7 +237,7 @@ const quote = (t: Testimonial | null) => (t === null ? null : [t.quote, t.author
  * The canonical text the content hash is taken of: the ordered parts (subject and
  * revision id), each part's client info (name, sector, description, logo id, and the
  * client's results and testimonial, which pages also draw), the case's bound fields
- * (year, services, results, testimonial), each part's template, the format and
+ * (name, year, services, results, testimonial), each part's template, the format and
  * `EXPORT_RENDER_VERSION`. Arrays, never objects, so key order can't change it. `v1`
  * versions the shape.
  */
@@ -251,7 +253,7 @@ function partRows(parts: readonly ExportPartContent[]) {
     part.revisionId.toLowerCase(),
     template,
     [client.name, client.sector, client.description, client.logoId?.toLowerCase() ?? null, rows(client.results), quote(client.testimonial)],
-    [c.year, [...c.services], rows(c.results), quote(c.testimonial)],
+    [c.name, c.year, [...c.services], rows(c.results), quote(c.testimonial)],
   ]);
 }
 
