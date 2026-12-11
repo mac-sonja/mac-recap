@@ -77,6 +77,8 @@
 
   /* Client logos sit on a small white tile, so dark logos with a transparent background stay visible (owner, 2026-10-16). */
   --color-logo-tile: #ffffff;
+  /* The mockup generator's empty desktop screen: a blank white screen over the photo's sample one, the same in both themes. */
+  --color-mockup-screen: #ffffff;
 
   /*
    * Lifecycle status: a dot hue, a text colour and a soft tint per status. The

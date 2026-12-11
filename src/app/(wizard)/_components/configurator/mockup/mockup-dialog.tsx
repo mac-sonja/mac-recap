@@ -398,19 +398,18 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose 
                   {/* Static files from public/: no next/image. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={m.photo} alt="" draggable={false} className="absolute inset-0 size-full" />
-                  {shown === null && m.spec.blankWhenEmpty === true && (
+                  {shown === null && m.spec.blankScreen === true && (
                     // A photo whose screen shows sample content (the desktop): blanked while empty, like the phone's.
                     <div
                       aria-hidden="true"
-                      className="absolute top-0 left-0 origin-top-left"
-                      // The photo's own screen colour, not a theme token (the theme has no plain white): white in both themes.
-                      style={{ width: spec.screen.width, height: spec.screen.height, borderRadius: m.borderRadius, transform: m.transform, backgroundColor: "#fff" }}
+                      className="absolute top-0 left-0 origin-top-left bg-mockup-screen"
+                      style={{ width: spec.screen.width, height: spec.screen.height, borderRadius: m.borderRadius, transform: m.transform }}
                     />
                   )}
                   {shown !== null && box !== null && (
                     <div
                       data-mockup-screen
-                      className="absolute top-0 left-0 origin-top-left overflow-hidden bg-scrim"
+                      className={cn("absolute top-0 left-0 origin-top-left overflow-hidden", m.spec.blankScreen === true ? "bg-mockup-screen" : "bg-scrim")}
                       style={{ width: spec.screen.width, height: spec.screen.height, borderRadius: m.borderRadius, transform: m.transform }}
                     >
                       {shown.kind === "image" ? (

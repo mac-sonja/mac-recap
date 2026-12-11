@@ -7,6 +7,6 @@
     [1034, 637],
     [366, 852]
   ],
-  "blankWhenEmpty": true,
+  "blankScreen": true,
   "notch": { "width": 92, "height": 32, "radius": 10 }
 }
