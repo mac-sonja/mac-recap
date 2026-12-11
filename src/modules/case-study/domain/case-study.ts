@@ -42,12 +42,12 @@ export const clientSectorSchema = z.object({
 });
 
 /**
- * The fixed business line list ("Servizi"; owner, 2026-10-20; Sviluppo added at the 2.18 review), in display
+ * The fixed business line list ("Servizi"; owner, 2026-10-20; Sviluppo added at the 2.18 review; seven more on 2026-12-11), in display
  * order. The `case_study_business_lines_check` lists exactly these; the Italian labels live in
  * `it.businessLines`. A case has any number of them (multi-select, owner 2026-10-21); a new
  * one has none until Dettagli.
  */
-export const BUSINESS_LINES = ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo"] as const;
+export const BUSINESS_LINES = ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo", "campagna_comunicazione", "editorial_design", "report", "ux_ui_design", "app", "fotografia", "packaging_design"] as const;
 export type BusinessLine = (typeof BUSINESS_LINES)[number];
 export const businessLineSchema = z.enum(BUSINESS_LINES);
 

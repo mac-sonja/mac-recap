@@ -213,11 +213,18 @@ export const it = {
   businessLines: {
     branding: "Branding",
     social_media: "Social media",
-    video: "Video",
+    video: "Video & Motion",
     web_design: "Web design",
     advertising: "Advertising",
     eventi: "Eventi",
     sviluppo: "Sviluppo",
+    campagna_comunicazione: "Campagna di comunicazione",
+    editorial_design: "Editorial Design",
+    report: "Report",
+    ux_ui_design: "UX/UI design",
+    app: "App",
+    fotografia: "Fotografia",
+    packaging_design: "Packaging Design",
   },
   /** The new-case-study wizard (Story 2.5): frame, stepper and step 1 Dettagli (Story 2.17). */
   wizard: {
@@ -272,6 +279,11 @@ export const it = {
     /** Under the client search when the typed text matches no client. `{link}` is `noClientsLink`. */
     noClientMatch: "Nessun cliente con questo nome. Aggiungilo dalla {link}.",
     noClientsLink: "pagina Clienti",
+    /** `noClientMatch` without its link, where a `newClient` line is already under the search (the new-case dialog). */
+    noClientMatchShort: "Nessun cliente con questo nome.",
+    /** Always under the new-case dialog's client search (owner, 2026-12-11): the question, then `newClientLink`, a link to /clients. */
+    newClient: "Nuovo cliente?",
+    newClientLink: "Aggiungilo dalla pagina Clienti",
     errors: {
       name: "Dai un titolo alla case history.",
       client: "Scegli per quale cliente è.",

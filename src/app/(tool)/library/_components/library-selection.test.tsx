@@ -127,7 +127,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
     await user.click(screen.getByRole("button", { name: copy.create }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(dict.collections.form.name), "Pitch moda");
-    await user.click(within(dialog).getByRole("button", { name: "Video" }));
+    await user.click(within(dialog).getByRole("button", { name: "Video & Motion" }));
     await user.click(within(dialog).getByRole("button", { name: "Branding" }));
     await user.click(within(dialog).getByRole("button", { name: "Moda" }));
     await user.click(within(dialog).getByRole("button", { name: dict.collections.create.next }));

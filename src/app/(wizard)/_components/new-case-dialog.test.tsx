@@ -55,6 +55,16 @@ describe("NewCaseDialog", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("shows Nuovo cliente? under the search, its last words a link to Clienti; a search with no match adds no second link", () => {
+    render(<NewCaseDialog clients={[ORTICA]} year={2026} />);
+    const link = screen.getByRole("link", { name: "Aggiungilo dalla pagina Clienti", hidden: true });
+    expect(link.getAttribute("href")).toBe("/clients");
+    expect(link.parentElement?.textContent).toBe("Nuovo cliente? Aggiungilo dalla pagina Clienti");
+    fireEvent.change(screen.getByRole("combobox", { hidden: true }), { target: { value: "zzz" } });
+    expect(screen.getByText("Nessun cliente con questo nome.")).toBeTruthy();
+    expect(screen.getAllByRole("link", { hidden: true })).toHaveLength(1);
+  });
+
   it("Annulla goes back to Case history", () => {
     render(<NewCaseDialog clients={[ORTICA]} year={2026} />);
     fireEvent.click(screen.getByRole("button", { name: "Annulla", hidden: true }));

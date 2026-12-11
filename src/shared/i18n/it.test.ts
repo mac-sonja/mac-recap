@@ -181,8 +181,8 @@ describe("wizard copy", () => {
 
 describe("business line copy", () => {
   test("has the owner's labels in display order", () => {
-    expect(Object.keys(it.businessLines)).toEqual(["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo"]);
-    expect(Object.values(it.businessLines)).toEqual(["Branding", "Social media", "Video", "Web design", "Advertising", "Eventi", "Sviluppo"]);
+    expect(Object.keys(it.businessLines)).toEqual(["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo", "campagna_comunicazione", "editorial_design", "report", "ux_ui_design", "app", "fotografia", "packaging_design"]);
+    expect(Object.values(it.businessLines)).toEqual(["Branding", "Social media", "Video & Motion", "Web design", "Advertising", "Eventi", "Sviluppo", "Campagna di comunicazione", "Editorial Design", "Report", "UX/UI design", "App", "Fotografia", "Packaging Design"]);
   });
 });
 

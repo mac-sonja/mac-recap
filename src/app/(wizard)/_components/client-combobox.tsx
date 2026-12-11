@@ -18,6 +18,8 @@ export interface ClientComboboxProps {
   invalid?: boolean;
   describedBy?: string;
   className?: string;
+  /** False where the field already has a link to Clienti under it: the no-match line then drops its own. Default true. */
+  noMatchLink?: boolean;
 }
 
 /** "{name} ({code})": the option text, and the input's text once a client is picked. */
@@ -71,7 +73,7 @@ function exactClient(clients: readonly ClientRef[], text: string): ClientRef | n
  * text names exactly, else clears the text. After typing pauses, the number of
  * matches is announced politely.
  */
-export function ClientCombobox({ id, clients, value, onChange, invalid, describedBy, className }: ClientComboboxProps) {
+export function ClientCombobox({ id, clients, value, onChange, invalid, describedBy, className, noMatchLink = true }: ClientComboboxProps) {
   const baseId = useId();
   const listId = `${baseId}-list`;
   const noMatchId = `${baseId}-no-match`;
@@ -243,11 +245,17 @@ export function ClientCombobox({ id, clients, value, onChange, invalid, describe
       </p>
       {noMatch && (
         <p id={noMatchId} className="mt-1.5 font-body text-sm text-foreground">
-          {before}
-          <Link href="/clients" className="text-foreground underline underline-offset-2 hover:text-foreground-strong">
-            {it.wizard.noClientsLink}
-          </Link>
-          {after}
+          {noMatchLink ? (
+            <>
+              {before}
+              <Link href="/clients" className="text-foreground underline underline-offset-2 hover:text-foreground-strong">
+                {it.wizard.noClientsLink}
+              </Link>
+              {after}
+            </>
+          ) : (
+            it.wizard.noClientMatchShort
+          )}
         </p>
       )}
     </div>
