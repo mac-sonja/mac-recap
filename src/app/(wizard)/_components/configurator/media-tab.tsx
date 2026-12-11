@@ -433,12 +433,11 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
   }
 
   const rejections: Readonly<Record<string, string>> = {
-    FILE_LIMIT_REACHED: fill(materialCopy.errors.limit, { max: rules.maxFiles }),
     FILE_TOO_LARGE: fill(materialCopy.errors.tooLarge, { size: Math.round(rules.maxFileBytes / (1024 * 1024)) }),
     FILE_TYPE_NOT_ALLOWED: copy.errors.type,
     UPLOAD_REJECTED: materialCopy.errors.rejected,
     // Client mode (Story 4.11a): the client panel's own messages.
-    CLIENT_MATERIAL_LIMIT: fill(clientCopy.errors.limit, { max: rules.maxFiles }),
+    ...(rules.maxFiles === undefined ? {} : { CLIENT_MATERIAL_LIMIT: fill(clientCopy.errors.limit, { max: rules.maxFiles }) }),
     ...(rules.imagePixels === undefined ? {} : { CLIENT_IMAGE_SIZE_INVALID: fill(clientCopy.errors.pixels, rules.imagePixels) }),
   };
 

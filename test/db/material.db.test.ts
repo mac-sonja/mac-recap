@@ -16,10 +16,13 @@ import { createSupabaseDetailsFormRepository } from "@/modules/material/adapters
 import { createSupabaseObjectStorage, MATERIAL_BUCKET } from "@/modules/material/adapters/supabase/object-storage";
 import { createSupabaseRenditionRepository } from "@/modules/material/adapters/supabase/rendition-repository";
 import { FAVOURITABLE_KINDS } from "@/modules/material/domain/asset";
-import { ALLOWED_CONTENT_TYPES, ASSET_KINDS, MAX_ASSETS_PER_CASE, MAX_FILE_BYTES, type AllowedContentType } from "@/modules/material/domain/files";
+import { ALLOWED_CONTENT_TYPES, ASSET_KINDS, MAX_FILE_BYTES, type AllowedContentType } from "@/modules/material/domain/files";
 import type { ObjectStorage, StoredObject } from "@/modules/material/ports/object-storage";
 import { err } from "@/shared/result";
 import { createTestClient } from "../helpers/db-clients";
+
+/** The 20-file cap a case had until 2026-12-11: the tests seed past it. */
+const OLD_CAP = 20;
 
 const REQUIRED = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_DB_URL"] as const;
 const missing = REQUIRED.filter((name) => !process.env[name]);
@@ -139,37 +142,17 @@ describe("create_asset", () => {
     ]);
   });
 
-  it(`caps at ${MAX_ASSETS_PER_CASE} non-deleted assets; removed ones don't count`, async () => {
+  it("has no file cap (owner 2026-12-11): a 21st asset is created", async () => {
     const created = await createCase();
-    const ids = await seedAssets(created.id, MAX_ASSETS_PER_CASE);
+    await seedAssets(created.id, OLD_CAP);
     const extra = randomUUID();
-    await expect(pool.query(CREATE_ASSET, [extra, created.id, keyFor(created.id, extra), TEST_ACTOR_ID])).rejects.toMatchObject({
-      code: "P0001",
-      message: "FILE_LIMIT_REACHED",
-    });
-    await pool.query("update public.asset set deleted_at = now() where id = $1", [ids[0]]);
     await expect(pool.query(CREATE_ASSET, [extra, created.id, keyFor(created.id, extra), TEST_ACTOR_ID])).resolves.toBeDefined();
-    expect(await liveCount(created.id)).toBe(MAX_ASSETS_PER_CASE);
+    expect(await liveCount(created.id)).toBe(OLD_CAP + 1);
   });
 
-  it("lets exactly one of two concurrent calls take the 20th slot", async () => {
+  it("through the adapter, two concurrent creates past the old cap both succeed", async () => {
     const created = await createCase();
-    await seedAssets(created.id, MAX_ASSETS_PER_CASE - 1);
-    const [a, b] = [randomUUID(), randomUUID()];
-    const results = await Promise.allSettled([
-      pool.query(CREATE_ASSET, [a, created.id, keyFor(created.id, a), TEST_ACTOR_ID]),
-      pool.query(CREATE_ASSET, [b, created.id, keyFor(created.id, b), TEST_ACTOR_ID]),
-    ]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
-    expect(rejected).toHaveLength(1);
-    expect(rejected[0].reason).toMatchObject({ code: "P0001", message: "FILE_LIMIT_REACHED" });
-    expect(await liveCount(created.id)).toBe(MAX_ASSETS_PER_CASE);
-  });
-
-  it("through the adapter, concurrent creates at 19 → one ok, one FILE_LIMIT_REACHED", async () => {
-    const created = await createCase();
-    await seedAssets(created.id, MAX_ASSETS_PER_CASE - 1);
+    await seedAssets(created.id, OLD_CAP - 1);
     const repo = createSupabaseAssetRepository();
     const asset = (id: string) => ({
       id,
@@ -181,8 +164,8 @@ describe("create_asset", () => {
       createdBy: TEST_ACTOR_ID,
     });
     const results = await Promise.all([repo.create(asset(randomUUID())), repo.create(asset(randomUUID()))]);
-    expect(results.map((r) => (r.ok ? "OK" : r.error.code)).sort()).toEqual(["FILE_LIMIT_REACHED", "OK"]);
-    expect(await liveCount(created.id)).toBe(MAX_ASSETS_PER_CASE);
+    expect(results.map((r) => r.ok)).toEqual([true, true]);
+    expect(await liveCount(created.id)).toBe(OLD_CAP + 1);
   });
 
   it("the adapter builds the key from the content type and maps a duplicate id", async () => {
@@ -207,9 +190,9 @@ describe("create_asset", () => {
     if (!again.ok) expect(again.error.code).toBe("ASSET_ALREADY_CONFIRMED");
   });
 
-  it("a repeated id at the cap raises ASSET_ALREADY_CONFIRMED, not FILE_LIMIT_REACHED", async () => {
+  it("a repeated id raises ASSET_ALREADY_CONFIRMED", async () => {
     const created = await createCase();
-    const [first] = await seedAssets(created.id, MAX_ASSETS_PER_CASE - 1);
+    const [first] = await seedAssets(created.id, OLD_CAP - 1);
     await seedAssets(created.id, 1);
     await expect(pool.query(CREATE_ASSET, [first, created.id, keyFor(created.id, first), TEST_ACTOR_ID])).rejects.toMatchObject({
       code: "P0001",
@@ -228,7 +211,7 @@ describe("create_asset", () => {
     });
     expect(again.ok).toBe(false);
     if (!again.ok) expect(again.error.code).toBe("ASSET_ALREADY_CONFIRMED");
-    expect(await liveCount(created.id)).toBe(MAX_ASSETS_PER_CASE);
+    expect(await liveCount(created.id)).toBe(OLD_CAP);
   });
 
   it("raises NOT_FOUND for an unknown or soft-deleted case", async () => {
@@ -286,35 +269,30 @@ describe("soft delete and its compensation (undoSoftDelete / restore_asset)", ()
     expect(rows).toEqual([{ removed: true }]);
   });
 
-  it("restore_asset racing a create at 19 live assets: exactly one takes the 20th slot", async () => {
+  it("restore_asset and a create past the old cap both succeed", async () => {
     const created = await createCase();
     const [removed] = await seedAssets(created.id, 1);
     await pool.query("update public.asset set deleted_at = now() where id = $1", [removed]);
-    await seedAssets(created.id, MAX_ASSETS_PER_CASE - 1);
+    await seedAssets(created.id, OLD_CAP);
     const fresh = randomUUID();
-    // pool.query checks out a separate connection for each call.
     const results = await Promise.allSettled([
       pool.query("select public.restore_asset($1, $2) as undone", [created.id, removed]),
       pool.query(CREATE_ASSET, [fresh, created.id, keyFor(created.id, fresh), TEST_ACTOR_ID]),
     ]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
-    expect(rejected).toHaveLength(1);
-    expect(rejected[0].reason).toMatchObject({ code: "P0001", message: "FILE_LIMIT_REACHED" });
+    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
     if (results[0].status === "fulfilled") expect(results[0].value.rows).toEqual([{ undone: true }]);
-    expect(await liveCount(created.id)).toBe(MAX_ASSETS_PER_CASE);
+    expect(await liveCount(created.id)).toBe(OLD_CAP + 2);
   });
 
-  it("undoSoftDelete re-checks the cap", async () => {
+  it("undoSoftDelete has no cap either", async () => {
     const created = await createCase();
     const [first] = await seedAssets(created.id, 1);
     const repo = createSupabaseAssetRepository();
     await repo.softDelete(created.id, first);
-    await seedAssets(created.id, MAX_ASSETS_PER_CASE);
+    await seedAssets(created.id, OLD_CAP);
     const result = await repo.undoSoftDelete(created.id, first);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe("FILE_LIMIT_REACHED");
-    expect(await liveCount(created.id)).toBe(MAX_ASSETS_PER_CASE);
+    expect(result).toEqual({ ok: true, value: true });
+    expect(await liveCount(created.id)).toBe(OLD_CAP + 1);
   });
 });
 

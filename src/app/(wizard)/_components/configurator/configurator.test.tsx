@@ -2099,13 +2099,13 @@ describe("Configurator Media tab (Story 4.5a)", () => {
   });
 
   it("names a file the server refuses, without retrying it", async () => {
-    actions.presignAssetUpload.mockResolvedValue({ ok: false, status: 409, error: { code: "FILE_LIMIT_REACHED", message: "m" } });
+    actions.presignAssetUpload.mockResolvedValue({ ok: false, status: 400, error: { code: "UPLOAD_REJECTED", message: "m" } });
     setup();
     openMedia();
     drop([new File(["x"], "troppi.jpg", { type: "image/jpeg" })]);
     await flush();
     expect(actions.presignAssetUpload).toHaveBeenCalledTimes(1);
-    expect(status().textContent).toBe(fill(dict.wizard.material.announce.error, { name: "troppi.jpg", message: fill(dict.wizard.material.errors.limit, { max: 20 }) }));
+    expect(status().textContent).toBe(fill(dict.wizard.material.announce.error, { name: "troppi.jpg", message: dict.wizard.material.errors.rejected }));
     expect(tiles()).toHaveLength(2);
   });
 

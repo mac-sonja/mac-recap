@@ -42,7 +42,8 @@ export interface MockupDialogProps {
    * **Inserisci** (owner 2026-12-11): the mockup as a PNG file, to put in the Media and on the page.
    * Resolves true once done (the caller then closes the dialog), false to say it failed and stay open.
    */
-  onInsert: (png: File, setup: MockupSetup) => Promise<boolean>;
+  /** True once inserted; "full" when the Media are at their file limit. */
+  onInsert: (png: File, setup: MockupSetup) => Promise<boolean | "full">;
   /**
    * A mockup on the page reopened by a double-click (owner 2026-12-11): its device, the file on
    * its screen (shown again if it is still among `files`) and its framing. **Salva** then
@@ -317,9 +318,9 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose 
     const setup: MockupSetup = { device: mockupId, sourceId, zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, kept.zoom)), x: kept.x, y: kept.y };
     const done = png !== null && (await onInsert(png, setup));
     // On success the dialog closes (and unmounts): nothing more to set.
-    if (done) return;
+    if (done === true) return;
     setBusy(null);
-    if (png !== null) setProblem(copy.insertFailed);
+    if (png !== null) setProblem(done === "full" ? copy.mediaFull : copy.insertFailed);
   };
 
   const zoomPercent = Math.round(framing.zoom * 100);

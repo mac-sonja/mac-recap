@@ -311,6 +311,8 @@ export const it = {
         browse: "sfoglia",
         /** `{max}` files, `{size}` MB each. */
         hint: "Fino a {max} file, massimo {size} MB l’uno.",
+        /** No file cap (a case): `{size}` MB each. */
+        hintSize: "Massimo {size} MB a file.",
         /** Accepted-type chips, in display order. */
         types: {
           pdf: "PDF",
@@ -324,6 +326,8 @@ export const it = {
         label: "Materiale",
         /** `{n}` live files of `{max}`. */
         count: "{n} / {max} file",
+        /** No file cap: `{n}` live files. */
+        countAll: "{n} file",
         favourite: "Preferito",
         /** Accessible name of a row's ✕; `{name}` is the file name. */
         remove: "Rimuovi {name}",
@@ -334,7 +338,7 @@ export const it = {
         /** `{size}` is the per-file limit in MB. */
         tooLarge: "Supera i {size} MB, non l’abbiamo caricato.",
         type: "Questo formato non lo leggiamo. Usa immagini, video, testi o PDF.",
-        /** `{max}` is the per-case file limit. */
+        /** `{max}` is the file limit (a client's material). */
         limit: "Hai raggiunto i {max} file. Questo non è stato caricato.",
         rejected: "Il file arrivato non è quello scelto, quindi non l’abbiamo caricato.",
         failed: "Caricamento non riuscito.",
@@ -1784,6 +1788,8 @@ export const it = {
       inserting: "Inserimento…",
       saving: "Salvataggio…",
       insertFailed: "Non siamo riusciti a salvare il mockup nei Media. Riprova.",
+      /** The case's (20) or client's (3) Media are at their file limit. */
+      mediaFull: "I Media sono pieni: elimina un file dalla scheda Media e riprova.",
       downloading: "Un momento…",
       wrongFile: "Questo file non va. Usa un’immagine o un video.",
       loadFailed: "Non siamo riusciti ad aprire il file. Riprova o scegline un altro.",

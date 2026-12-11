@@ -164,7 +164,6 @@ export default async function NewCaseStudyPage({ searchParams }: NewCaseStudyPag
       <MaterialStep
         caseId={id}
         initialAssets={assets.value}
-        maxAssets={material.MAX_ASSETS_PER_CASE}
         maxFileBytes={material.MAX_FILE_BYTES}
         allowedContentTypes={material.ALLOWED_CONTENT_TYPES}
       />
