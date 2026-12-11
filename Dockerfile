@@ -26,9 +26,10 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000
 WORKDIR /app
-# Standalone output does not include static assets; there is no public/ dir.
+# Standalone output does not include static assets: copy .next/static and public/ (the mockup generator's photos).
 COPY --from=build --chown=pwuser:pwuser /app/.next/standalone ./
 COPY --from=build --chown=pwuser:pwuser /app/.next/static ./.next/static
+COPY --from=build --chown=pwuser:pwuser /app/public ./public
 COPY --from=build --chown=pwuser:pwuser /app/dist ./dist
 # dist/worker.js leaves sharp (a native module, renditions since Story 3.2) external: it
 # resolves ./node_modules/sharp. Next's standalone tracing already includes it; copy it

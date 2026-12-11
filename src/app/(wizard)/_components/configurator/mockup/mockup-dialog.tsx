@@ -35,16 +35,21 @@ export interface MockupDialogProps {
   files: readonly ListedAsset[];
   /** Full-size URLs of the files, where known; the thumbnail stands in otherwise. */
   assets: Readonly<Record<string, RenderAsset>>;
-  /** The PNG's name, without extension. */
+  /** The PNG's name, without extension (the device is added). */
   fileName: string;
+  /**
+   * **Inserisci** (owner 2026-12-11): the mockup as a PNG file, to put in the Media and on the page.
+   * Resolves true once done (the caller then closes the dialog), false to say it failed and stay open.
+   */
+  onInsert: (png: File) => Promise<boolean>;
   onClose: () => void;
 }
 
 /**
  * The mockup generator (Beta, owner 2026-12-11): a hand holding a phone, or a laptop. A case's image or
  * video (or a file from the computer) is dragged onto the screen, or clicked, and sits in the
- * phone's perspective; it is moved by dragging, zoomed with the slider, the wheel or + and −,
- * and saved as a PNG at the photo's size. Nothing is stored: closing forgets it.
+ * device's perspective; it is moved by dragging, zoomed with the slider, the wheel or + and −,
+ * and downloaded as a PNG at the photo's size, or inserted (onInsert): the PNG goes in the Media and on the page as an image.
  */
 export function MockupDialog(props: MockupDialogProps) {
   // Mounted only while open, so each opening starts with an empty screen.
@@ -76,12 +81,13 @@ async function readMedia(src: string, kind: "image" | "video"): Promise<Media> {
   }
 }
 
-function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProps) {
+function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: MockupDialogProps) {
   const media = useMemo(() => files.filter((f) => f.kind === "image" || f.kind === "video"), [files]);
   const [shown, setShown] = useState<Media | null>(null);
   const [framing, setFraming] = useState<Framing>(START);
   const [over, setOver] = useState(false);
-  const [busy, setBusy] = useState(false);
+  /** What is being made: the PNG to download, or the one to insert. */
+  const [busy, setBusy] = useState<"download" | "insert" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [scale, setScale] = useState(0);
   const [mockupId, setMockupId] = useState<MockupId>(MOCKUP_IDS[0]);
@@ -245,10 +251,9 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
     else showLocal(event.dataTransfer.files[0]);
   };
 
-  const download = async () => {
-    if (shown === null || busy) return;
-    setBusy(true);
-    setProblem(null);
+  /** The mockup as a PNG named after the case and device; null (with the problem said) if it can't be made. */
+  const makePng = async (): Promise<File | null> => {
+    if (shown === null) return null;
     try {
       if (!shown.savable) throw new Error("Not savable.");
       const [photo, frameImage, source] = await Promise.all([
@@ -258,17 +263,38 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
       ]);
       if (source === null) throw new Error("No video.");
       const blob = await exportMockup({ spec, toPhoto: m.toPhoto, photo, frameImage, media: source, mediaSize: shown, framing: held(framing) });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${fileName}-${copy.devices[mockupId].toLowerCase()}.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return new File([blob], `${fileName}-${copy.devices[mockupId].toLowerCase()}.png`, { type: "image/png" });
     } catch {
       setProblem(copy.exportFailed);
-    } finally {
-      setBusy(false);
+      return null;
     }
+  };
+
+  const download = async () => {
+    if (shown === null || busy !== null) return;
+    setBusy("download");
+    setProblem(null);
+    const png = await makePng();
+    setBusy(null);
+    if (png === null) return;
+    const url = URL.createObjectURL(png);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = png.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const insert = async () => {
+    if (shown === null || busy !== null) return;
+    setBusy("insert");
+    setProblem(null);
+    const png = await makePng();
+    const done = png !== null && (await onInsert(png));
+    // On success the dialog closes (and unmounts): nothing more to set.
+    if (done) return;
+    setBusy(null);
+    if (png !== null) setProblem(copy.insertFailed);
   };
 
   const zoomPercent = Math.round(framing.zoom * 100);
@@ -292,16 +318,24 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
       actions={
         <>
           <button type="button" onClick={onClose} className={cn(SECONDARY_ACTION, "h-9 px-4")}>
-            {copy.close}
+            {copy.cancel}
           </button>
           <button
             type="button"
-            aria-disabled={shown === null || busy ? "true" : undefined}
+            aria-disabled={shown === null || busy !== null ? "true" : undefined}
             onClick={() => void download()}
-            className={cn(PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, "aria-disabled:cursor-not-allowed")}
+            className={cn(SECONDARY_ACTION, "h-9 px-4 aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
           >
             <Download aria-hidden="true" className="size-4" />
-            {busy ? copy.downloading : copy.download}
+            {busy === "download" ? copy.downloading : copy.download}
+          </button>
+          <button
+            type="button"
+            aria-disabled={shown === null || busy !== null ? "true" : undefined}
+            onClick={() => void insert()}
+            className={cn(PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, "aria-disabled:cursor-not-allowed")}
+          >
+            {busy === "insert" ? copy.inserting : copy.insert}
           </button>
         </>
       }

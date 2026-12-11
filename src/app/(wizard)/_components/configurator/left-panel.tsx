@@ -32,6 +32,7 @@ const ELEMENT_ICONS: Readonly<Record<ElementKey, LucideIcon>> = {
   image: Image,
   video: Video,
   animation: GalleryHorizontal,
+  mockup: Smartphone,
 };
 
 export interface LeftPanelProps {
@@ -52,8 +53,6 @@ export interface LeftPanelProps {
   onGroupAlign: (align: TextGroupAlign) => void;
   /** An Elementi button pressed (Story 4.3c): Blocco adds a block, the others an element to the selected block. */
   onAddElement: (key: ElementKey) => void;
-  /** Owner 2026-12-11: **Mockup** (Beta) at the end of Elementi opens the mockup generator; absent, not shown. */
-  onMockup?: () => void;
   /** An Elementi button dragged onto the canvas (Story 4.3e) starts and ends; undefined: they don't drag. */
   onDragElement?: (drag: CanvasDrag | null) => void;
   /** **Rimuovi elemento** / **Rimuovi blocco**: removes the selection. */
@@ -354,7 +353,6 @@ export function LeftPanel({
   onTextSettings,
   onGroupAlign,
   onAddElement,
-  onMockup,
   onDragElement,
   onRemove,
   onLayout,
@@ -528,27 +526,14 @@ export function LeftPanel({
                 >
                   <Icon aria-hidden="true" className="size-[15px] shrink-0 text-foreground-muted" />
                   {it.configurator.elements[key]}
+                  {key === "mockup" && (
+                    <span className="ml-auto rounded-full bg-surface-control px-1.5 py-px font-label text-[10px] font-semibold tracking-[0.04em] text-foreground-muted uppercase">
+                      {it.configurator.mockup.beta}
+                    </span>
+                  )}
                 </button>
               );
             })}
-            {onMockup !== undefined && (
-              // Not an element of the page: it opens the generator, so it works in any mode and doesn't drag.
-              <button
-                type="button"
-                data-mockup-open
-                onClick={onMockup}
-                className={cn(
-                  "flex h-9 items-center gap-2 rounded-md bg-surface-raised px-2.5 font-label text-[13px] font-medium text-foreground shadow-card hover:bg-surface-hover",
-                  PRESSABLE,
-                )}
-              >
-                <Smartphone aria-hidden="true" className="size-[15px] shrink-0 text-foreground-muted" />
-                {it.configurator.mockup.element}
-                <span className="ml-auto rounded-full bg-surface-control px-1.5 py-px font-label text-[10px] font-semibold tracking-[0.04em] text-foreground-muted uppercase">
-                  {it.configurator.mockup.beta}
-                </span>
-              </button>
-            )}
           </div>
         </section>
 
