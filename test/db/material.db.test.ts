@@ -881,7 +881,7 @@ describe("details form (context_form)", () => {
     const created = await createCase();
     const caseId = created.id;
 
-    const empty = { context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" };
+    const empty = { title: "", context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" };
     expect(await readForm(caseId)).toEqual({ ok: true, value: empty });
     expect(await formRow(caseId)).toEqual([]);
 
@@ -1156,7 +1156,7 @@ describe("details form (context_form)", () => {
     await saveField({ caseId: created.id, field: "solution", text: "App" });
     expect(await readForm(created.id)).toEqual({
       ok: true,
-      value: { context: "Bando PNRR", solution: "App", results: TWO, testimonialQuote: "Sì.", testimonialAuthor: "Anna" },
+      value: { title: "", context: "Bando PNRR", solution: "App", results: TWO, testimonialQuote: "Sì.", testimonialAuthor: "Anna" },
     });
   });
 

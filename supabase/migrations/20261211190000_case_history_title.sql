@@ -18,7 +18,7 @@
 -- ---------------------------------------------------------------------------
 
 alter table public.context_form
-  add column title text not null default ''
+  add column if not exists title text not null default ''
     constraint context_form_title_check check (char_length(title) <= 120);
 
 -- ---------------------------------------------------------------------------
