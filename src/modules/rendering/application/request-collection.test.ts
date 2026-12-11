@@ -83,8 +83,11 @@ function textElementId(page: Page, text: string): string {
   return found;
 }
 
-/** The collection's Presentazione hash at baseline 9eff76d, before Carosello drew the summary post: it must not change. */
-const PRESENTAZIONE_HASH = "89bcb441367570cec81f7a120aaf356cbb08b92d3714c060eddd72fa189d429d";
+/**
+ * The collection's Presentazione hash at baseline 9eff76d, before Carosello drew the summary post: it must not change.
+ * Changed once on purpose: the case's title joined the hashed case fields (it is the intro's title).
+ */
+const PRESENTAZIONE_HASH = "f98dbd68c9ed7d5e7aeef8472882b3c86e3faae8a5db95d91bcfa685b7c37a20";
 
 const presentazione = () => revision().doc.formats.presentazione_16_9.pages;
 /** MAC's intro and outro, around every Presentazione file. */

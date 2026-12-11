@@ -213,7 +213,7 @@ describe("ConfiguratorPage", () => {
     await render();
     const props = configuratorProps.mock.calls.at(-1)![0];
     expect(props.generatedTexts).toEqual(generatedTextsOf(generatedDoc));
-    expect((props.generatedTexts as GeneratedTexts).presentazione_16_9?.title?.text).toContain("Titolo del progetto");
+    expect((props.generatedTexts as GeneratedTexts).presentazione_16_9?.subtitle?.text).toContain("Sottotitolo del progetto");
     expect(props.images).toEqual([IMAGE]);
 
     getEditableRevision.mockResolvedValue(ok(null));

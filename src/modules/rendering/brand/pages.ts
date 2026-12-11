@@ -40,7 +40,7 @@ export const BRAND_TITLE = "Our projects";
 /** No bound values: what MAC's pages (and an empty part) draw with. */
 export const NO_BOUND_VALUES: BoundValues = Object.freeze({
   client: Object.freeze({ name: "", sector: "", description: "", logoUrl: null, results: Object.freeze([]), testimonial: null }),
-  case: Object.freeze({ year: null, services: Object.freeze([]), results: Object.freeze([]), testimonial: null }),
+  case: Object.freeze({ name: "", year: null, services: Object.freeze([]), results: Object.freeze([]), testimonial: null }),
 });
 
 /** The gradient's middle stop: what a page's background stands for where the gradient isn't drawn. */

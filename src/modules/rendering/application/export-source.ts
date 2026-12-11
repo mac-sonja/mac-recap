@@ -108,6 +108,7 @@ async function sourcesOf(
       testimonial: brief.testimonialQuote === "" ? null : { quote: brief.testimonialQuote, author: brief.testimonialAuthor },
     },
     case: {
+      name: caseStudy.name,
       year: caseStudy.year,
       services: [...caseStudy.businessLines],
       results: form.value.results.map(({ label, value }) => ({ label, value })),
@@ -297,7 +298,7 @@ export interface PackSource extends PackParts {
 /** No bound values: `composeParts` reads only the documents (page counts). */
 const NO_VALUES: BoundValues = {
   client: { name: "", sector: "", description: "", logoUrl: null, results: [], testimonial: null },
-  case: { year: null, services: [], results: [], testimonial: null },
+  case: { name: "", year: null, services: [], results: [], testimonial: null },
 };
 
 /**
@@ -348,7 +349,7 @@ export async function readPackSources(deps: PackSourceDeps, clientId: string, fo
                 part: { subject: { kind: "client_intro", id: pack.intro.id }, revisionId: pack.intro.revision.id },
                 template: pack.intro.revision.doc.template,
                 client,
-                case: { year: null, services: [], results: [], testimonial: null },
+                case: { name: "", year: null, services: [], results: [], testimonial: null },
               },
             },
           ];
@@ -638,7 +639,7 @@ export async function readCollectionSources(
           part: { subject: { kind: "client_intro", id: group.intro.id }, revisionId: group.intro.revision.id },
           template: group.intro.revision.doc.template,
           client: cases[0].content.client,
-          case: { year: null, services: [], results: [], testimonial: null },
+          case: { name: "", year: null, services: [], results: [], testimonial: null },
         },
       };
       return [intro, ...cases];

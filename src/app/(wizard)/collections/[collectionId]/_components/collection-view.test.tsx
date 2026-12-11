@@ -43,7 +43,7 @@ const { CollectionView } = await import("./collection-view");
 
 const VALUES: BoundValues = {
   client: { name: "Lumen Srl", sector: "Moda", description: "Lampade.", logoUrl: null, results: [], testimonial: null },
-  case: { year: 2026, services: [], results: [], testimonial: null },
+  case: { name: "", year: 2026, services: [], results: [], testimonial: null },
 };
 let n = 0;
 const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;

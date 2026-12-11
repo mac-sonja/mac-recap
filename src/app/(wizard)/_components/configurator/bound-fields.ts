@@ -63,6 +63,8 @@ export interface FieldOptions {
 /** Which editor a bound element opens: typed on the page, or set in the left panel. */
 export type BoundEditor =
   | { kind: "name" }
+  /** The case's title (Titolo della case history): typed on the page, saved by the case's rename. */
+  | { kind: "caseName" }
   /** Client mode only (Story 4.11a): the client's description. */
   | { kind: "description" }
   | { kind: "resultLabel"; index: number }
@@ -73,7 +75,7 @@ export type BoundEditor =
   | { kind: "services" }
   | { kind: "logos" };
 
-export type TypedEditor = Extract<BoundEditor, { kind: "name" | "description" | "resultLabel" | "resultValue" | "testimonialQuote" | "testimonialAuthor" }>;
+export type TypedEditor = Extract<BoundEditor, { kind: "name" | "caseName" | "description" | "resultLabel" | "resultValue" | "testimonialQuote" | "testimonialAuthor" }>;
 export type PanelEditor = Extract<BoundEditor, { kind: "meta" | "services" | "logos" }>;
 
 export const isTypedEditor = (editor: BoundEditor | null): editor is TypedEditor =>
@@ -103,6 +105,8 @@ export function boundEditorOf(el: DocumentElement | undefined, mode: "case" | "c
   if (isMetaBinding(b)) return { kind: "meta" };
   if (b.record === "client") return b.field === "name" ? { kind: "name" } : null;
   switch (b.field) {
+    case "name":
+      return { kind: "caseName" };
     case "resultLabel":
     case "resultValue":
       return b.index === undefined ? null : { kind: b.field, index: b.index };
@@ -140,8 +144,11 @@ function clientEditorOf(el: DocumentElement): BoundEditor | null {
   }
 }
 
+/** A typed editor that saves through a field action (the case's title saves through the rename instead). */
+export type FieldEditor = Exclude<TypedEditor, { kind: "caseName" }>;
+
 /** The stored words a typed editor starts from (the quote without the template's « »). */
-export function typedValueOf(editor: TypedEditor, fields: AnyEditableFields): string {
+export function typedValueOf(editor: FieldEditor, fields: AnyEditableFields): string {
   const record = recordOf(fields);
   switch (editor.kind) {
     case "name":
@@ -173,7 +180,7 @@ export type FieldChange =
   | { field: "service"; line: BusinessLine };
 
 /** A typed editor's change, from what was typed. */
-export function typedChange(editor: TypedEditor, text: string): FieldChange {
+export function typedChange(editor: FieldEditor, text: string): FieldChange {
   return editor.kind === "resultLabel" || editor.kind === "resultValue" ? { field: editor.kind, index: editor.index, text } : { field: editor.kind, text };
 }
 

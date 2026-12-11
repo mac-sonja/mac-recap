@@ -35,7 +35,7 @@ export function boundValue(binding: Binding, values: BoundValues): string {
   const row = binding.index === undefined ? undefined : record?.results?.[binding.index];
   switch (binding.field) {
     case "name":
-      return values.client?.name ?? "";
+      return record?.name ?? "";
     case "sector":
       return values.client?.sector ?? "";
     case "description":

@@ -64,7 +64,7 @@ const VALUES: BoundValues = {
     results: [{ label: "Vendite", value: "+30%" }],
     testimonial: { quote: "Bravi.", author: "Ada" },
   },
-  case: { year: null, services: [], results: [], testimonial: null },
+  case: { name: "", year: null, services: [], results: [], testimonial: null },
 };
 
 const listed = (id: string, name: string): ListedAsset => ({

@@ -28,6 +28,7 @@ export function boundValuesOf(caseStudy: CaseStudy, info: CaseClientInfo, logoUr
       testimonial: brief.testimonialQuote === "" ? null : { quote: brief.testimonialQuote, author: brief.testimonialAuthor },
     },
     case: {
+      name: caseStudy.name,
       year: caseStudy.year,
       services: caseStudy.businessLines.map((line) => it.businessLines[line]),
       results: form.results,
@@ -75,7 +76,7 @@ export function clientBoundValuesOf(client: ClientDetail, sector: string): Bound
       results: brief.results,
       testimonial: brief.testimonialQuote === "" ? null : { quote: brief.testimonialQuote, author: brief.testimonialAuthor },
     },
-    case: { year: null, services: [], results: [], testimonial: null },
+    case: { name: "", year: null, services: [], results: [], testimonial: null },
   };
 }
 

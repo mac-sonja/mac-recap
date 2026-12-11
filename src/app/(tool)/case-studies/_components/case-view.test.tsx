@@ -38,7 +38,7 @@ function starterFormats(): Record<FormatId, Page[]> {
 
 const VALUES: BoundValues = {
   client: { name: "Lumen Srl", sector: "Illuminazione", description: "", logoUrl: null, results: [], testimonial: null },
-  case: { year: 2026, services: ["Branding"], results: [], testimonial: null },
+  case: { name: "", year: 2026, services: ["Branding"], results: [], testimonial: null },
 };
 
 const formats = starterFormats();

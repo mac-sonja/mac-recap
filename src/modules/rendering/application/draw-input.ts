@@ -116,7 +116,7 @@ function valuesOf(part: DrawPart, logo: string | null): BoundValues {
   const { client, case: c } = part.content;
   return {
     client: { name: client.name, sector: client.sector, description: client.description, logoUrl: logo, results: client.results, testimonial: client.testimonial },
-    case: { year: c.year, services: c.services.filter(isBusinessLine).map((line) => it.businessLines[line]), results: c.results, testimonial: c.testimonial },
+    case: { name: c.name, year: c.year, services: c.services.filter(isBusinessLine).map((line) => it.businessLines[line]), results: c.results, testimonial: c.testimonial },
   };
 }
 

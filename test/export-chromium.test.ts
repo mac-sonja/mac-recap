@@ -32,7 +32,7 @@ const hasChromium = (() => {
 
 const VALUES: BoundValues = {
   client: { name: "Lumen Srl", sector: "Lusso", description: "Luci per la casa.", logoUrl: null, results: [], testimonial: null },
-  case: { year: 2026, services: ["Branding"], results: [{ label: "visitatori", value: "1.800" }], testimonial: null },
+  case: { name: "", year: 2026, services: ["Branding"], results: [{ label: "visitatori", value: "1.800" }], testimonial: null },
 };
 
 /** The reference document, cut to its first two pages: an image-free two-slide file. */

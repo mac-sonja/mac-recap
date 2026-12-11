@@ -26,6 +26,7 @@ const part = (over: { caseId?: string; revisionId?: string } = {}): ExportPartCo
     testimonial: null,
   },
   case: {
+    name: "",
     year: 2026,
     services: ["branding", "digital"],
     results: [{ label: "visitatori", value: "1.800" }],

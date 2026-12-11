@@ -30,6 +30,9 @@ const LABEL_ON_GREY = "#012234A6";
 const LABEL_ON_PHOTO = "#FFFFFFA6";
 const MUTED_ON_PHOTO = "#FFFFFFBF";
 
+/** The intro's large title: the case's title (Titolo della case history), in every format. */
+const CASE_TITLE: Binding = { record: "case", field: "name" };
+
 const colour = (value: string): Background => ({ kind: "colour", value });
 
 /** The case's result rows (Story 2.21) are at most three. */
@@ -163,7 +166,7 @@ const servicesRow = (k: Kit, labelColour?: string) => k.row("top", [k.text("lab"
 const videoInfo = (k: Kit): Block =>
   k.block(
     "Progetto",
-    [head(k), k.text("xl", k.textOf("title"), { size: 56 }), k.text("sub", k.textOf("subtitle"), { colour: MUTED }), k.divider(), servicesRow(k)],
+    [head(k), k.bound("xl", CASE_TITLE, { size: 56 }), k.text("sub", k.textOf("subtitle"), { colour: MUTED }), k.divider(), servicesRow(k)],
     { padding: 60, paddingTop: 220 },
   );
 
@@ -193,7 +196,7 @@ function presentazioneIntro(ctx: TemplateContext): Page[] {
               "split",
               [
                 k.text("lab", "01 Progetto", { colour: onPhoto ? LABEL_ON_PHOTO : undefined }),
-                k.text("xl", k.textOf("title")),
+                k.bound("xl", CASE_TITLE),
                 k.text("sub", k.textOf("subtitle"), { colour: onPhoto ? MUTED_ON_PHOTO : MUTED }),
               ],
               1,
@@ -266,7 +269,7 @@ function caroselloIntro(ctx: TemplateContext): Page[] {
         k,
         (onPhoto) => [
           head(k),
-          k.group("bottom", [k.text("xl", k.textOf("title"), { size: 56 }), k.text("sub", k.textOf("subtitle"), { colour: onPhoto ? MUTED_ON_PHOTO : MUTED })]),
+          k.group("bottom", [k.bound("xl", CASE_TITLE, { size: 56 }), k.text("sub", k.textOf("subtitle"), { colour: onPhoto ? MUTED_ON_PHOTO : MUTED })]),
           k.divider(),
           servicesRow(k, onPhoto ? LABEL_ON_PHOTO : undefined),
         ],
