@@ -522,7 +522,7 @@ function CanvasPage({
   // Ritaglia (Story 4.5b-3): the selected cropped image or video is dragged to choose what shows.
   const block = blockId === undefined ? undefined : page.blocks.find((b) => b.blockId === blockId);
   const selected = block === undefined || elementId === undefined ? undefined : findElement(block.elements, elementId);
-  const cropped = selected !== undefined && (selected.type === "image" || selected.type === "video") && selected.fit === "crop" ? selected : undefined;
+  const cropped = selected !== undefined && (selected.type === "image" || selected.type === "video") && selected.fit !== "fit" ? selected : undefined;
   const crops = !preview && editable && onCrop !== undefined && cropped !== undefined;
   const drag = useRef<{ pointerId: number; x: number; y: number; from: Crop; moved: boolean } | null>(null);
   const cropFrom = (): Crop => cropped?.crop ?? { x: 0.5, y: 0.5, zoom: 1 };

@@ -2461,7 +2461,7 @@ describe("Configurator placing media (Story 4.5b)", () => {
     expect(pageNode(P).querySelector('[data-frame="drop"]')).toBeNull();
     await settle();
     expect(savedBlocks(onSave)[1]!.elements.map((el) => el.type)).toEqual(["image", "text"]);
-    expect(savedBlocks(onSave)[1]!.elements[0]).toMatchObject({ assetId: IMAGE, fit: "fill" });
+    expect(savedBlocks(onSave)[1]!.elements[0]).toMatchObject({ assetId: IMAGE, fit: "crop" });
   });
 
   it("a tile dropped outside every block says to drop it inside one, and changes nothing", async () => {
@@ -2660,6 +2660,21 @@ describe("Configurator Adattamento and Ritaglia (Story 4.5b-3)", () => {
     expect(onSave).toHaveBeenCalledTimes(2);
   });
 
+  it("offers Ritaglia first and Adatta, no Riempi; an older Riempi image shows Ritaglia, with Zoom and the drag frame", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, fixture({ fit: "fill" }), { onSave });
+    fireEvent.click(photoNode());
+    const group = screen.getByRole("group", { name: f.heading });
+    expect(Array.from(group.querySelectorAll("button")).map((b) => b.textContent)).toEqual([f.crop, f.fit]);
+    expect(fitButton(f.crop).getAttribute("aria-pressed")).toBe("true");
+    expect(zoom().value).toBe("100");
+    expect(cropFrame()).not.toBeNull();
+    fireEvent.change(zoom(), { target: { value: "200" } });
+    fireEvent.pointerUp(zoom());
+    await settle();
+    expect(savedPhoto(onSave)).toMatchObject({ fit: "crop", crop: { x: 0.5, y: 0.5, zoom: 2 } });
+  });
+
   it("Zoom sets the crop's zoom, centred when there was none; one slide is one undo step", async () => {
     const onSave = vi.fn(savedOk);
     setup(false, fixture({ fit: "crop" }), { onSave });
@@ -2779,7 +2794,7 @@ describe("Configurator Adattamento and Ritaglia (Story 4.5b-3)", () => {
     fireEvent.pointerUp(cropFrame()!, { clientX: 10, clientY: 10, pointerId: 1 });
     await settle();
     expect(onSave).not.toHaveBeenCalled();
-    fireEvent.click(fitButton(f.fill));
+    fireEvent.click(fitButton(f.fit));
     expect(cropFrame()).toBeNull();
   });
 
@@ -2787,9 +2802,9 @@ describe("Configurator Adattamento and Ritaglia (Story 4.5b-3)", () => {
     const onSave = vi.fn(savedOk);
     setup(false, fixture({ fit: "crop" }), { onSave, editable: false });
     fireEvent.click(photoNode());
-    expect(fitButton(f.fill).getAttribute("aria-disabled")).toBe("true");
+    expect(fitButton(f.fit).getAttribute("aria-disabled")).toBe("true");
     expect(zoom().disabled).toBe(true);
-    fireEvent.click(fitButton(f.fill));
+    fireEvent.click(fitButton(f.fit));
     expect(status().textContent).toBe(fill(dict.configurator.soonMessage, { tool: f.heading }));
     expect(cropFrame()).toBeNull();
     await settle();

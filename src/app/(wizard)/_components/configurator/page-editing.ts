@@ -64,7 +64,7 @@ export function newElement(kind: NewElementKind, newId: () => string): DocumentE
       return newText(newId, "lab", words.label);
     case "image":
     case "video":
-      return { elementId: newId(), type: kind, assetId: null, fit: "fill" };
+      return { elementId: newId(), type: kind, assetId: null, fit: "crop" };
   }
 }
 
@@ -146,7 +146,7 @@ export function placeMedia(pages: readonly Page[], target: MediaTarget, file: Me
     return { ok: true, pages: next, selection: { pageKey, blockId, elementId: hit.elementId } };
   }
   if (block.elements.length >= MAX_ELEMENTS_PER_BLOCK) return refused("blockFull");
-  const element: DocumentElement = { elementId: newId(), type: file.kind, assetId: file.id, fit: "fill" };
+  const element: DocumentElement = { elementId: newId(), type: file.kind, assetId: file.id, fit: "crop" };
   const next = withPage(pages, index, (page) => {
     const elements = page.blocks.find((b) => b.blockId === blockId)!.elements;
     elements.splice(at === "before" && under >= 0 ? under : elements.length, 0, element);
@@ -225,8 +225,8 @@ export function insertMedia(
   if (block.elements.length >= MAX_ELEMENTS_PER_BLOCK) return refused("blockFull");
   const element: DocumentElement =
     file.kind === "image" && mockup !== undefined
-      ? { elementId: newId(), type: "image", assetId: file.id, fit: "fill", mockup: { ...mockup } }
-      : { elementId: newId(), type: file.kind, assetId: file.id, fit: "fill" };
+      ? { elementId: newId(), type: "image", assetId: file.id, fit: "crop", mockup: { ...mockup } }
+      : { elementId: newId(), type: file.kind, assetId: file.id, fit: "crop" };
   const pos = dropIndex(block.elements, beforeElementId);
   const next = withPage(pages, index, (page) => page.blocks.find((b) => b.blockId === blockId)!.elements.splice(pos, 0, element));
   return { ok: true, pages: next, selection: { pageKey, blockId, elementId: element.elementId } };
@@ -299,11 +299,15 @@ export function withFit(pages: readonly Page[], pageKey: string, elementId: stri
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-/** Ritaglia's drag or Zoom (Story 4.5b-3): the cropped image or video shows `crop`, kept in the schema's range (x, y 0–1, zoom 1–4). */
+/**
+ * Ritaglia's drag or Zoom (Story 4.5b-3): the cropped image or video shows `crop`, kept in the
+ * schema's range (x, y 0–1, zoom 1–4). A Riempi one (older pages) becomes Ritaglia: it looks the same.
+ */
 export function withCrop(pages: readonly Page[], pageKey: string, elementId: string, crop: Crop): readonly Page[] {
   const next = { x: clamp(crop.x, 0, 1), y: clamp(crop.y, 0, 1), zoom: clamp(crop.zoom, 1, 4) };
   return withMedia(pages, pageKey, elementId, (el) => {
-    if (el.fit !== "crop") return el;
+    if (el.fit === "fit") return el;
+    if (el.fit === "fill") return { ...el, fit: "crop", crop: next };
     const now = el.crop;
     if (now !== undefined && now.x === next.x && now.y === next.y && now.zoom === next.zoom) return el;
     return { ...el, crop: next };
