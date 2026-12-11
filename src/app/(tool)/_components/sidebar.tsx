@@ -44,6 +44,7 @@ function NavLink({
   active,
   meta,
   metaHref,
+  badge,
 }: {
   href: string;
   icon: LucideIcon;
@@ -53,6 +54,8 @@ function NavLink({
   meta?: string | null;
   /** Where the note goes, when it is a link of its own, laid over the item's right end (links can't nest). */
   metaHref?: string;
+  /** A count shown as a solid red circle (the cases to approve), with `meta` as its spoken name. */
+  badge?: number | null;
 }) {
   const link = (
     <Link
@@ -77,12 +80,23 @@ function NavLink({
   return (
     <div className="relative">
       {link}
-      <Link
-        href={metaHref}
-        className="absolute inset-y-1.5 right-1.5 hidden items-center rounded-sm px-1 font-label text-xs font-normal text-foreground-muted tabular-nums transition-colors duration-150 hover:text-foreground hover:underline underline-offset-2 xl:flex"
-      >
-        {meta}
-      </Link>
+      {badge ? (
+        <Link
+          href={metaHref}
+          aria-label={meta}
+          title={meta}
+          className="absolute top-1/2 right-2.5 hidden h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-full bg-danger px-1.5 font-label text-xs leading-none font-medium text-danger-foreground tabular-nums transition-opacity duration-150 hover:opacity-85 xl:flex"
+        >
+          {badge}
+        </Link>
+      ) : (
+        <Link
+          href={metaHref}
+          className="absolute inset-y-1.5 right-1.5 hidden items-center rounded-sm px-1 font-label text-xs font-normal text-foreground-muted tabular-nums transition-colors duration-150 hover:text-foreground hover:underline underline-offset-2 xl:flex"
+        >
+          {meta}
+        </Link>
+      )}
     </div>
   );
 }
@@ -186,6 +200,7 @@ export function Sidebar({
             active={isCaseStudies}
             meta={toReviewCount ? fill(it.shell.nav.toReview, { n: toReviewCount }) : null}
             metaHref={caseStudiesHref("in_review")}
+            badge={toReviewCount}
           />
         )}
         {showLibrary && (
