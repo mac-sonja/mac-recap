@@ -401,8 +401,9 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose 
                     // A photo whose screen shows sample content (the desktop): blanked while empty, like the phone's.
                     <div
                       aria-hidden="true"
-                      className="absolute top-0 left-0 origin-top-left bg-white"
-                      style={{ width: spec.screen.width, height: spec.screen.height, borderRadius: m.borderRadius, transform: m.transform }}
+                      className="absolute top-0 left-0 origin-top-left"
+                      // The photo's own screen colour, not a theme token (the theme has no plain white): white in both themes.
+                      style={{ width: spec.screen.width, height: spec.screen.height, borderRadius: m.borderRadius, transform: m.transform, backgroundColor: "#fff" }}
                     />
                   )}
                   {shown !== null && box !== null && (
