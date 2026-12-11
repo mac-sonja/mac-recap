@@ -571,14 +571,14 @@ isOneToOne: false
                   ]
                 },"context_form": {
                   Row: {
-                    "case_id": string,"context": string,"created_at": string,"results": NonNullable<Json>,"solution": string,"testimonial_author": string,"testimonial_quote": string,"updated_at": string,"updated_by": string
+                    "case_id": string,"context": string,"created_at": string,"results": NonNullable<Json>,"solution": string,"testimonial_author": string,"testimonial_quote": string,"title": string,"updated_at": string,"updated_by": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "case_id": string,"context"?: string,"created_at"?: string,"results"?: NonNullable<Json>,"solution"?: string,"testimonial_author"?: string,"testimonial_quote"?: string,"updated_at"?: string,"updated_by": string
+                    "case_id": string,"context"?: string,"created_at"?: string,"results"?: NonNullable<Json>,"solution"?: string,"testimonial_author"?: string,"testimonial_quote"?: string,"title"?: string,"updated_at"?: string,"updated_by": string
                   }
                   Update: {
-                    "case_id"?: string,"context"?: string,"created_at"?: string,"results"?: NonNullable<Json>,"solution"?: string,"testimonial_author"?: string,"testimonial_quote"?: string,"updated_at"?: string,"updated_by"?: string
+                    "case_id"?: string,"context"?: string,"created_at"?: string,"results"?: NonNullable<Json>,"solution"?: string,"testimonial_author"?: string,"testimonial_quote"?: string,"title"?: string,"updated_at"?: string,"updated_by"?: string
                   }
                   Relationships: [
                     {

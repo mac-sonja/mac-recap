@@ -51,7 +51,7 @@ const doc = (kind: "case_history" | "client_intro", pages: Page[]): CaseStudyDoc
 
 const VALUES = {
   client: { name: "", sector: "", description: "", logoUrl: null, results: [], testimonial: null },
-  case: { name: "", year: null, services: [], results: [], testimonial: null },
+  case: { name: "", title: "", year: null, services: [], results: [], testimonial: null },
 };
 
 /** Case `id` of client `client`: an intro page, two body pages and a closing. */

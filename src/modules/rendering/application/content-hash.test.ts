@@ -27,6 +27,7 @@ const part = (over: { caseId?: string; revisionId?: string } = {}): ExportPartCo
   },
   case: {
     name: "",
+    title: "",
     year: 2026,
     services: ["branding", "digital"],
     results: [{ label: "visitatori", value: "1.800" }],

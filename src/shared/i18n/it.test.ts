@@ -151,7 +151,7 @@ describe("wizard copy", () => {
     expect(t("wizard.eyebrow")).toBe("Nuova case history");
     expect(t("wizard.back")).toBe("Torna alle case history");
     expect(Object.values(it.wizard.steps)).toEqual(["Dettagli", "Materiale", "Genera"]);
-    expect(Object.values(it.wizard.fields)).toEqual(["Titolo della case history", "Cliente", "Anno", "Servizi"]);
+    expect(Object.values(it.wizard.fields)).toEqual(["Nome progetto", "Titolo della case history", "Cliente", "Anno", "Servizi"]);
     expect(t("wizard.errors.businessLine")).toBe("Scegli un servizio.");
     expect(t("wizard.unsavedConfirm")).toBe("Quello che hai scritto non è ancora salvato. Vuoi uscire lo stesso?");
     expect(fill(t("wizard.nextReason"), { fields: "Titolo della case history, Servizi" })).toBe("Per andare avanti manca: Titolo della case history, Servizi.");
@@ -161,7 +161,8 @@ describe("wizard copy", () => {
     expect(fill(t("wizard.tabTitle"), { title: "Rebranding Lumen", app: "MAC Recap" })).toBe("Rebranding Lumen · MAC Recap");
     expect(fill(t("wizard.noClientMatch"), { link: t("wizard.noClientsLink") })).toBe("Nessun cliente con questo nome. Aggiungilo dalla pagina Clienti.");
     expect(t("wizard.next")).toBe("Avanti");
-    expect(t("wizard.errors.name")).toBe("Dai un titolo alla case history.");
+    expect(t("wizard.errors.name")).toBe("Dai un nome al progetto.");
+    expect(t("wizard.errors.title")).toBe("Dai un titolo alla case history.");
     expect(t("wizard.errors.client")).toBe("Scegli per quale cliente è.");
     expect(fill(t("wizard.clientOption"), { name: "Lumen Srl", code: "LUM" })).toBe("Lumen Srl (LUM)");
     expect(fill(t("wizard.noClients"), { link: t("wizard.noClientsLink") })).toBe("Non c’è ancora nessun cliente. Aggiungilo dalla pagina Clienti.");
@@ -174,7 +175,8 @@ describe("wizard copy", () => {
   });
 
   test("names each missing required field", () => {
-    expect(t("wizard.errors.name")).toContain("titolo");
+    expect(t("wizard.errors.name")).toContain("nome");
+    expect(t("wizard.errors.title")).toContain("titolo");
     expect(t("wizard.errors.client")).toContain("cliente");
   });
 });
@@ -219,6 +221,7 @@ describe("wizard details copy", () => {
     expect(t("wizard.details.heading")).toBe("Raccontaci il progetto");
     expect(it.wizard.details.labels).toEqual({ context: "Contesto", solution: "Soluzione" });
     expect(it.wizard.details.placeholders).toEqual({
+      title: "Il titolo grande della presentazione, del carosello e del video",
       context: "Da dove siete partiti? Cosa serviva al cliente, e perché?",
       solution: "Cosa avete fatto, e con quale idea?",
     });

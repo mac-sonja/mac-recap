@@ -3,14 +3,18 @@ import { hasNoNul, NUL_MESSAGE, withinCodePoints } from "@/modules/material/doma
 
 /**
  * The details form's text field keys (the `save_context_field` check and the `context_form`
- * text columns match). Risultati and Testimonial are structured and save through their
+ * text columns match). `title` is the case history's title (owner, 2026-12-11): required to
+ * go on from Dettagli, and the intro's large title in every format. Risultati and Testimonial are structured and save through their
  * own calls (`saveCaseResults`, `saveCaseTestimonial`; Story 2.21).
  */
-export const FORM_FIELDS = ["context", "solution"] as const;
+export const FORM_FIELDS = ["title", "context", "solution"] as const;
 export type FormField = (typeof FORM_FIELDS)[number];
 
 /** Each field's upper bound in characters (code points, like Postgres `char_length`; the `context_form_*_check` match). */
 export const MAX_FORM_FIELD_CHARS = 5_000;
+
+/** The title's upper bound in characters (the `context_form_title_check` matches); a line, not a text. */
+export const MAX_TITLE_CHARS = 120;
 
 /** Input bound on a field key or ref id, and the longest one echoed back in an error. */
 export const MAX_KEY_CHARS = 64;
@@ -38,6 +42,7 @@ export interface CaseTestimonial {
  * `[]`. `results` are the filled rows, top to bottom (Story 2.21).
  */
 export const detailsFormSchema = z.object({
+  title: z.string(),
   context: z.string(),
   solution: z.string(),
   results: z.array(caseResultSchema),
@@ -47,6 +52,7 @@ export const detailsFormSchema = z.object({
 export type DetailsForm = z.infer<typeof detailsFormSchema>;
 
 export const emptyDetailsForm = (): DetailsForm => ({
+  title: "",
   context: "",
   solution: "",
   results: [],
@@ -135,11 +141,16 @@ const fieldTextSchema = z
  * Saves one field. `field` is any string here: a key other than FORM_FIELDS is
  * `UNKNOWN_FIELD` (checked by the use case), not `INVALID_INPUT`.
  */
-export const saveDetailsFieldInputSchema = z.object({
-  caseId: z.uuid(),
-  field: keySchema,
-  text: fieldTextSchema,
-});
+export const saveDetailsFieldInputSchema = z
+  .object({
+    caseId: z.uuid(),
+    field: keySchema,
+    text: fieldTextSchema,
+  })
+  .refine((input) => input.field !== "title" || withinCodePoints(input.text, MAX_TITLE_CHARS), {
+    message: `Must be at most ${MAX_TITLE_CHARS} characters.`,
+    path: ["text"],
+  });
 
 /** The case whose form is read. */
 export const detailsFormInputSchema = z.object({ caseId: z.uuid() });

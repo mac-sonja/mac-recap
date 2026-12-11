@@ -141,7 +141,9 @@ export default async function NewCaseStudyPage({ searchParams }: NewCaseStudyPag
     if (!form.ok) throw new Error(`Details could not be loaded: ${form.error.code}`);
     // The newest generate job (newest first); a lookup error shows no failure.
     const lastRun = listed.ok ? listed.value.find((job) => job.kind === "generate") : undefined;
-    const filled = material.FORM_FIELDS.filter((field) => form.value[field].trim() !== "").length;
+    // Contesto and Soluzione, like step 2's counter (the title is required, so always filled here).
+    const counted = ["context", "solution"] as const;
+    const filled = counted.filter((field) => form.value[field].trim() !== "").length;
     return (
       <WizardFrame caseStudy={wizardCase} current={3} reachable={reachable} footerLead={deleteDraft}>
         <GenerateStep
@@ -149,7 +151,7 @@ export default async function NewCaseStudyPage({ searchParams }: NewCaseStudyPag
           caseId={id}
           fileCount={files.value.length}
           filled={filled}
-          total={material.FORM_FIELDS.length}
+          total={counted.length}
           failed={lastRun?.status === "failed"}
         />
       </WizardFrame>

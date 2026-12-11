@@ -247,7 +247,9 @@ export const it = {
     /** A new case's title until Dettagli gives it one: the new-case dialog asks for the client only. */
     untitled: "Nome progetto",
     fields: {
-      name: "Titolo della case history",
+      name: "Nome progetto",
+      /** The case history's title (owner, 2026-12-11): first under "Raccontaci il progetto", the intro's large title. */
+      title: "Titolo della case history",
       client: "Cliente",
       year: "Anno",
       businessLine: "Servizi",
@@ -283,7 +285,8 @@ export const it = {
     newClient: "Nuovo cliente?",
     newClientLink: "Aggiungilo dalla pagina Clienti",
     errors: {
-      name: "Dai un titolo alla case history.",
+      name: "Dai un nome al progetto.",
+      title: "Dai un titolo alla case history.",
       client: "Scegli per quale cliente è.",
       /** `CLIENT_NOT_FOUND`: the picked client is no longer in the list the page loaded. */
       clientNotFound: "Questo cliente non c’è più. Ricarica la pagina e sceglilo di nuovo.",
@@ -367,6 +370,7 @@ export const it = {
         solution: "Soluzione",
       },
       placeholders: {
+        title: "Il titolo grande della presentazione, del carosello e del video",
         context: "Da dove siete partiti? Cosa serviva al cliente, e perché?",
         solution: "Cosa avete fatto, e con quale idea?",
       },

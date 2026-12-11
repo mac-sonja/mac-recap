@@ -31,7 +31,6 @@ import { uploadMockup } from "./mockup/upload-mockup";
 import { BoundFieldPanel } from "./bound-field-panel";
 import {
   boundEditorOf,
-  fieldText,
   isTypedEditor,
   planFieldSave,
   recordOf,
@@ -92,7 +91,7 @@ import { findElement, resolveSelection, stepOut, type Selection } from "./select
 import { StatusMessage, useStatusMessage } from "./status-message";
 import { ICON_BUTTON, SOON_ID } from "./styles";
 import { isOwnText, textElementAt, withGroupAlign, withText, withTextSettings, type TextSettings } from "./text-editing";
-import { nameProblem, TopBar, type ConfiguratorHeader } from "./top-bar";
+import { TopBar, type ConfiguratorHeader } from "./top-bar";
 import {
   subjectKey,
   useDocument,
@@ -436,12 +435,7 @@ export function Configurator({
    */
   const [fieldShown, setFieldShown] = useState<FieldShown | null>(null);
   const shownLive = fieldShown !== null && fieldShown.base === loadedValues && fieldShown.baseFields === fields;
-  const fieldValues = shownLive ? fieldShown.values : loadedValues;
-  /** The case's title as the top bar shows it, so the intro follows a rename at once. */
-  const values = useMemo(
-    () => (canRename && fieldValues.case.name !== shownName ? { ...fieldValues, case: { ...fieldValues.case, name: shownName } } : fieldValues),
-    [canRename, fieldValues, shownName],
-  );
+  const values = shownLive ? fieldShown.values : loadedValues;
   const fieldsNow = shownLive ? fieldShown.fields : fields;
   /** A part's bound values in the client's file (Story 4.12a), with the client's as shown (a field just changed); the document's otherwise. */
   const fileIntro = filed?.introPart ?? null;
@@ -684,17 +678,6 @@ export function Configurator({
         return;
       }
       if (!isTypedEditor(editor)) return;
-      // The case's title (the intro's large title) renames the case, as the top bar does.
-      if (editor.kind === "caseName") {
-        if (!canRename) {
-          say(it.configurator.editSoon);
-          return;
-        }
-        session.current += 1;
-        select();
-        setEditing({ pageKey, elementId, bound: shownName, editor });
-        return;
-      }
       if (editor.kind === "name" && fieldsNow.client.logoId === null) {
         say(it.configurator.fields.needLogo);
         return;
@@ -712,7 +695,7 @@ export function Configurator({
       select();
       setEditing({ pageKey, elementId, bound: typedValueOf(editor, fieldsNow), editor });
     },
-    [canRename, clientMode, editable, fieldMode, fieldsNow, fieldsOn, formatId, formats, say, shownName],
+    [clientMode, editable, fieldMode, fieldsNow, fieldsOn, formatId, formats, say],
   );
 
   /** The latest shown fields and values, for a save queued behind another. */
@@ -800,16 +783,9 @@ export function Configurator({
       session.current += 1;
       setEditing(null);
       if (text === null || editor === undefined) return;
-      if (editor.kind === "caseName") {
-        const name = fieldText(text);
-        const problem = nameProblem(name);
-        if (problem !== null) say(problem);
-        else if (name !== shownName) void renameTo(name);
-        return;
-      }
       void commitField(typedChange(editor, text));
     },
-    [commitField, editing, renameTo, say, shownName],
+    [commitField, editing],
   );
 
   const textInput = useCallback(

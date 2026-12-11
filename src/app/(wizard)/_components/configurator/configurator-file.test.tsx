@@ -50,7 +50,7 @@ const COPY_A = "eeeeeeee-0000-4000-8000-00000000000a";
 
 const VALUES: BoundValues = {
   client: { name: "Lumen Srl", sector: "Illuminazione", description: "Lampade.", logoUrl: null, results: [{ label: "Vendite", value: "+30%" }], testimonial: null },
-  case: { name: "", year: null, services: [], results: [], testimonial: null },
+  case: { name: "", title: "", year: null, services: [], results: [], testimonial: null },
 };
 
 let n = 0;
@@ -102,7 +102,7 @@ const casePart = (id: string, name: string, code: string, own: string, over: Par
   formats: caseFormats(name),
   generatedTexts: {},
   images: [],
-  values: { ...VALUES, case: { name: "", year: 2026, services: [], results: [{ label: "visite", value: "+10%" }], testimonial: null } },
+  values: { ...VALUES, case: { name: "", title: "", year: 2026, services: [], results: [{ label: "visite", value: "+10%" }], testimonial: null } },
   revision: { id: `${id.slice(0, 8)}-1111-4000-8000-000000000001`, version: 2, editable: true, kind: "case_history", fork: true },
   headVersion: 5,
   assets: {},

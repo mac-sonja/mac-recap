@@ -42,6 +42,7 @@ const OPTIONS = {
 const FIELDS: EditableFields = {
   client: { id: CLIENT_ID, name: "Lumen Srl", industry: "illuminazione", description: "Lampade.", logoId: LOGO },
   case: {
+    title: "",
     year: 2026,
     businessLines: ["branding", "video"],
     results: [
@@ -249,7 +250,7 @@ describe("runFieldSave", () => {
 describe("shownValues", () => {
   const VALUES: BoundValues = {
     client: { name: "Lumen Srl", sector: "Illuminazione", description: "Lampade.", logoUrl: "https://cdn.test/old.png", results: [{ label: "client", value: "1" }], testimonial: null },
-    case: { name: "", year: 2026, services: ["Branding", "Video"], results: [], testimonial: null },
+    case: { name: "", title: "", year: 2026, services: ["Branding", "Video"], results: [], testimonial: null },
   };
   const ctx = { sectors: [{ key: "moda", label: "Moda" }], serviceLabel: (line: string) => line.toUpperCase() };
 
@@ -260,6 +261,7 @@ describe("shownValues", () => {
     expect(shown.client).toEqual({ ...VALUES.client, sector: "Moda" });
     expect(shown.case).toEqual({
       name: "",
+      title: "",
       year: 2026,
       services: ["BRANDING", "VIDEO"],
       results: FIELDS.case.results,
@@ -335,7 +337,7 @@ describe("client mode (Story 4.11a)", () => {
   it("a new sector or logo saves through updateClient with the client's other fields, and shows at once", () => {
     const values: BoundValues = {
       client: { name: "Lumen Srl", sector: "Illuminazione", description: "Lampade.", logoUrl: "https://cdn.test/old.png", results: [], testimonial: null },
-      case: { name: "", year: null, services: [], results: [], testimonial: null },
+      case: { name: "", title: "", year: null, services: [], results: [], testimonial: null },
     };
     const ctx = { sectors: [{ key: "moda", label: "Moda" }], serviceLabel: (line: string) => line };
     const sector: FieldChange = { field: "sector", key: "moda" };
@@ -391,7 +393,7 @@ describe("client mode (Story 4.11a)", () => {
   it("shows the client's own rows, testimonial and description at once, leaving the case's values alone", () => {
     const values: BoundValues = {
       client: { name: "Lumen Srl", sector: "Illuminazione", description: "Lampade.", logoUrl: null, results: [], testimonial: null },
-      case: { name: "", year: null, services: [], results: [], testimonial: null },
+      case: { name: "", title: "", year: null, services: [], results: [], testimonial: null },
     };
     const change: FieldChange = { field: "resultValue", index: 0, text: "+40%" };
     const plan = planFieldSave(CLIENT_FIELDS, change, CASE_ID, limits);

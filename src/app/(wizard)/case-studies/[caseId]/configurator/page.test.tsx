@@ -37,6 +37,7 @@ vi.mock("./actions", () => ({
   renameCase: vi.fn(),
   saveCaseResults: vi.fn(),
   saveCaseTestimonial: vi.fn(),
+  saveCaseTitle: vi.fn(),
 }));
 // The field saves (Story 4.3d) are the client's and the case's own actions.
 vi.mock("@/app/(tool)/clients/actions", () => ({
@@ -93,7 +94,7 @@ vi.mock("@/modules/material", async () => ({
 }));
 
 const { default: ConfiguratorPage } = await import("./page");
-const { approveCase, getRenderAssets, renameCase, updateCaseFields, saveCaseResults, saveCaseTestimonial } = await import("./actions");
+const { approveCase, getRenderAssets, renameCase, updateCaseFields, saveCaseResults, saveCaseTestimonial, saveCaseTitle } = await import("./actions");
 const clientActions = await import("@/app/(tool)/clients/actions");
 
 const ID = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -155,6 +156,7 @@ const info: CaseClientInfo = {
 };
 
 const form: DetailsForm = {
+  title: "",
   context: "",
   solution: "",
   results: [{ label: "richieste dal sito", value: "+38%" }],
@@ -276,6 +278,7 @@ describe("ConfiguratorPage", () => {
     expect(props.fields).toEqual({
       client: { id: CLIENT_ID, name: "Lumen Srl", industry: "illuminazione", description: "Lampade di design.", logoId: null },
       case: {
+        title: "",
         year: 2026,
         businessLines: ["branding", "web_design"],
         results: [{ label: "richieste dal sito", value: "+38%" }],
@@ -295,6 +298,7 @@ describe("ConfiguratorPage", () => {
       // The configurator's own: they refuse a case no longer Da approvare.
       saveCaseResults,
       saveCaseTestimonial,
+      saveCaseTitle,
     });
   });
 

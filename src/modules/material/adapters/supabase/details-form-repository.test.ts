@@ -117,15 +117,15 @@ describe("createSupabaseDetailsFormRepository", () => {
 
   it("read selects the fields of the case's row", async () => {
     const stub = stubClient({
-      data: { context: "C", solution: "", results: [{ label: "Iscritti", value: "+30%" }], testimonial_quote: "Sì.", testimonial_author: "" },
+      data: { title: "Una casa", context: "C", solution: "", results: [{ label: "Iscritti", value: "+30%" }], testimonial_quote: "Sì.", testimonial_author: "" },
       error: null,
     });
     expect(await createSupabaseDetailsFormRepository(stub.factory).read(CASE_ID)).toEqual({
       ok: true,
-      value: { context: "C", solution: "", results: [{ label: "Iscritti", value: "+30%" }], testimonialQuote: "Sì.", testimonialAuthor: "" },
+      value: { title: "Una casa", context: "C", solution: "", results: [{ label: "Iscritti", value: "+30%" }], testimonialQuote: "Sì.", testimonialAuthor: "" },
     });
     expect(stub.from).toHaveBeenCalledWith("context_form");
-    expect(stub.select).toHaveBeenCalledWith("context, solution, results, testimonial_quote, testimonial_author");
+    expect(stub.select).toHaveBeenCalledWith("title, context, solution, results, testimonial_quote, testimonial_author");
     expect(stub.eq).toHaveBeenCalledWith("case_id", CASE_ID);
   });
 
@@ -133,7 +133,7 @@ describe("createSupabaseDetailsFormRepository", () => {
     const stub = stubClient({ data: null, error: null });
     expect(await createSupabaseDetailsFormRepository(stub.factory).read(CASE_ID)).toEqual({
       ok: true,
-      value: { context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" },
+      value: { title: "", context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" },
     });
   });
 

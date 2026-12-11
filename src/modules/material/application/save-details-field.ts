@@ -16,7 +16,7 @@ import type { MaterialDeps } from "./deps";
  * records `details_saved { field }` (never the text). The other fields are
  * untouched; the row is created on the first save. Saving the stored text again
  * writes nothing and records no event. Errors: `INVALID_INPUT` (naming `text`
- * when over 5,000 characters), `UNKNOWN_FIELD`, `NOT_FOUND`. If the event write
+ * when over 5,000 characters, or 120 for the title), `UNKNOWN_FIELD`, `NOT_FOUND`. If the event write
  * fails the previous text is put back and the error returned. Any case status;
  * status never changes. Needs no storage. The caller has already authorized `fill details`.
  */

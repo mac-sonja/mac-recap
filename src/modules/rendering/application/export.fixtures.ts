@@ -110,6 +110,7 @@ export const clientInfo = (over: Partial<CaseClientInfo> = {}): CaseClientInfo =
 });
 
 export const detailsForm = (over: Partial<DetailsForm> = {}): DetailsForm => ({
+  title: "Una casa piena di luce",
   context: "",
   solution: "",
   results: [{ label: "visitatori", value: "1.800" }],

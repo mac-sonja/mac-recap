@@ -130,7 +130,7 @@ beforeEach(() => {
   get.mockResolvedValue(ok(draft));
   listAssets.mockResolvedValue(ok([]));
   hasMaterial.mockResolvedValue(ok(false));
-  getDetailsForm.mockResolvedValue(ok({ context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" }));
+  getDetailsForm.mockResolvedValue(ok({ title: "", context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" }));
 });
 
 const job = (overrides: Partial<JobSummary> = {}): JobSummary => ({
@@ -291,6 +291,7 @@ describe("NewCaseStudyPage", () => {
     it("shows the case in the top bar and the saved details prefilled; the client is a search box over every client", async () => {
       getDetailsForm.mockResolvedValue(
         ok({
+          title: "",
           context: "Lumen voleva un'identità unica.",
           solution: "",
           results: [{ label: "Candidature ricevute", value: "+180%" }],
@@ -342,7 +343,7 @@ describe("NewCaseStudyPage", () => {
       const html = await render({ caseId: ID, step: "2" });
       expect(html).toMatch(/<input [^>]*name="name"[^>]*value="Rebrand Lumen 2026"/);
       expect(html).not.toContain('aria-pressed="true"');
-      const reason = html.match(/<span id="([^"]+)">Per andare avanti manca: Servizi\.<\/span>/)?.[1];
+      const reason = html.match(/<span id="([^"]+)">Per andare avanti manca: Servizi, Titolo della case history\.<\/span>/)?.[1];
       expect(reason).toBeDefined();
       expect(html).toMatch(new RegExp(`<button type="submit" aria-disabled="true" aria-describedby="${reason}"[^>]*>Avanti</button>`));
       expect(html).toMatch(linkTo(1));
@@ -410,7 +411,7 @@ describe("NewCaseStudyPage", () => {
     it("shows the counter and an enabled Genera with a file and the details filled", async () => {
       hasMaterial.mockResolvedValue(ok(true));
       listAssets.mockResolvedValue(ok([asset, { ...asset, id: "bbbbbbbb-0000-4000-8000-000000000002" }]));
-      getDetailsForm.mockResolvedValue(ok({ context: "Il contesto.", solution: "  ", results: [{ label: "a", value: "b" }], testimonialQuote: "q", testimonialAuthor: "" }));
+      getDetailsForm.mockResolvedValue(ok({ title: "", context: "Il contesto.", solution: "  ", results: [{ label: "a", value: "b" }], testimonialQuote: "q", testimonialAuthor: "" }));
       const html = await render({ caseId: ID, step: "3" });
       expect(html).toMatch(/<li data-step="3" aria-current="step"/);
       // Only Contesto and Soluzione count; a blank text does not.

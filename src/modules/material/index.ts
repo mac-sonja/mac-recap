@@ -54,7 +54,7 @@ import type { Result } from "@/shared/result";
 
 export { ASSET_FAVOURITED, ASSET_REMOVED, ASSET_UNFAVOURITED, ASSET_UPLOADED } from "@/modules/material/domain/asset";
 export type { Asset, ListedAsset } from "@/modules/material/domain/asset";
-export { DETAILS_SAVED, FORM_FIELDS, MATERIAL_REF_KINDS, MAX_FORM_FIELD_CHARS } from "@/modules/material/domain/details-form";
+export { DETAILS_SAVED, FORM_FIELDS, MATERIAL_REF_KINDS, MAX_FORM_FIELD_CHARS, MAX_TITLE_CHARS } from "@/modules/material/domain/details-form";
 export type {
   CaseResult,
   CaseResultsSaved,

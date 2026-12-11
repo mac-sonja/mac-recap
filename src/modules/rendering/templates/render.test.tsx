@@ -54,7 +54,8 @@ const VALUES: BoundValues = {
     testimonial: null,
   },
   case: {
-    name: "Un nuovo marchio per Lumen",
+    name: "",
+    title: "Un nuovo marchio per Lumen",
     year: 2026,
     services: ["Branding", "Web design"],
     results: [

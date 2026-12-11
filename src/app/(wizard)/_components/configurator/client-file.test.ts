@@ -24,7 +24,7 @@ let n = 0;
 const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
 const VALUES: BoundValues = {
   client: { name: "Lumen", sector: "", description: "", logoUrl: null, results: [], testimonial: null },
-  case: { name: "", year: null, services: [], results: [], testimonial: null },
+  case: { name: "", title: "", year: null, services: [], results: [], testimonial: null },
 };
 const formatsOf = (template: string, kind: "case_history" | "client_intro"): Formats =>
   Object.fromEntries(
