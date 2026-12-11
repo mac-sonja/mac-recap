@@ -1,4 +1,4 @@
-import { frame, project, triangleAffine, type Framing, type Mat3, type MockupSpec, type Point } from "./geometry";
+import { frame, project, radii, triangleAffine, type Framing, type Mat3, type MockupSpec, type Point } from "./geometry";
 
 /** Loads an image; `crossOrigin` so a canvas it is drawn on can still be saved. */
 export function loadImage(src: string, crossOrigin: boolean): Promise<HTMLImageElement> {
@@ -32,7 +32,7 @@ export async function exportMockup(opts: {
   framing: Framing;
 }): Promise<Blob> {
   const { spec, toPhoto, photo, frameImage, media, mediaSize, framing } = opts;
-  const { width: W, height: H, radius: R } = spec.screen;
+  const { width: W, height: H } = spec.screen;
 
   const flat = document.createElement("canvas");
   flat.width = W * SUPERSAMPLE;
@@ -41,7 +41,7 @@ export async function exportMockup(opts: {
   if (f === null) throw new Error("No 2D canvas.");
   f.scale(SUPERSAMPLE, SUPERSAMPLE);
   f.beginPath();
-  f.roundRect(0, 0, W, H, R);
+  f.roundRect(0, 0, W, H, radii(spec));
   f.clip();
   const box = frame(mediaSize, spec.screen, framing);
   f.drawImage(media, box.left, box.top, box.width, box.height);

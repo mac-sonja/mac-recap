@@ -13,8 +13,15 @@ export type Mat3 = readonly [number, number, number, number, number, number, num
 /** A mockup photo: its size, the flat screen's size and corner radius, and where the screen's corners fall in the photo. */
 export interface MockupSpec {
   image: { width: number; height: number };
-  screen: { width: number; height: number; radius: number };
+  /** `radius` rounds the top corners, and the bottom ones too unless `bottomRadius` says otherwise (a laptop's are square). */
+  screen: { width: number; height: number; radius: number; bottomRadius?: number };
   corners: readonly (readonly number[])[];
+}
+
+/** The screen's CSS `border-radius` / canvas `roundRect` radii: top-left, top-right, bottom-right, bottom-left. */
+export function radii(spec: MockupSpec): [number, number, number, number] {
+  const { radius, bottomRadius = radius } = spec.screen;
+  return [radius, radius, bottomRadius, bottomRadius];
 }
 
 /** The quad of a spec's screen corners. */

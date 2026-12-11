@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cornersOf, frame, homography, invert, matrix3d, project, triangleAffine, type Quad } from "./geometry";
 import spec from "./hand-phone.json";
+import { MOCKUP_IDS, MOCKUPS } from "./mockups";
 
 const SCREEN: Quad = [
   [0, 0],
@@ -59,5 +60,23 @@ describe("mockup geometry", () => {
       ],
     );
     expect([a, b, c, d, e, f].map((n) => +n.toFixed(6))).toEqual([2, 0, 0, 3, 10, 20]);
+  });
+
+  it.each(MOCKUP_IDS)("%s: the screen's corners land on the measured ones, inside the photo", (id) => {
+    const m = MOCKUPS[id];
+    const { width: w, height: h } = m.spec.screen;
+    const measured = cornersOf(m.spec);
+    [
+      [0, 0],
+      [w, 0],
+      [w, h],
+      [0, h],
+    ].forEach(([x, y], i) => {
+      const [u, v] = project(m.toPhoto, x!, y!);
+      expect(u).toBeCloseTo(measured[i]![0], 6);
+      expect(v).toBeCloseTo(measured[i]![1], 6);
+      expect(u).toBeGreaterThan(0);
+      expect(v).toBeLessThan(m.spec.image.height);
+    });
   });
 });

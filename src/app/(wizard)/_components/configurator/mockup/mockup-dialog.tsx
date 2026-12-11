@@ -8,31 +8,15 @@ import type { ListedAsset } from "@/modules/material";
 import type { RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
-import { EYEBROW } from "../styles";
+import { EYEBROW, SEG, SEG_BUTTON } from "../styles";
 import { exportMockup, loadImage } from "./export-mockup";
-import { cornersOf, frame, homography, invert, matrix3d, MAX_ZOOM, MIN_ZOOM, project, type Framing } from "./geometry";
-import spec from "./hand-phone.json";
+import { frame, MAX_ZOOM, MIN_ZOOM, project, type Framing } from "./geometry";
+import { MOCKUP_IDS, MOCKUPS, type MockupId } from "./mockups";
 
 const copy = it.configurator.mockup;
 
-/** The photo as it is, and with the screen cut out (fingers and camera pill kept): `scripts/mockups/build-hand-phone.mjs`. */
-const PHOTO = "/mockups/hand-phone.webp";
-const FRAME = "/mockups/hand-phone-frame.webp";
 /** A case's file dragged from the list: its id. */
 const ASSET_MIME = "application/x-mac-asset";
-
-const SCREEN_QUAD = [
-  [0, 0],
-  [spec.screen.width, 0],
-  [spec.screen.width, spec.screen.height],
-  [0, spec.screen.height],
-] as const;
-/** Flat screen → photo, and back. */
-const TO_PHOTO = homography(SCREEN_QUAD, cornersOf(spec));
-const TO_SCREEN = invert(TO_PHOTO);
-const SCREEN_TRANSFORM = matrix3d(TO_PHOTO);
-/** The screen's centre in the photo, in per cent: where the empty-state hint sits. */
-const SCREEN_CENTRE = project(TO_PHOTO, spec.screen.width / 2, spec.screen.height / 2);
 
 interface Media {
   src: string;
@@ -57,7 +41,7 @@ export interface MockupDialogProps {
 }
 
 /**
- * The mockup generator (Beta, owner 2026-12-11): a hand holding a phone. A case's image or
+ * The mockup generator (Beta, owner 2026-12-11): a hand holding a phone, or a laptop. A case's image or
  * video (or a file from the computer) is dragged onto the screen, or clicked, and sits in the
  * phone's perspective; it is moved by dragging, zoomed with the slider, the wheel or + and −,
  * and saved as a PNG at the photo's size. Nothing is stored: closing forgets it.
@@ -100,6 +84,9 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [scale, setScale] = useState(0);
+  const [mockupId, setMockupId] = useState<MockupId>(MOCKUP_IDS[0]);
+  const m = MOCKUPS[mockupId];
+  const spec = m.spec;
 
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -124,7 +111,7 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [spec]);
 
   useEffect(
     () => () => {
@@ -182,7 +169,7 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
     const el = stage.current;
     if (el === null || scale === 0) return null;
     const rect = el.getBoundingClientRect();
-    return project(TO_SCREEN, (clientX - rect.left) / scale, (clientY - rect.top) / scale);
+    return project(m.toScreen, (clientX - rect.left) / scale, (clientY - rect.top) / scale);
   };
   const inside = (p: readonly [number, number] | null) => p !== null && p[0] >= 0 && p[1] >= 0 && p[0] <= spec.screen.width && p[1] <= spec.screen.height;
 
@@ -265,16 +252,16 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
     try {
       if (!shown.savable) throw new Error("Not savable.");
       const [photo, frameImage, source] = await Promise.all([
-        loadImage(PHOTO, false),
-        loadImage(FRAME, false),
+        loadImage(m.photo, false),
+        loadImage(m.frame, false),
         shown.kind === "image" ? loadImage(shown.src, !shown.src.startsWith("blob:")) : Promise.resolve(video.current),
       ]);
       if (source === null) throw new Error("No video.");
-      const blob = await exportMockup({ spec, toPhoto: TO_PHOTO, photo, frameImage, media: source, mediaSize: shown, framing: held(framing) });
+      const blob = await exportMockup({ spec, toPhoto: m.toPhoto, photo, frameImage, media: source, mediaSize: shown, framing: held(framing) });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${fileName}.png`;
+      a.download = `${fileName}-${copy.devices[mockupId].toLowerCase()}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
@@ -350,12 +337,12 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
                 <div className="absolute top-0 left-0 origin-top-left" style={{ width: spec.image.width, height: spec.image.height, transform: `scale(${scale})` }}>
                   {/* Static files from public/: no next/image. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={PHOTO} alt="" draggable={false} className="absolute inset-0 size-full" />
+                  <img src={m.photo} alt="" draggable={false} className="absolute inset-0 size-full" />
                   {shown !== null && box !== null && (
                     <div
                       data-mockup-screen
                       className="absolute top-0 left-0 origin-top-left overflow-hidden bg-scrim"
-                      style={{ width: spec.screen.width, height: spec.screen.height, borderRadius: spec.screen.radius, transform: SCREEN_TRANSFORM }}
+                      style={{ width: spec.screen.width, height: spec.screen.height, borderRadius: m.borderRadius, transform: m.transform }}
                     >
                       {shown.kind === "image" ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -385,14 +372,14 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
                     </div>
                   )}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={FRAME} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full" />
+                  <img src={m.frame} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full" />
                 </div>
               )}
               {(shown === null || over) && (
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-surface-raised px-3 py-1.5 font-label text-[12.5px] font-medium whitespace-nowrap text-foreground shadow-card"
-                  style={{ left: `${(SCREEN_CENTRE[0] / spec.image.width) * 100}%`, top: `${(SCREEN_CENTRE[1] / spec.image.height) * 100}%` }}
+                  style={{ left: `${(m.centre[0] / spec.image.width) * 100}%`, top: `${(m.centre[1] / spec.image.height) * 100}%` }}
                 >
                   {over ? copy.dropNow : copy.dropHere}
                 </span>
@@ -440,11 +427,30 @@ function OpenMockupDialog({ files, assets, fileName, onClose }: MockupDialogProp
         </div>
 
         <div className="flex min-h-0 flex-col">
+          <p className={EYEBROW}>{copy.device}</p>
+          <div role="group" aria-label={copy.device} className={cn(SEG, "mb-5 flex")}>
+            {MOCKUP_IDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                data-mockup-device={id}
+                aria-pressed={id === mockupId}
+                onClick={() => {
+                  setMockupId(id);
+                  // Another screen shape: the media is framed afresh.
+                  setFraming(START);
+                }}
+                className={cn(SEG_BUTTON, "flex-1")}
+              >
+                {copy.devices[id]}
+              </button>
+            ))}
+          </div>
           <p className={EYEBROW}>{copy.fromMedia}</p>
           {media.length === 0 ? (
             <p className="font-label text-[12.5px] text-foreground-muted">{copy.noMedia}</p>
           ) : (
-            <div role="group" aria-label={copy.fromMedia} className="grid max-h-[22rem] grid-cols-3 gap-1.5 overflow-y-auto p-0.5">
+            <div role="group" aria-label={copy.fromMedia} className="grid max-h-[17rem] grid-cols-3 gap-1.5 overflow-y-auto p-0.5">
               {media.map((file) => (
                 <button
                   key={file.id}
