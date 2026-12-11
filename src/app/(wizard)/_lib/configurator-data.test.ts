@@ -39,13 +39,13 @@ describe("editableFieldsOf (Story 4.3d)", () => {
     logoId: "eeeeeeee-0000-4000-8000-000000000001",
     brief: { context: "C", solution: "S", results: [{ label: "client", value: "1" }], testimonialQuote: "client", testimonialAuthor: "client" },
   };
-  const form: DetailsForm = { context: "", solution: "", results: [{ label: "Vendite", value: "+30%" }], testimonialQuote: "Bravi", testimonialAuthor: "Ada" };
+  const form: DetailsForm = { title: "Una casa piena di luce", context: "", solution: "", results: [{ label: "Vendite", value: "+30%" }], testimonialQuote: "Bravi", testimonialAuthor: "Ada" };
   const caseStudy = { year: 2026, businessLines: ["branding", "video"] } as unknown as CaseStudy;
 
   it("holds every field updateClient needs and the case's own year, services, results and testimonial (never the client's)", () => {
     expect(editableFieldsOf(caseStudy, info, form)).toEqual({
       client: { id: info.clientId, name: "Lumen Srl", industry: "illuminazione", description: "Luci", logoId: info.logoId },
-      case: { year: 2026, businessLines: ["branding", "video"], results: [{ label: "Vendite", value: "+30%" }], testimonial: { quote: "Bravi", author: "Ada" } },
+      case: { title: "Una casa piena di luce", year: 2026, businessLines: ["branding", "video"], results: [{ label: "Vendite", value: "+30%" }], testimonial: { quote: "Bravi", author: "Ada" } },
     });
   });
 

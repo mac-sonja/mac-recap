@@ -29,6 +29,7 @@ export function boundValuesOf(caseStudy: CaseStudy, info: CaseClientInfo, logoUr
     },
     case: {
       name: caseStudy.name,
+      title: form.title,
       year: caseStudy.year,
       services: caseStudy.businessLines.map((line) => it.businessLines[line]),
       results: form.results,
@@ -52,6 +53,7 @@ export function editableFieldsOf(caseStudy: CaseStudy, info: CaseClientInfo, for
       logoId: info.logoId,
     },
     case: {
+      title: form.title,
       year: caseStudy.year,
       businessLines: [...caseStudy.businessLines],
       results: form.results.map((row) => ({ label: row.label, value: row.value })),
@@ -76,7 +78,7 @@ export function clientBoundValuesOf(client: ClientDetail, sector: string): Bound
       results: brief.results,
       testimonial: brief.testimonialQuote === "" ? null : { quote: brief.testimonialQuote, author: brief.testimonialAuthor },
     },
-    case: { name: "", year: null, services: [], results: [], testimonial: null },
+    case: { name: "", title: "", year: null, services: [], results: [], testimonial: null },
   };
 }
 

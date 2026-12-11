@@ -1262,6 +1262,16 @@ describe("duplicate_case_study (Duplica, owner 2026-11-30)", () => {
     expect((await pool.query("select status, name from public.case_study where id = $1", [source.id])).rows[0]).toEqual({ status: "approved", name: "Revisions" });
   });
 
+  it("copies the case history's title with the rest of the details (owner 2026-12-11)", async () => {
+    const { source, assetId } = await approvedWithFile();
+    await pool.query("select public.save_context_field($1, 'title', 'Una casa piena di luce', $2)", [source.id, TEST_ACTOR_ID]);
+    await pool.query("select public.save_context_field($1, 'context', 'Il contesto.', $2)", [source.id, TEST_ACTOR_ID]);
+    const newId = randomUUID();
+    const to = randomUUID();
+    await pool.query(duplicateSql, [source.id, newId, JSON.stringify([{ from: assetId, to, s3Key: `cases/${newId}/assets/${to}/original.png`, renditions: [] }]), TEST_ACTOR_ID]);
+    expect((await pool.query("select title, context from public.context_form where case_id = $1", [newId])).rows).toEqual([{ title: "Una casa piena di luce", context: "Il contesto." }]);
+  });
+
   it("refuses a case that is neither approved nor a draft, and a file off the copy's prefix, writing nothing", async () => {
     const generating = await createCase();
     await toGenerating(generating.id);

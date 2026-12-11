@@ -25,7 +25,14 @@ export interface FieldResult {
  */
 export interface EditableFields {
   client: { id: string; name: string; industry: string | null; description: string; logoId: string | null };
-  case: { year: number; businessLines: readonly BusinessLine[]; results: readonly FieldResult[]; testimonial: { quote: string; author: string } };
+  case: {
+    /** The case history's title (Titolo della case history), saved as the details form's `title`. */
+    title: string;
+    year: number;
+    businessLines: readonly BusinessLine[];
+    results: readonly FieldResult[];
+    testimonial: { quote: string; author: string };
+  };
 }
 
 /**
@@ -63,8 +70,8 @@ export interface FieldOptions {
 /** Which editor a bound element opens: typed on the page, or set in the left panel. */
 export type BoundEditor =
   | { kind: "name" }
-  /** The case's title (Titolo della case history): typed on the page, saved by the case's rename. */
-  | { kind: "caseName" }
+  /** The case history's title (Titolo della case history): typed on the page, saved as the details form's `title`. */
+  | { kind: "caseTitle" }
   /** Client mode only (Story 4.11a): the client's description. */
   | { kind: "description" }
   | { kind: "resultLabel"; index: number }
@@ -75,7 +82,7 @@ export type BoundEditor =
   | { kind: "services" }
   | { kind: "logos" };
 
-export type TypedEditor = Extract<BoundEditor, { kind: "name" | "caseName" | "description" | "resultLabel" | "resultValue" | "testimonialQuote" | "testimonialAuthor" }>;
+export type TypedEditor = Extract<BoundEditor, { kind: "name" | "caseTitle" | "description" | "resultLabel" | "resultValue" | "testimonialQuote" | "testimonialAuthor" }>;
 export type PanelEditor = Extract<BoundEditor, { kind: "meta" | "services" | "logos" }>;
 
 export const isTypedEditor = (editor: BoundEditor | null): editor is TypedEditor =>
@@ -105,8 +112,8 @@ export function boundEditorOf(el: DocumentElement | undefined, mode: "case" | "c
   if (isMetaBinding(b)) return { kind: "meta" };
   if (b.record === "client") return b.field === "name" ? { kind: "name" } : null;
   switch (b.field) {
-    case "name":
-      return { kind: "caseName" };
+    case "title":
+      return { kind: "caseTitle" };
     case "resultLabel":
     case "resultValue":
       return b.index === undefined ? null : { kind: b.field, index: b.index };
@@ -144,15 +151,14 @@ function clientEditorOf(el: DocumentElement): BoundEditor | null {
   }
 }
 
-/** A typed editor that saves through a field action (the case's title saves through the rename instead). */
-export type FieldEditor = Exclude<TypedEditor, { kind: "caseName" }>;
-
 /** The stored words a typed editor starts from (the quote without the template's « »). */
-export function typedValueOf(editor: FieldEditor, fields: AnyEditableFields): string {
+export function typedValueOf(editor: TypedEditor, fields: AnyEditableFields): string {
   const record = recordOf(fields);
   switch (editor.kind) {
     case "name":
       return fields.client.name;
+    case "caseTitle":
+      return isClientFields(fields) ? "" : fields.case.title;
     case "description":
       return fields.client.description;
     case "resultLabel":
@@ -169,6 +175,8 @@ export function typedValueOf(editor: FieldEditor, fields: AnyEditableFields): st
 /** One change to one field. */
 export type FieldChange =
   | { field: "name"; text: string }
+  /** The case history's title. */
+  | { field: "caseTitle"; text: string }
   /** Client mode only (Story 4.11a). */
   | { field: "description"; text: string }
   | { field: "resultLabel" | "resultValue"; index: number; text: string }
@@ -180,7 +188,7 @@ export type FieldChange =
   | { field: "service"; line: BusinessLine };
 
 /** A typed editor's change, from what was typed. */
-export function typedChange(editor: FieldEditor, text: string): FieldChange {
+export function typedChange(editor: TypedEditor, text: string): FieldChange {
   return editor.kind === "resultLabel" || editor.kind === "resultValue" ? { field: editor.kind, index: editor.index, text } : { field: editor.kind, text };
 }
 
@@ -190,6 +198,8 @@ export type FieldSave =
   | { action: "updateCaseFields"; input: { caseId: string; year: number; businessLines: BusinessLine[] } }
   | { action: "saveCaseResults"; input: { caseId: string; results: FieldResult[] } }
   | { action: "saveCaseTestimonial"; input: { caseId: string; quote: string; author: string } }
+  /** The case history's title, through the details form's `saveDetailsField`. */
+  | { action: "saveCaseTitle"; input: { caseId: string; field: "title"; text: string } }
   /** Client mode (Story 4.11a): the client's own result rows and testimonial. */
   | { action: "saveClientResults"; input: { clientId: string; results: FieldResult[] } }
   | { action: "saveClientTestimonial"; input: { clientId: string; quote: string; author: string } };
@@ -206,6 +216,7 @@ export interface FieldActions {
   updateCaseFields?: (input: Extract<FieldSave, { action: "updateCaseFields" }>["input"]) => Promise<ActionResult<unknown>>;
   saveCaseResults?: (input: Extract<FieldSave, { action: "saveCaseResults" }>["input"]) => Promise<ActionResult<unknown>>;
   saveCaseTestimonial?: (input: Extract<FieldSave, { action: "saveCaseTestimonial" }>["input"]) => Promise<ActionResult<unknown>>;
+  saveCaseTitle?: (input: Extract<FieldSave, { action: "saveCaseTitle" }>["input"]) => Promise<ActionResult<unknown>>;
   saveClientResults?: (input: Extract<FieldSave, { action: "saveClientResults" }>["input"]) => Promise<ActionResult<unknown>>;
   saveClientTestimonial?: (input: Extract<FieldSave, { action: "saveClientTestimonial" }>["input"]) => Promise<ActionResult<unknown>>;
 }
@@ -226,6 +237,8 @@ export function runFieldSave(actions: FieldActions, save: FieldSave): Promise<Ac
       return run(actions.saveCaseResults, save.input);
     case "saveCaseTestimonial":
       return run(actions.saveCaseTestimonial, save.input);
+    case "saveCaseTitle":
+      return run(actions.saveCaseTitle, save.input);
     case "saveClientResults":
       return run(actions.saveClientResults, save.input);
     case "saveClientTestimonial":
@@ -241,6 +254,9 @@ export type FieldRefusal =
   | { reason: "yearRange"; min: number; max: number };
 
 export type FieldPlan<F extends AnyEditableFields = EditableFields> = ({ ok: true; save: FieldSave; next: F }) | ({ ok: false } & FieldRefusal);
+
+/** The case history's title's limit, as `MAX_TITLE_CHARS` (material module) and `context_form_title_check`. */
+export const CASE_TITLE_MAX = 120;
 
 /** Typed words as stored: one line (a field has no line breaks), trimmed. */
 export const fieldText = (text: string) => text.replace(/\s*\n\s*/g, " ").trim();
@@ -300,6 +316,13 @@ function planCaseFieldSave(fields: EditableFields, change: FieldChange, caseId: 
       // The client's name counts UTF-16 units, as the server does.
       if (name.length > limits.nameMax) return refuse({ reason: "tooLong", max: limits.nameMax });
       return saveClient({ name });
+    }
+    case "caseTitle": {
+      const title = fieldText(change.text);
+      if (title === story.title) return refuse({ reason: "unchanged" });
+      if (title === "") return refuse({ reason: "required" });
+      if (chars(title) > CASE_TITLE_MAX) return refuse({ reason: "tooLong", max: CASE_TITLE_MAX });
+      return { ok: true, save: { action: "saveCaseTitle", input: { caseId, field: "title", text: title } }, next: { ...fields, case: { ...story, title } } };
     }
     // Typed only in client mode (Story 4.11a): a case page never binds the description to an editor.
     case "description":
@@ -389,6 +412,7 @@ function planClientFieldSave(fields: ClientEditableFields, change: FieldChange, 
       return change.key === client.industry ? refuse({ reason: "unchanged" }) : saveClient({ industry: change.key });
     case "logo":
       return change.logoId === client.logoId ? refuse({ reason: "unchanged" }) : saveClient({ logoId: change.logoId });
+    case "caseTitle":
     case "year":
     case "service":
       // No case binding in client mode.
@@ -486,6 +510,7 @@ export function shownValues(values: BoundValues, next: AnyEditableFields, change
     },
     case: {
       ...values.case,
+      title: story.title,
       year: story.year,
       services: story.businessLines.map(ctx.serviceLabel),
       results: story.results.map((r) => ({ ...r })),

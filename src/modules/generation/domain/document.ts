@@ -98,10 +98,11 @@ export type BindingRecord = (typeof BINDING_RECORDS)[number];
 /** The client's fields a text can be bound to. The logo is read by the `logos` element, not a binding. */
 export const CLIENT_BINDING_FIELDS = ["name", "sector", "description", "resultLabel", "resultValue", "testimonialQuote", "testimonialAuthor"] as const;
 /**
- * The case's fields a text can be bound to; `name` is the case's title (Titolo della case
- * history), the intro's large title. The services are read by the `services` element, not a binding.
+ * The case's fields a text can be bound to: `title` is the case history's title (Titolo della
+ * case history, owner 2026-12-11), the intro's large title; `name` is the project's name (Nome
+ * progetto). The services are read by the `services` element, not a binding.
  */
-export const CASE_BINDING_FIELDS = ["name", "year", "resultLabel", "resultValue", "testimonialQuote", "testimonialAuthor"] as const;
+export const CASE_BINDING_FIELDS = ["title", "name", "year", "resultLabel", "resultValue", "testimonialQuote", "testimonialAuthor"] as const;
 /** Fields of a typed result row (Story 2.21): they take the row's `index`, and no other field does. */
 export const RESULT_ROW_FIELDS = ["resultLabel", "resultValue"] as const;
 /** At most three result rows (Story 2.21). */

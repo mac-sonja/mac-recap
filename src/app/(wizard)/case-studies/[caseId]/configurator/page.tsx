@@ -25,13 +25,14 @@ import {
   renameCase,
   saveCaseResults,
   saveCaseTestimonial,
+  saveCaseTitle,
   saveRevisionDoc,
   updateApprovedVersion,
   updateCaseFields,
 } from "./actions";
 
 /** The field edits' saves (Story 4.3d): each through the client's or the case's own action, with its validation and permission. */
-const FIELD_ACTIONS: FieldActions = { updateClient, addClientSector, updateCaseFields, saveCaseResults, saveCaseTestimonial };
+const FIELD_ACTIONS: FieldActions = { updateClient, addClientSector, updateCaseFields, saveCaseResults, saveCaseTestimonial, saveCaseTitle };
 
 /** The Media tab's drop zone: Story 2.7's size limit (no file cap), images and videos only. */
 const MEDIA_RULES: MediaUploadRules = {

@@ -141,7 +141,7 @@ const info: CaseClientInfo = {
   brief: { context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" },
 };
 
-const form: DetailsForm = { context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" };
+const form: DetailsForm = { title: "", context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" };
 
 const asset = (id: string): ListedAsset => ({
   id,

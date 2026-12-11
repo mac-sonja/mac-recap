@@ -264,7 +264,7 @@ describe("saveDetailsField", () => {
 
 describe("getDetailsForm", () => {
   it("a case with no row → every text '' and no results", async () => {
-    expect(await read(world())).toEqual(ok({ context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" }));
+    expect(await read(world())).toEqual(ok({ title: "", context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" }));
   });
 
   it("a row with some fields set → those, the rest empty", async () => {
@@ -272,7 +272,7 @@ describe("getDetailsForm", () => {
     await save(w, { caseId: CASE_ID, field: "context", text: "C" });
     await makeSaveCaseResults(w.deps, LIMITS)(actor, { caseId: CASE_ID, results: [{ label: "Iscritti", value: "+30%" }] });
     expect(await read(w)).toEqual(
-      ok({ context: "C", solution: "", results: [{ label: "Iscritti", value: "+30%" }], testimonialQuote: "", testimonialAuthor: "" }),
+      ok({ title: "", context: "C", solution: "", results: [{ label: "Iscritti", value: "+30%" }], testimonialQuote: "", testimonialAuthor: "" }),
     );
     expect(await read(w, OTHER_CASE_ID)).toEqual(ok(emptyDetailsForm()));
   });

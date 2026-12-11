@@ -124,7 +124,7 @@ export function createSupabaseDetailsFormRepository(
     async read(caseId): Promise<Result<DetailsForm>> {
       const { data, error } = await client()
         .from("context_form")
-        .select("context, solution, results, testimonial_quote, testimonial_author")
+        .select("title, context, solution, results, testimonial_quote, testimonial_author")
         .eq("case_id", caseId)
         .maybeSingle();
       if (error) {
@@ -133,6 +133,7 @@ export function createSupabaseDetailsFormRepository(
       }
       if (data === null) return ok(emptyDetailsForm());
       const parsed = detailsFormSchema.safeParse({
+        title: data.title,
         context: data.context,
         solution: data.solution,
         results: data.results,

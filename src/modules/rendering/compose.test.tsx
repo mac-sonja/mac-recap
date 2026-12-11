@@ -32,7 +32,7 @@ const idFactory = (prefix: string) => {
 
 const VALUES: BoundValues = {
   client: { name: "Lumen", sector: "Illuminazione", description: "", logoUrl: null, results: [], testimonial: null },
-  case: { name: "", year: 2026, services: [], results: [{ label: "visitatori", value: "1.800" }], testimonial: null },
+  case: { name: "", title: "", year: 2026, services: [], results: [{ label: "visitatori", value: "1.800" }], testimonial: null },
 };
 
 const caseDoc = (prefix: string): CaseStudyDocument => ({

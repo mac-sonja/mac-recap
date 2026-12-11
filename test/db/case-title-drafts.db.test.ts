@@ -1,7 +1,9 @@
-// Migration 20261211180000_case_title_on_working_drafts (owner, 2026-12-11): every working
-// draft of a case gets the case's title as the intro's large title (the `case.name` binding).
-// The migration ran on an empty table here, so this runs its file again, inside a transaction
-// that is always rolled back, over drafts stored the old way (the title as own text).
+// Migrations 20261211180000_case_title_on_working_drafts and 20261211190000_case_history_title
+// (owner, 2026-12-11). The first bound every working draft's intro title to the case's name;
+// the second, once the title became its own field (Titolo della case history), puts each
+// draft's title back as it was: the AI's, or the one typed by hand. The migrations ran on an
+// empty table here, so this runs their files again, inside a transaction that is always
+// rolled back, over drafts stored the old way (the title as own text).
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +17,7 @@ const DB_URL = process.env.SUPABASE_DB_URL;
 if (!DB_URL) throw new Error("Missing SUPABASE_DB_URL: run the DB suite with `npm run test:db`.");
 
 const MIGRATION = readFileSync(join(process.cwd(), "supabase/migrations/20261211180000_case_title_on_working_drafts.sql"), "utf8");
+const RESTORE = readFileSync(join(process.cwd(), "supabase/migrations/20261211190000_case_history_title.sql"), "utf8");
 const IMAGE = "aaaaaaaa-0000-4000-8000-000000000001";
 const CASE_TITLE = { record: "case", field: "name" };
 
@@ -47,6 +50,8 @@ function texts(doc: CaseStudyDocument): { format: string; page: string; block: s
 }
 
 const isTitle = (t: { el: TextElement }) => t.el.binding?.record === "case" && t.el.binding.field === "name";
+/** The intro's large titles: in a Progetto block, style xl. */
+const isProgettoTitle = (t: { block: string; el: TextElement }) => t.block === "Progetto" && t.el.style === "xl";
 
 /** A draft as generated before PR #220: the case's title an AI text citing the material; `edited` marks it typed over. */
 function oldDraft(edited = false): CaseStudyDocument {
@@ -56,7 +61,7 @@ function oldDraft(edited = false): CaseStudyDocument {
     form: { context: "Il contesto.", solution: "La soluzione.", results: [{ label: "visite", value: "+30%" }], testimonialQuote: "Bravi." },
     newId: randomUUID,
   });
-  for (const t of texts(doc).filter(isTitle)) {
+  for (const t of texts(doc).filter(isProgettoTitle)) {
     const el = t.el as TextElement & Record<string, unknown>;
     delete el.binding;
     el.text = edited ? "Un titolo scritto a mano" : "Il vecchio titolo dell'AI";
@@ -127,6 +132,86 @@ describe("case title on working drafts (migration 20261211180000)", () => {
 
       // The helpers are gone again.
       const left = await db.query("select 1 from pg_proc where proname like 'tmp_case_title_%'");
+      expect(left.rowCount).toBe(0);
+    } finally {
+      await db.query("rollback").catch(() => undefined);
+      db.release();
+    }
+  });
+});
+
+describe("the old titles back (migration 20261211190000)", () => {
+  it("restores each working draft's title from its generated pages, or the one typed by hand in the approved version; a draft with none gets the new field", async () => {
+    const db = await pool.connect();
+    try {
+      await db.query("begin");
+      const insertCase = async (name: string) =>
+        (
+          await db.query<{ id: string }>(
+            "insert into public.case_study (name, client_id, number, code, year, locale, created_by) values ($1, $2, (select coalesce(max(number), 0) + 1 from public.case_study), $3, 2026, 'it', $4) returning id",
+            [name, clientId, `T${randomUUID().slice(0, 6)}`, TEST_ACTOR_ID],
+          )
+        ).rows[0].id;
+      const insertRevision = async (caseId: string, status: string, generated: CaseStudyDocument, doc: CaseStudyDocument = generated) =>
+        (
+          await db.query<{ id: string }>(
+            "insert into public.revision (case_id, status, generated_doc, doc, schema_version, created_by) values ($1, $2, $3, $4, 2, $5) returning id",
+            [caseId, status, JSON.stringify(generated), JSON.stringify(doc), TEST_ACTOR_ID],
+          )
+        ).rows[0].id;
+      const read = async (id: string) =>
+        (await db.query<{ doc: CaseStudyDocument; version: number }>("select doc, version from public.revision where id = $1", [id])).rows[0];
+      const titlesOf = (doc: CaseStudyDocument) => texts(doc).filter(isProgettoTitle).map((t) => t.el);
+
+      // A: an AI draft.
+      const aiDraft = oldDraft();
+      const ai = await insertRevision(await insertCase("Bozza"), "working", aiDraft);
+
+      // B: a case approved with its title typed by hand, then opened again: same element ids.
+      const base = oldDraft();
+      const typed = structuredClone(base);
+      for (const el of titlesOf(typed)) Object.assign(el, { text: "Un titolo scritto a mano", provenance: "human_edited" });
+      const handCase = await insertCase("Ritoccata");
+      const approvedId = await insertRevision(handCase, "approved", base, typed);
+      await db.query("update public.case_study set approved_revision_id = $2 where id = $1", [handCase, approvedId]);
+      const hand = await insertRevision(handCase, "working", base, typed);
+
+      // C: a draft whose generated pages already bound the title: nothing to put back.
+      const bound = buildTestDraft({ images: [IMAGE], assetIds: [IMAGE], form: { context: "Il contesto.", solution: "", results: [], testimonialQuote: "" }, newId: randomUUID });
+      const boundCase = await insertCase("Senza titolo");
+      const none = await insertRevision(boundCase, "working", bound, bound);
+      await db.query(
+        "update public.revision set doc = replace(doc::text, '\"field\": \"title\"', '\"field\": \"name\"')::jsonb where id = $1",
+        [none],
+      );
+
+      await db.query(MIGRATION);
+      for (const id of [ai, hand, none]) expect(titlesOf((await read(id)).doc).every((el) => el.binding?.field === "name")).toBe(true);
+      await db.query(RESTORE);
+
+      const aiNow = await read(ai);
+      expect(aiNow.version).toBe(2);
+      expect(validateNewDocument(aiNow.doc)).toMatchObject({ ok: true });
+      expect(titlesOf(aiNow.doc)).toHaveLength(4);
+      expect(titlesOf(aiNow.doc)).toEqual(titlesOf(aiDraft));
+      expect(texts(aiNow.doc)).toEqual(texts(aiDraft));
+
+      const handNow = await read(hand);
+      expect(handNow.version).toBe(2);
+      expect(titlesOf(handNow.doc)).toEqual(titlesOf(typed));
+      expect(titlesOf(handNow.doc).every((el) => el.text === "Un titolo scritto a mano" && el.provenance === "human_edited")).toBe(true);
+      // The approved version was never touched.
+      expect((await read(approvedId)).version).toBe(0);
+
+      const noneNow = await read(none);
+      expect(validateNewDocument(noneNow.doc)).toMatchObject({ ok: true });
+      expect(titlesOf(noneNow.doc).map((el) => el.binding)).toEqual(Array(4).fill({ record: "case", field: "title" }));
+
+      // The new field, empty until someone writes it.
+      expect((await db.query("select column_default, is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'context_form' and column_name = 'title'")).rows).toEqual([
+        { column_default: "''::text", is_nullable: "NO" },
+      ]);
+      const left = await db.query("select 1 from pg_proc where proname like 'tmp_%title%' or proname = 'tmp_progetto_texts'");
       expect(left.rowCount).toBe(0);
     } finally {
       await db.query("rollback").catch(() => undefined);

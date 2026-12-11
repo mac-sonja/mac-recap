@@ -36,6 +36,8 @@ export function boundValue(binding: Binding, values: BoundValues): string {
   switch (binding.field) {
     case "name":
       return record?.name ?? "";
+    case "title":
+      return values.case?.title ?? "";
     case "sector":
       return values.client?.sector ?? "";
     case "description":

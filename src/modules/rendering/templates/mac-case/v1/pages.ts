@@ -30,8 +30,8 @@ const LABEL_ON_GREY = "#012234A6";
 const LABEL_ON_PHOTO = "#FFFFFFA6";
 const MUTED_ON_PHOTO = "#FFFFFFBF";
 
-/** The intro's large title: the case's title (Titolo della case history), in every format. */
-const CASE_TITLE: Binding = { record: "case", field: "name" };
+/** The intro's large title: the case history's title (Titolo della case history), in every format. */
+const CASE_TITLE: Binding = { record: "case", field: "title" };
 
 const colour = (value: string): Background => ({ kind: "colour", value });
 

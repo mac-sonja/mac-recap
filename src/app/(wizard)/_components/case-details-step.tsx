@@ -46,8 +46,15 @@ import { useLiveWizardTitle } from "./wizard-title";
 
 const copy = it.wizard.details;
 
-/** The details-form texts, in `FORM_FIELDS` order (the material module's index is server-only). */
+/** The details-form texts asked in a text area (the material module's index is server-only). */
 const TEXT_FIELDS = ["context", "solution"] as const satisfies readonly FormField[];
+
+/** The case history's title (owner, 2026-12-11): a required line, first under "Raccontaci il progetto". */
+const TITLE_FIELD: FormField & "title" = "title";
+/** The title and the text areas: the form's own texts, each saved with `saveDetailsField`. */
+const FORM_TEXTS: readonly FormField[] = [TITLE_FIELD, ...TEXT_FIELDS];
+/** As `MAX_TITLE_CHARS` (material module) and `context_form_title_check`. */
+export const TITLE_MAX = 120;
 
 /**
  * What the step autosaves: the two texts, then Risultati and Testimonial (Story 2.21),
@@ -57,14 +64,21 @@ const TEXT_FIELDS = ["context", "solution"] as const satisfies readonly FormFiel
  */
 type StoryField = FormField | "results" | "testimonial";
 
-/** Contesto's card number: cards 01–03 (Dettagli, Cliente, Servizi) come before it. */
-const FIRST_TEXT_CARD = 4;
-const STORY_FIELDS = [...TEXT_FIELDS, "results", "testimonial"] as const satisfies readonly StoryField[];
+/** The title's card number: cards 01–03 (Dettagli, Cliente, Servizi) come before it. */
+const TITLE_CARD = 4;
+/** Contesto's card number, after the title. */
+const FIRST_TEXT_CARD = TITLE_CARD + 1;
+const STORY_FIELDS = [TITLE_FIELD, ...TEXT_FIELDS, "results", "testimonial"] as const satisfies readonly StoryField[];
 
-/** The fields saved on **Avanti**, named as the server's `INVALID_INPUT` names them. */
-type Field = "name" | "clientId" | "year" | "businessLines";
+/**
+ * The required fields, in page order: the info saved on **Avanti** (named as the server's
+ * `INVALID_INPUT` names them), then the title, which autosaves with the texts.
+ */
+type Field = "name" | "clientId" | "year" | "businessLines" | "title";
 type FieldErrors = Partial<Record<Field, string>>;
-const FIELDS: readonly Field[] = ["name", "clientId", "year", "businessLines"];
+const FIELDS: readonly Field[] = ["name", "clientId", "year", "businessLines", "title"];
+/** The info fields: what the server's `INVALID_INPUT` on a create or update can name. */
+const INFO_FIELDS: readonly Field[] = ["name", "clientId", "year", "businessLines"];
 
 /**
  * A new case's narrative language. The Lingua field is gone (Story 2.18): multilingual
@@ -198,6 +212,7 @@ export function CaseDetailsStep({
     clientId: `${baseId}-client`,
     year: `${baseId}-year`,
     businessLines: `${baseId}-business-lines`,
+    title: `${baseId}-title`,
     noClients: `${baseId}-no-clients`,
     reason: `${baseId}-reason`,
   };
@@ -217,7 +232,7 @@ export function CaseDetailsStep({
   const busy = useRef(false);
   const unmounted = useRef(false);
   const pillsRef = useRef<HTMLDivElement>(null);
-  const textareas = useRef<Partial<Record<FormField, HTMLTextAreaElement | null>>>({});
+  const textareas = useRef<Partial<Record<FormField, HTMLInputElement | HTMLTextAreaElement | null>>>({});
   const storyInputs = useRef<StoryInputs>(emptyStoryInputs());
   const nextAnnouncement = useRef(0);
 
@@ -279,7 +294,13 @@ export function CaseDetailsStep({
   }
 
   const storyLabel = (field: StoryField) =>
-    field === "results" ? it.story.results.title : field === "testimonial" ? it.story.testimonial.title : copy.labels[field];
+    field === "results"
+      ? it.story.results.title
+      : field === "testimonial"
+        ? it.story.testimonial.title
+        : field === TITLE_FIELD
+          ? it.wizard.fields.title
+          : copy.labels[field];
 
   useEffect(() => {
     unmounted.current = false;
@@ -292,6 +313,8 @@ export function CaseDetailsStep({
   const clientOptions = clients.length > 0 || caseStudy === null ? clients : [caseStudy.client];
   const hasClients = clientOptions.length > 0;
   const tooLong = (text: string) => codePoints(text) > maxChars;
+  const titleTooLong = (text: string) => codePoints(text) > TITLE_MAX;
+  const fieldTooLong = (field: FormField, text: string) => (field === TITLE_FIELD ? titleTooLong(text) : tooLong(text));
   const limitMessage = fill(copy.errors.tooLong, { max: maxChars.toLocaleString("it-IT") });
 
   function announce(text: string) {
@@ -312,7 +335,7 @@ export function CaseDetailsStep({
       businessLines.length > 0 ||
       clientId !== initialClient.current ||
       year !== String(defaultYear) ||
-      TEXT_FIELDS.some((field) => texts.current()[field] !== "") ||
+      FORM_TEXTS.some((field) => texts.current()[field] !== "") ||
       rowsRef.current.some((row) => row.label.trim() !== "" || row.value.trim() !== "") ||
       testimonialRef.current.quote.trim() !== "" ||
       testimonialRef.current.author.trim() !== "");
@@ -350,6 +373,7 @@ export function CaseDetailsStep({
   const texts = useAutosaveFields<StoryField>({
     fields: STORY_FIELDS,
     initial: {
+      title: initialDetails.title,
       context: initialDetails.context,
       solution: initialDetails.solution,
       results: resultsKey(rows),
@@ -374,7 +398,7 @@ export function CaseDetailsStep({
       return (await saveDetailsField({ caseId: id, field, text })).ok;
     },
     // The results and testimonial never hold an over-long part (`rowsToSend`, `testimonialToSend`).
-    tooLong: (text, field) => field !== "results" && field !== "testimonial" && tooLong(text),
+    tooLong: (text, field) => field !== "results" && field !== "testimonial" && fieldTooLong(field, text),
     active: () => caseRef.current !== null,
     onSaveFailed: (field) => announce(fill(copy.announceError, { field: storyLabel(field), message: copy.errors.saveFailed })),
     // Name, year or business line not saved yet also hold a link back; so does a half row,
@@ -389,6 +413,7 @@ export function CaseDetailsStep({
     clientId: it.wizard.errors.client,
     year: fill(it.wizard.errors.year, { min: yearMin, max: yearMax }),
     businessLines: it.wizard.errors.businessLine,
+    title: it.wizard.errors.title,
   };
 
   function show(next: FieldErrors) {
@@ -474,13 +499,14 @@ export function CaseDetailsStep({
     if (clientId === "" && hasClients) missing.clientId = messageFor.clientId;
     if (year.trim() === "") missing.year = messageFor.year;
     if (businessLines.length === 0) missing.businessLines = messageFor.businessLines;
+    if (texts.current()[TITLE_FIELD].trim() === "") missing.title = messageFor.title;
     return missing;
   }
 
   /** Field messages for an `INVALID_INPUT`; true when every named field is on the form. */
   function showInvalid(result: Extract<ActionResult<unknown>, { ok: false }>): boolean {
     const fields = result.error.code === "INVALID_INPUT" ? (result.error.fields ?? []) : [];
-    const known = fields.filter((field): field is Field => (FIELDS as readonly string[]).includes(field));
+    const known = fields.filter((field): field is Field => (INFO_FIELDS as readonly string[]).includes(field));
     if (known.length > 0) show(Object.fromEntries(known.map((field) => [field, messageFor[field]])));
     return known.length > 0 && known.length === fields.length;
   }
@@ -498,7 +524,8 @@ export function CaseDetailsStep({
     // missing or the year is out of range): ask, then leave without them (texts still flush).
     let discardInfo = false;
     if (!requireReady && caseRef.current !== null && !sameInfo(savedInfo.current, info)) {
-      const cannotSave = Object.keys(missingFields()).length > 0 || !yearValid(info.year);
+      // The title autosaves on its own: only the info fields decide whether the info can be saved.
+      const cannotSave = INFO_FIELDS.some((field) => missingFields()[field] !== undefined) || !yearValid(info.year);
       if (cannotSave) {
         if (!window.confirm(it.wizard.unsavedConfirm)) return;
         discardInfo = true;
@@ -517,7 +544,7 @@ export function CaseDetailsStep({
       show({ year: messageFor.year });
       return;
     }
-    const overLong = TEXT_FIELDS.find((field) => tooLong(texts.current()[field]));
+    const overLong = FORM_TEXTS.find((field) => fieldTooLong(field, texts.current()[field]));
     if (overLong !== undefined) {
       textareas.current[overLong]?.focus();
       return;
@@ -616,10 +643,15 @@ export function CaseDetailsStep({
     // Empty or outside the accepted years: pressing Avanti then names the range on the field.
     ...(!yearValid(parsedYear()) ? [it.wizard.fields.year] : []),
     ...(businessLines.length === 0 ? [it.wizard.fields.businessLine] : []),
+    ...(texts.values[TITLE_FIELD].trim() === "" ? [it.wizard.fields.title] : []),
   ];
   const ready = missingLabels.length === 0 && hasClients;
   const values = texts.values;
   const filled = TEXT_FIELDS.filter((field) => values[field].trim() !== "").length;
+  const titleOver = titleTooLong(values[TITLE_FIELD]);
+  const titleSaveFailed = texts.failed.has(TITLE_FIELD);
+  const titleLimit = fill(copy.errors.tooLong, { max: TITLE_MAX.toLocaleString("it-IT") });
+  const titleMessage = titleOver ? titleLimit : titleSaveFailed ? copy.errors.saveFailed : codePoints(values[TITLE_FIELD]) >= TITLE_MAX ? titleLimit : null;
 
   const describedBy = (...list: (string | false | undefined)[]) => list.filter(Boolean).join(" ") || undefined;
   const fieldError = (field: Field) =>
@@ -764,6 +796,44 @@ export function CaseDetailsStep({
       <h2 className={cn("mt-10 mb-4", STEP_HEADING)}>{copy.heading}</h2>
 
       <div className="flex flex-col gap-3">
+        <FieldCard
+          number={TITLE_CARD}
+          label={
+            <RequiredLabel>
+              <label htmlFor={ids.title} className={CARD_LABEL}>
+                {it.wizard.fields.title}
+              </label>
+            </RequiredLabel>
+          }
+        >
+          <input
+            id={ids.title}
+            ref={(element) => {
+              textareas.current[TITLE_FIELD] = element;
+            }}
+            name={TITLE_FIELD}
+            type="text"
+            autoComplete="off"
+            required
+            aria-required="true"
+            aria-invalid={errors.title !== undefined || titleOver || titleSaveFailed || undefined}
+            aria-describedby={describedBy(errorOf("title"), titleMessage !== null && `${ids.title}-hint`)}
+            value={values[TITLE_FIELD]}
+            placeholder={copy.placeholders.title}
+            onChange={(event) => {
+              texts.change(TITLE_FIELD, event.target.value);
+              clearError("title");
+            }}
+            onBlur={() => void texts.save(TITLE_FIELD)}
+            className={INPUT}
+          />
+          {fieldError("title")}
+          {titleMessage !== null && (
+            <p id={`${ids.title}-hint`} className={cn(FIELD_HINT, (titleOver || titleSaveFailed) && "text-danger")}>
+              {titleMessage}
+            </p>
+          )}
+        </FieldCard>
         {TEXT_FIELDS.map((field, index) => {
           const id = `${baseId}-${field}`;
           const textErrorId = `${id}-error`;

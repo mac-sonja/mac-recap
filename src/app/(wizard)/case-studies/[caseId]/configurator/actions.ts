@@ -5,7 +5,7 @@ import { authorize, getActor } from "@/modules/access";
 import { kickPhotoJobs } from "@/server/photo-jobs";
 import * as caseStudy from "@/modules/case-study";
 import * as material from "@/modules/material";
-import type { CaseResultsSaved, CaseTestimonialSaved } from "@/modules/material";
+import type { CaseResultsSaved, CaseTestimonialSaved, DetailsFieldSaved } from "@/modules/material";
 import type { RenderAsset } from "@/modules/rendering";
 import { clientMediaFiles, clientRenderAssetsOf, renderAssetsOf } from "../../../_lib/configurator-data";
 import { isMedia } from "../../../_components/configurator/media-files";
@@ -193,6 +193,24 @@ export async function saveCaseTestimonial(input: unknown): Promise<ActionResult<
   const refused = await whileInReview(input);
   if (refused !== null) return refused;
   const saved = await material.saveCaseTestimonial(actor.value, input);
+  return saved.ok ? saved : failure(saved.error);
+}
+
+/**
+ * The case history's title from the configurator (owner, 2026-12-11): input `{ caseId, field:
+ * "title", text }` as `saveDetailsField` takes it; any other field is refused. Same refusals
+ * as `saveCaseResults` here.
+ */
+export async function saveCaseTitle(input: unknown): Promise<ActionResult<DetailsFieldSaved>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "fill details");
+  if (!decision.ok) return failure(decision.error);
+  const field = typeof input === "object" && input !== null ? (input as { field?: unknown }).field : undefined;
+  if (field !== "title") return failure({ code: "INVALID_INPUT", message: "Only the title is saved here.", details: { fields: ["field"] } });
+  const refused = await whileInReview(input);
+  if (refused !== null) return refused;
+  const saved = await material.saveDetailsField(actor.value, input);
   return saved.ok ? saved : failure(saved.error);
 }
 

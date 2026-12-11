@@ -952,6 +952,19 @@ describe("details form (context_form)", () => {
     expect((await formRow(created.id))[0]).toMatchObject({ context: "è".repeat(5_000), solution: "" });
   });
 
+  it("the case history's title (owner 2026-12-11): saved and read like the texts, 120 characters at most", async () => {
+    const created = await createCase();
+    expect(codeOf(await saveField({ caseId: created.id, field: "title", text: "Una casa piena di luce" }))).toBe("OK");
+    const read = await readForm(created.id);
+    expect(read.ok && read.value.title).toBe("Una casa piena di luce");
+    expect(codeOf(await saveField({ caseId: created.id, field: "title", text: "è".repeat(120) }))).toBe("OK");
+    expect(codeOf(await saveField({ caseId: created.id, field: "title", text: "x".repeat(121) }))).toBe("INVALID_INPUT");
+    await expect(
+      inRolledBackTx("select public.save_context_field($1, 'title', $2, $3)", [created.id, "x".repeat(121), TEST_ACTOR_ID]),
+    ).rejects.toMatchObject({ code: "23514" });
+    expect((await pool.query("select title, context from public.context_form where case_id = $1", [created.id])).rows).toEqual([{ title: "è".repeat(120), context: "" }]);
+  });
+
   it("a soft-deleted case → NOT_FOUND; nothing written or read", async () => {
     const created = await createCase();
     await pool.query("update public.case_study set deleted_at = now() where id = $1", [created.id]);

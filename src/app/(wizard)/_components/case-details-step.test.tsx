@@ -34,7 +34,11 @@ const LUMEN: ClientRef = { id: "cccccccc-0000-4000-8000-000000000001", name: "Lu
 const TORINO: ClientRef = { id: "cccccccc-0000-4000-8000-000000000002", name: "Città di Torino", code: "CIT" };
 const CLIENTS: ClientRef[] = [TORINO, LUMEN];
 const BUSINESS_LINES: BusinessLine[] = ["branding", "social_media", "video", "web_design", "advertising", "eventi", "sviluppo", "campagna_comunicazione", "editorial_design", "report", "ux_ui_design", "app", "fotografia", "packaging_design"];
-const EMPTY: DetailsForm = { context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" };
+const EMPTY: DetailsForm = { title: "", context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" };
+/** An existing draft's saved title (required since 2026-12-11): a draft past Dettagli has one. */
+const SAVED_TITLE = "Una casa piena di luce";
+/** An existing draft's form: its title saved unless the test gives one (or `""` on purpose, with `keepEmptyTitle`). */
+const withTitle = (form: DetailsForm, keepEmptyTitle = false): DetailsForm => (form.title === "" && !keepEmptyTitle ? { ...form, title: SAVED_TITLE } : form);
 /** The client's limits (Story 2.21: a case's Risultati and Testimonial take them). */
 const STORY_LIMITS = { resultLabelMax: 80, resultValueMax: 20, testimonialQuoteMax: 600, testimonialAuthorMax: 120 };
 // Dettagli is step 2 and Avanti opens step 3 Genera (material first, owner 2026-10-21).
@@ -95,7 +99,7 @@ function renderNew(props: { clients?: ClientRef[]; initialClientId?: string } = 
   );
 }
 
-function renderExisting(over: Partial<typeof EXISTING> = {}, initial: DetailsForm = EMPTY, maxChars = 5000, clients: ClientRef[] = CLIENTS) {
+function renderExisting(over: Partial<typeof EXISTING> = {}, initial: DetailsForm = EMPTY, maxChars = 5000, clients: ClientRef[] = CLIENTS, keepEmptyTitle = false) {
   return render(
     <CaseDetailsStep
       caseStudy={{ ...EXISTING, ...over }}
@@ -104,7 +108,7 @@ function renderExisting(over: Partial<typeof EXISTING> = {}, initial: DetailsFor
       yearMin={1900}
       yearMax={2100}
       businessLines={BUSINESS_LINES}
-      initialDetails={initial}
+      initialDetails={withTitle(initial, keepEmptyTitle)}
       maxChars={maxChars}
       storyLimits={STORY_LIMITS}
     />,
@@ -128,9 +132,10 @@ async function pickClient(user: ReturnType<typeof userEvent.setup>, query = "lum
 }
 
 async function fillRequired(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(field("Titolo della case history"), "  Rebrand  ");
+  await user.type(field("Nome progetto"), "  Rebrand  ");
   await pickClient(user);
   await user.click(pill("Social media"));
+  await user.type(field("Titolo della case history"), "Una casa piena di luce");
 }
 
 let replaceState: ReturnType<typeof vi.spyOn>;
@@ -180,7 +185,7 @@ const existingStep = (over: Partial<typeof EXISTING> = {}) => (
     yearMin={1900}
     yearMax={2100}
     businessLines={BUSINESS_LINES}
-    initialDetails={EMPTY}
+    initialDetails={withTitle(EMPTY)}
     maxChars={5000}
     storyLimits={STORY_LIMITS}
   />
@@ -216,13 +221,13 @@ afterEach(() => {
 describe("CaseDetailsStep, a new case", () => {
   it("shows the fields in order: name and year in the Dettagli card, client (a search box), Servizi, then the two texts; no language", () => {
     renderNew();
-    expect(field("Titolo della case history")).toHaveProperty("required", true);
+    expect(field("Nome progetto")).toHaveProperty("required", true);
     expect(field("Cliente").getAttribute("role")).toBe("combobox");
     expect(field("Anno")).toHaveProperty("value", "2026");
     expect(field("Anno")).toHaveProperty("required", true);
     expect(field("Anno").getAttribute("aria-required")).toBe("true");
     const marks = [...document.querySelectorAll("[data-required-mark]")];
-    expect(marks.map((mark) => mark.previousElementSibling?.textContent)).toEqual(["Titolo della case history", "Anno", "Cliente", "Servizi"]);
+    expect(marks.map((mark) => mark.previousElementSibling?.textContent)).toEqual(["Nome progetto", "Anno", "Cliente", "Servizi", "Titolo della case history"]);
     expect(marks.every((mark) => mark.textContent === "*" && mark.getAttribute("aria-hidden") === "true")).toBe(true);
     // The markers only: no "* obbligatorio" legend (owner, 2026-10-20).
     expect(document.body.textContent).not.toContain("obbligatorio");
@@ -234,6 +239,7 @@ describe("CaseDetailsStep, a new case", () => {
     );
     expect(screen.getAllByRole("textbox").map((t) => t.getAttribute("name"))).toEqual([
       "name",
+      "title",
       "context",
       "solution",
       "results.0.label",
@@ -245,28 +251,36 @@ describe("CaseDetailsStep, a new case", () => {
       "testimonialQuote",
       "testimonialAuthor",
     ]);
-    const order = [field("Titolo della case history"), field("Anno"), field("Cliente"), group, textarea("Contesto")];
+    // The case history's title (owner, 2026-12-11): required, first under "Raccontaci il progetto", before Contesto.
+    expect(field("Titolo della case history")).toHaveProperty("required", true);
+    expect(field("Titolo della case history").placeholder).toBe("Il titolo grande della presentazione, del carosello e del video");
+    const order = [field("Nome progetto"), field("Anno"), field("Cliente"), group, screen.getByRole("heading", { name: "Raccontaci il progetto" }), field("Titolo della case history"), textarea("Contesto")];
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     expect(textarea("Contesto").placeholder).toBe("Da dove siete partiti? Cosa serviva al cliente, e perché?");
   });
 
-  it("keeps Avanti inactive until name, client, year and Servizi are set, with the reason linked", async () => {
+  it("keeps Avanti inactive until name, client, year, Servizi and the title are set, with the reason linked", async () => {
     const user = userEvent.setup();
     renderNew();
     expect(avanti().getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(avanti())).toBe("Per andare avanti manca: Titolo della case history, Cliente, Servizi.");
-    await user.type(field("Titolo della case history"), "Rebrand");
+    expect(describedText(avanti())).toBe("Per andare avanti manca: Nome progetto, Cliente, Servizi, Titolo della case history.");
+    await user.type(field("Nome progetto"), "Rebrand");
     await pickClient(user);
-    expect(describedText(avanti())).toBe("Per andare avanti manca: Servizi.");
+    expect(describedText(avanti())).toBe("Per andare avanti manca: Servizi, Titolo della case history.");
     await user.clear(field("Anno"));
-    expect(describedText(avanti())).toBe("Per andare avanti manca: Anno, Servizi.");
+    expect(describedText(avanti())).toBe("Per andare avanti manca: Anno, Servizi, Titolo della case history.");
     await user.type(field("Anno"), "1800");
-    expect(describedText(avanti())).toBe("Per andare avanti manca: Anno, Servizi.");
+    expect(describedText(avanti())).toBe("Per andare avanti manca: Anno, Servizi, Titolo della case history.");
     await user.clear(field("Anno"));
     await user.type(field("Anno"), "2025");
     await user.click(pill("Video & Motion"));
+    expect(describedText(avanti())).toBe("Per andare avanti manca: Titolo della case history.");
+    // Spaces alone are not a title.
+    await user.type(field("Titolo della case history"), "   ");
+    expect(avanti().getAttribute("aria-disabled")).toBe("true");
+    await user.type(field("Titolo della case history"), "Una casa piena di luce");
     expect(avanti().getAttribute("aria-disabled")).toBe("false");
     expect(avanti().hasAttribute("aria-describedby")).toBe(false);
   });
@@ -289,7 +303,9 @@ describe("CaseDetailsStep, a new case", () => {
       businessLines: ["social_media"],
     });
     expect(replaceState).toHaveBeenCalledWith(null, "", DETAILS);
-    expect(saveDetailsField).toHaveBeenCalledExactlyOnceWith({ caseId: ID, field: "context", text: "Tre marchi" });
+    expect(saveDetailsField).toHaveBeenCalledTimes(2);
+    expect(saveDetailsField).toHaveBeenCalledWith({ caseId: ID, field: "title", text: "Una casa piena di luce" });
+    expect(saveDetailsField).toHaveBeenCalledWith({ caseId: ID, field: "context", text: "Tre marchi" });
     expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
     expect(updateCaseStudyDetails).not.toHaveBeenCalled();
     // Stays busy while the wizard moves on.
@@ -301,17 +317,19 @@ describe("CaseDetailsStep, a new case", () => {
     renderNew();
     await user.click(avanti());
     expect(createCaseStudy).not.toHaveBeenCalled();
+    expect(screen.getByText("Dai un nome al progetto.")).toBeTruthy();
     expect(screen.getByText("Dai un titolo alla case history.")).toBeTruthy();
+    expect(field("Titolo della case history").getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Scegli per quale cliente è.")).toBeTruthy();
     expect(screen.getByText("Scegli un servizio.")).toBeTruthy();
-    expect(document.activeElement).toBe(field("Titolo della case history"));
+    expect(document.activeElement).toBe(field("Nome progetto"));
     expect(screen.getByRole("group", { name: "Servizi" }).getAttribute("aria-invalid")).toBe("true");
   });
 
   it("with only Servizi missing, sends nothing and focuses the first pill", async () => {
     const user = userEvent.setup();
     renderNew();
-    await user.type(field("Titolo della case history"), "Rebrand");
+    await user.type(field("Nome progetto"), "Rebrand");
     await pickClient(user);
     await user.click(avanti());
     expect(createCaseStudy).not.toHaveBeenCalled();
@@ -325,7 +343,7 @@ describe("CaseDetailsStep, a new case", () => {
     createCaseStudy.mockResolvedValue({ ok: true, value: created({ businessLines: ["branding", "eventi"] }) });
     const user = userEvent.setup();
     renderNew();
-    await user.type(field("Titolo della case history"), "Rebrand");
+    await user.type(field("Nome progetto"), "Rebrand");
     await pickClient(user);
     await user.click(pill("Eventi"));
     await user.click(pill("Video & Motion"));
@@ -335,6 +353,7 @@ describe("CaseDetailsStep, a new case", () => {
     expect(pill("Video & Motion").getAttribute("aria-pressed")).toBe("false");
     await user.click(pill("Branding"));
     await user.click(pill("Eventi"));
+    await user.type(field("Titolo della case history"), "Una casa piena di luce");
     expect(describedText(avanti())).toBe("Per andare avanti manca: Servizi.");
     await user.click(pill("Eventi"));
     await user.click(pill("Branding"));
@@ -347,8 +366,9 @@ describe("CaseDetailsStep, a new case", () => {
     const user = userEvent.setup();
     renderNew({ initialClientId: LUMEN.id });
     expect(field("Cliente").value).toBe("Lumen Srl (LUM)");
-    await user.type(field("Titolo della case history"), "Rebrand");
+    await user.type(field("Nome progetto"), "Rebrand");
     await user.click(pill("Video & Motion"));
+    await user.type(field("Titolo della case history"), "Una casa piena di luce");
     await user.click(avanti());
     expect(createCaseStudy).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ clientId: LUMEN.id }));
   });
@@ -362,13 +382,13 @@ describe("CaseDetailsStep, a new case", () => {
   it("searching the clients: 'lum' lists Lumen Srl (LUM) and Enter picks it", async () => {
     const user = userEvent.setup();
     renderNew();
-    await user.type(field("Titolo della case history"), "Rebrand");
+    await user.type(field("Nome progetto"), "Rebrand");
     await user.type(field("Cliente"), "lum");
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Lumen Srl (LUM)"]);
     await user.keyboard("{Enter}");
     expect(field("Cliente").value).toBe("Lumen Srl (LUM)");
     expect(field("Cliente").getAttribute("aria-expanded")).toBe("false");
-    expect(describedText(avanti())).toBe("Per andare avanti manca: Servizi.");
+    expect(describedText(avanti())).toBe("Per andare avanti manca: Servizi, Titolo della case history.");
   });
 
   it("a search with no match says so with a link to Clienti, and leaves the client unpicked", async () => {
@@ -378,13 +398,13 @@ describe("CaseDetailsStep, a new case", () => {
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     expect(screen.getByText(/Nessun cliente con questo nome/).textContent).toBe("Nessun cliente con questo nome. Aggiungilo dalla pagina Clienti.");
     expect(screen.getByRole("link", { name: "pagina Clienti" }).getAttribute("href")).toBe("/clients");
-    expect(describedText(avanti())).toBe("Per andare avanti manca: Titolo della case history, Cliente, Servizi.");
+    expect(describedText(avanti())).toBe("Per andare avanti manca: Nome progetto, Cliente, Servizi, Titolo della case history.");
   });
 
   it("Enter in the client search with no match does not submit the step", async () => {
     const user = userEvent.setup();
     renderNew();
-    await user.type(field("Titolo della case history"), "Rebrand");
+    await user.type(field("Nome progetto"), "Rebrand");
     await user.click(pill("Video & Motion"));
     await user.type(field("Cliente"), "zzz{Enter}");
     expect(createCaseStudy).not.toHaveBeenCalled();
@@ -395,8 +415,9 @@ describe("CaseDetailsStep, a new case", () => {
   it("editing a picked client's text clears the pick until another is chosen", async () => {
     const user = userEvent.setup();
     renderNew({ initialClientId: LUMEN.id });
-    await user.type(field("Titolo della case history"), "Rebrand");
+    await user.type(field("Nome progetto"), "Rebrand");
     await user.click(pill("Video & Motion"));
+    await user.type(field("Titolo della case history"), "Una casa piena di luce");
     expect(avanti().getAttribute("aria-disabled")).toBe("false");
     await user.clear(field("Cliente"));
     await user.type(field("Cliente"), "citta");
@@ -412,7 +433,7 @@ describe("CaseDetailsStep, a new case", () => {
     renderNew({ clients: [] });
     expect(screen.queryByRole("combobox", { name: "Cliente" })).toBeNull();
     expect(screen.getByRole("link", { name: "pagina Clienti" }).getAttribute("href")).toBe("/clients");
-    await user.type(field("Titolo della case history"), "Rebrand");
+    await user.type(field("Nome progetto"), "Rebrand");
     await user.click(pill("Video & Motion"));
     expect(avanti().getAttribute("aria-disabled")).toBe("true");
     expect(describedText(avanti())).toBe("Non c’è ancora nessun cliente. Aggiungilo dalla pagina Clienti.");
@@ -481,7 +502,7 @@ describe("CaseDetailsStep, a new case", () => {
     await user.click(avanti());
     expect(screen.getByRole("alert").textContent).toBe("Non siamo riusciti a creare la case history. Quello che hai scritto è ancora qui: riprova.");
     expect(document.body.textContent).not.toMatch(/Not allowed|db down/);
-    expect(field("Titolo della case history")).toHaveProperty("value", "  Rebrand  ");
+    expect(field("Nome progetto")).toHaveProperty("value", "  Rebrand  ");
     expect(pill("Social media").getAttribute("aria-pressed")).toBe("true");
     expect(avanti().getAttribute("aria-disabled")).toBe("false");
     expect(replaceState).not.toHaveBeenCalled();
@@ -514,7 +535,15 @@ describe("CaseDetailsStep, a new case", () => {
 
   it("when a text save fails after the create, the case stays, the field shows its error, and a retry saves only the texts", async () => {
     createCaseStudy.mockResolvedValue({ ok: true, value: created({ businessLines: ["social_media"] }) });
-    saveDetailsField.mockImplementationOnce(failSave);
+    // Soluzione's first save fails; the title saves.
+    let solutionFailed = false;
+    saveDetailsField.mockImplementation(async (input: unknown) => {
+      if ((input as { field: string }).field === "solution" && !solutionFailed) {
+        solutionFailed = true;
+        return failSave();
+      }
+      return okSave(input);
+    });
     const user = userEvent.setup();
     renderNew();
     await fillRequired(user);
@@ -532,7 +561,8 @@ describe("CaseDetailsStep, a new case", () => {
     await user.click(avanti());
     expect(createCaseStudy).toHaveBeenCalledOnce();
     expect(updateCaseStudyDetails).not.toHaveBeenCalled();
-    expect(saveDetailsField).toHaveBeenCalledTimes(2);
+    // Title, then Soluzione (failed), then Soluzione again: the saved title is not sent twice.
+    expect(saveDetailsField).toHaveBeenCalledTimes(3);
     expect(saveDetailsField).toHaveBeenLastCalledWith({ caseId: ID, field: "solution", text: "Un solo logotipo" });
     expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
   });
@@ -554,7 +584,7 @@ describe("CaseDetailsStep, leaving a new case before Avanti", () => {
   });
 
   it.each([
-    ["a name", () => fireEvent.change(field("Titolo della case history"), { target: { value: "R" } })],
+    ["a name", () => fireEvent.change(field("Nome progetto"), { target: { value: "R" } })],
     ["a service", () => fireEvent.click(pill("Video & Motion"))],
     ["a text", () => fireEvent.change(textarea("Contesto"), { target: { value: "c" } })],
     ["a result", () => fireEvent.change(screen.getByLabelText("Risultato 1, numero"), { target: { value: "+3" } })],
@@ -576,7 +606,7 @@ describe("CaseDetailsStep, leaving a new case before Avanti", () => {
   it("follows the link when the confirm is accepted", () => {
     confirm.mockReturnValue(true);
     renderWithLink(newStep());
-    fireEvent.change(field("Titolo della case history"), { target: { value: "R" } });
+    fireEvent.change(field("Nome progetto"), { target: { value: "R" } });
     let reached = false;
     screen.getByRole("link", { name: "Indietro" }).addEventListener("click", (event) => {
       reached = true;
@@ -622,7 +652,7 @@ describe("CaseDetailsStep, an existing draft", () => {
   it("prefills every field; the client is a search box that can change it (owner, 2026-10-21)", () => {
     renderExisting({ name: "Rebrand Lumen", year: 2025, locale: "en", businessLines: ["video", "eventi"] }, { ...EMPTY, context: "C", solution: "" });
     expect(screen.queryByLabelText("Lingua del testo")).toBeNull();
-    expect(field("Titolo della case history").value).toBe("Rebrand Lumen");
+    expect(field("Nome progetto").value).toBe("Rebrand Lumen");
     const client = field("Cliente");
     expect(client.getAttribute("role")).toBe("combobox");
     expect(client.readOnly).toBe(false);
@@ -648,8 +678,8 @@ describe("CaseDetailsStep, an existing draft", () => {
     updateCaseStudyDetails.mockResolvedValue({ ok: true, value: created() });
     const user = userEvent.setup();
     renderExisting({ locale: "en" });
-    await user.clear(field("Titolo della case history"));
-    await user.type(field("Titolo della case history"), " Rebrand 2 ");
+    await user.clear(field("Nome progetto"));
+    await user.type(field("Nome progetto"), " Rebrand 2 ");
     await user.clear(field("Anno"));
     await user.type(field("Anno"), "2024");
     await user.click(pill("Web design"));
@@ -728,7 +758,7 @@ describe("CaseDetailsStep, an existing draft", () => {
           yearMin={1900}
           yearMax={2100}
           businessLines={BUSINESS_LINES}
-          initialDetails={EMPTY}
+          initialDetails={withTitle(EMPTY)}
           maxChars={5000}
           storyLimits={STORY_LIMITS}
         />
@@ -765,7 +795,7 @@ describe("CaseDetailsStep, an existing draft", () => {
   describe("a link with info edits that can't be saved (legacy draft without Servizi)", () => {
     it("asks, and stays without saving when declined", async () => {
       renderWithLink(existingStep({ businessLines: [] }));
-      fireEvent.change(field("Titolo della case history"), { target: { value: "Nuovo nome" } });
+      fireEvent.change(field("Nome progetto"), { target: { value: "Nuovo nome" } });
       expect(clickLink("Indietro")).toBe(false);
       await flush();
       expect(confirm).toHaveBeenCalledExactlyOnceWith(CONFIRM);
@@ -776,7 +806,7 @@ describe("CaseDetailsStep, an existing draft", () => {
     it("when confirmed, leaves without the info edits but still flushes the texts", async () => {
       confirm.mockReturnValue(true);
       renderWithLink(existingStep({ businessLines: [] }));
-      fireEvent.change(field("Titolo della case history"), { target: { value: "Nuovo nome" } });
+      fireEvent.change(field("Nome progetto"), { target: { value: "Nuovo nome" } });
       fireEvent.change(textarea("Contesto"), { target: { value: "c" } });
       expect(clickLink("Indietro")).toBe(false);
       await flush();
@@ -820,6 +850,45 @@ describe("CaseDetailsStep, an existing draft", () => {
     await user.click(avanti());
     expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  describe("the case history's title (owner, 2026-12-11)", () => {
+    beforeEach(() => vi.useFakeTimers());
+
+    it("shows the saved title, and saves a change after a pause like the texts", async () => {
+      renderExisting();
+      const title = field("Titolo della case history");
+      expect(title.value).toBe(SAVED_TITLE);
+      fireEvent.change(title, { target: { value: "Una luce nuova" } });
+      await wait(DEBOUNCE_MS);
+      expect(saveDetailsField).toHaveBeenCalledExactlyOnceWith({ caseId: ID, field: "title", text: "Una luce nuova" });
+    });
+
+    it("a draft from before the field has none: Avanti names it, focuses it and goes nowhere", async () => {
+      renderExisting({}, EMPTY, 5000, CLIENTS, true);
+      expect(describedText(avanti())).toBe("Per andare avanti manca: Titolo della case history.");
+      fireEvent.click(avanti());
+      await flush();
+      expect(push).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(field("Titolo della case history"));
+      expect(describedText(field("Titolo della case history"))).toBe("Dai un titolo alla case history.");
+      fireEvent.change(field("Titolo della case history"), { target: { value: "Una casa piena di luce" } });
+      expect(screen.queryByText("Dai un titolo alla case history.")).toBeNull();
+      expect(avanti().getAttribute("aria-disabled")).toBe("false");
+    });
+
+    it("over 120 characters it says so, is not saved, and Avanti stops there", async () => {
+      renderExisting();
+      const title = field("Titolo della case history");
+      fireEvent.change(title, { target: { value: "a".repeat(121) } });
+      expect(describedText(title)).toBe("Al massimo 120 caratteri.");
+      await wait(DEBOUNCE_MS * 2);
+      expect(saveDetailsField).not.toHaveBeenCalled();
+      fireEvent.click(avanti());
+      await flush();
+      expect(push).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(title);
+    });
   });
 
   describe("the two texts autosave", () => {
@@ -942,7 +1011,7 @@ describe("CaseDetailsStep, an existing draft", () => {
             yearMin={1900}
             yearMax={2100}
             businessLines={BUSINESS_LINES}
-            initialDetails={EMPTY}
+            initialDetails={withTitle(EMPTY)}
             maxChars={5000}
             storyLimits={STORY_LIMITS}
           />
@@ -974,7 +1043,7 @@ describe("CaseDetailsStep, an existing draft", () => {
             yearMin={1900}
             yearMax={2100}
             businessLines={BUSINESS_LINES}
-            initialDetails={EMPTY}
+            initialDetails={withTitle(EMPTY)}
             maxChars={5000}
             storyLimits={STORY_LIMITS}
           />
@@ -1023,13 +1092,12 @@ describe("CaseDetailsStep, Risultati and Testimonial (Story 2.21)", () => {
     testimonialAuthor: "Anna Rossi, CMO",
   };
 
-  it("cards read 01–05 as before, then 06 Risultati and 07 Testimonial, with the client panel's placeholders and hints", () => {
+  it("cards read 01–06 (04 the title, 05 Contesto, 06 Soluzione), then 07 Risultati and 08 Testimonial, with the client panel's placeholders and hints", () => {
     renderExisting();
     const numbers = [...document.querySelectorAll("[aria-hidden='true']")]
       .map((mark) => mark.textContent ?? "")
       .filter((text) => /^\d{2} —$/.test(text));
-    expect(numbers).toEqual(["01 —", "02 —", "03 —", "04 —", "05 —", "06 —", "07 —"]);
-    expect(numbers.length).toBe(7);
+    expect(numbers).toEqual(["01 —", "02 —", "03 —", "04 —", "05 —", "06 —", "07 —", "08 —"]);
     const results = screen.getByRole("group", { name: "Risultati" });
     const testimonial = screen.getByRole("group", { name: "Testimonial" });
     expect(textarea("Soluzione").compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1274,11 +1342,11 @@ describe("CaseDetailsStep, the live title (Story 2.18)", () => {
     inFrame(newStep());
     expect(heading()).toBe("Nuova case history");
     expect(document.title).toBe("Nuova case history · MAC Recap");
-    await user.type(field("Titolo della case history"), "  Rebranding Lumen ");
+    await user.type(field("Nome progetto"), "  Rebranding Lumen ");
     await user.tab();
     expect(heading()).toBe("Rebranding Lumen");
     expect(document.title).toBe("Rebranding Lumen · MAC Recap");
-    await user.clear(field("Titolo della case history"));
+    await user.clear(field("Nome progetto"));
     await user.tab();
     expect(heading()).toBe("Nuova case history");
     expect(document.title).toBe("Nuova case history · MAC Recap");
@@ -1288,10 +1356,10 @@ describe("CaseDetailsStep, the live title (Story 2.18)", () => {
   it("follows the name once typing pauses, not on every key", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     inFrame(newStep());
-    fireEvent.change(field("Titolo della case history"), { target: { value: "Rebranding" } });
+    fireEvent.change(field("Nome progetto"), { target: { value: "Rebranding" } });
     await wait(TITLE_DEBOUNCE_MS - 50);
     expect(heading()).toBe("Nuova case history");
-    fireEvent.change(field("Titolo della case history"), { target: { value: "Rebranding Lumen" } });
+    fireEvent.change(field("Nome progetto"), { target: { value: "Rebranding Lumen" } });
     await wait(TITLE_DEBOUNCE_MS - 50);
     expect(heading()).toBe("Nuova case history");
     await wait(60);
@@ -1303,8 +1371,8 @@ describe("CaseDetailsStep, the live title (Story 2.18)", () => {
     inFrame(existingStep(), { id: ID, code: "LUM-2026-01", name: "Rebrand", status: "draft" });
     expect(heading()).toBe("Rebrand");
     expect(document.title).toBe("Rebrand · MAC Recap");
-    await user.clear(field("Titolo della case history"));
-    await user.type(field("Titolo della case history"), "Rebrand 2");
+    await user.clear(field("Nome progetto"));
+    await user.type(field("Nome progetto"), "Rebrand 2");
     await user.tab();
     expect(heading()).toBe("Rebrand 2");
     // The top bar's case name follows too.

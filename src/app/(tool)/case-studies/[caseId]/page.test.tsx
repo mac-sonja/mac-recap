@@ -131,6 +131,7 @@ const info: CaseClientInfo = {
 };
 
 const form: DetailsForm = {
+  title: "",
   context: "",
   solution: "",
   results: [{ label: "richieste dal sito", value: "+38%" }],

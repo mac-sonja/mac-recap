@@ -85,6 +85,8 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
       updateCaseFields: OWNERS,
       saveCaseResults: OWNERS,
       saveCaseTestimonial: OWNERS,
+      // The case history's title (owner 2026-12-11): `fill details`.
+      saveCaseTitle: OWNERS,
       // Renaming the case from the top bar (owner 2026-12-04): `fill details`.
       renameCase: OWNERS,
     },

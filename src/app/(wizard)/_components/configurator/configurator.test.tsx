@@ -66,7 +66,7 @@ function starterFormats(): Record<FormatId, Page[]> {
 
 const VALUES: BoundValues = {
   client: { name: "Lumen Srl", sector: "Illuminazione", description: "", logoUrl: null, results: [], testimonial: null },
-  case: { name: "", year: 2026, services: ["Branding"], results: [], testimonial: null },
+  case: { name: "", title: "", year: 2026, services: ["Branding"], results: [], testimonial: null },
 };
 
 const formats = starterFormats();
@@ -3741,6 +3741,7 @@ describe("Configurator client and case fields", () => {
   const FIELDS: NonNullable<ConfiguratorProps["fields"]> = {
     client: { id: CLIENT_ID, name: "Lumen Srl", industry: "illuminazione", description: "Lampade.", logoId: LOGO },
     case: {
+      title: "",
       year: 2026,
       businessLines: ["branding"],
       results: [
@@ -3752,7 +3753,7 @@ describe("Configurator client and case fields", () => {
   };
   const FIELD_VALUES: BoundValues = {
     client: { name: "Lumen Srl", sector: "Illuminazione", description: "Lampade.", logoUrl: "https://cdn.test/logo.png", results: [], testimonial: null },
-    case: { name: "", year: 2026, services: ["Branding"], results: FIELDS.case.results, testimonial: { quote: "Bravi.", author: "Ada" } },
+    case: { name: "", title: "", year: 2026, services: ["Branding"], results: FIELDS.case.results, testimonial: { quote: "Bravi.", author: "Ada" } },
   };
   const OPTIONS: NonNullable<ConfiguratorProps["fieldOptions"]> = {
     sectors: [

@@ -230,7 +230,7 @@ const info: CaseClientInfo = {
   logoId: null,
   brief: { context: "", solution: "", results: [], testimonialQuote: "", testimonialAuthor: "" },
 };
-const form: DetailsForm = { context: "", solution: "", results: [{ label: "visite", value: "+10%" }], testimonialQuote: "", testimonialAuthor: "" };
+const form: DetailsForm = { title: "", context: "", solution: "", results: [{ label: "visite", value: "+10%" }], testimonialQuote: "", testimonialAuthor: "" };
 /** The approved cases `caseStudy.list` returns (oldest first, as a list may), and every case of the client for "Dalle sue case". */
 let approvedCases: ListedCaseStudy[] = [];
 /** The client's saved case order (Story 4.12b); null: none. */

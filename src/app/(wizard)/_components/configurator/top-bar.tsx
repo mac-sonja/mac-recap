@@ -82,7 +82,7 @@ const SAVE_LABEL: Readonly<Record<SaveState, string>> = {
 export const NAME_MAX = 120;
 
 /** What's wrong with a typed name, or null when it can be saved. */
-export function nameProblem(name: string): string | null {
+function nameProblem(name: string): string | null {
   const trimmed = name.trim();
   if (trimmed === "") return it.configurator.rename.empty;
   if ([...trimmed].length > NAME_MAX) return it.configurator.rename.tooLong;
