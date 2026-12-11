@@ -65,6 +65,8 @@ export interface TopBarProps {
   update?: { blocker: string | null; pending: boolean; onUpdate: () => void; onDiscard: () => void };
   /** Owner 2026-11-30: **Esporta** on an approved case; hidden (kept mounted) while `update` shows Scarta and Salva. */
   exportAction?: ReactNode;
+  /** Owner 2026-12-11: **Scarta e elimina** on a Bozza, just left of Approva (shown only where Approva is). */
+  discardAction?: ReactNode;
 }
 
 /** *Salvato*, *Salvataggio…*, or *Non salvato. Nuovo tentativo…* after a failed save. */
@@ -267,6 +269,7 @@ export function TopBar({
   hideApproval = false,
   update,
   exportAction,
+  discardAction,
 }: TopBarProps) {
   const approvalReasonId = useId();
   const updateReasonId = useId();
@@ -373,6 +376,7 @@ export function TopBar({
         ) : (
           <span aria-hidden="true" className="mx-1 h-5 w-px bg-border-strong" />
         )}
+        {approvedCase || hideApproval ? null : discardAction}
         {approvedCase || hideApproval ? null : approval === undefined ? (
           <button
             type="button"

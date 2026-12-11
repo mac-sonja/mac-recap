@@ -22,13 +22,15 @@ interface DeleteCaseButtonBase {
  * `row` (default): a quiet bin icon in the Case list; after the delete the list reloads.
  * `bar`: **Elimina bozza** bottom left in the opened draft's footer (owner, 2026-10-22); after the
  * delete the browser goes to the Case list.
+ * `top`: **Scarta e elimina** left of Approva in the configurator's top bar, for a Bozza with pages
+ * (owner, 2026-12-11); after the delete the browser goes to the Case list.
  * An approved case has one: **Elimina** bottom left of its page (owner, 2026-10-28); after the
  * delete the browser goes to the Case list.
  * A Da approvare case has one: **Scarta case** at the foot of its configurator's left panel (owner,
  * 2026-11-30, relabelled 2026-12-02); after the delete the browser goes to the Case list.
  */
 export type DeleteCaseButtonProps = DeleteCaseButtonBase &
-  ({ status: "draft"; variant?: "row" | "bar" } | { status: "approved" | "in_review"; variant?: never; className?: string });
+  ({ status: "draft"; variant?: "row" | "bar" | "top"; className?: string } | { status: "approved" | "in_review"; variant?: never; className?: string });
 
 /** Whether the typed text is the confirmation word: trimmed, any letter case. */
 export function isDeleteWord(typed: string): boolean {
@@ -50,7 +52,7 @@ export function isDeleteWord(typed: string): boolean {
 export function DeleteCaseButton(props: DeleteCaseButtonProps) {
   const { caseId, name, status } = props;
   const variant = props.status === "draft" ? (props.variant ?? "row") : "approved";
-  const triggerClass = props.status === "draft" ? undefined : props.className;
+  const triggerClass = props.className;
   const copy = it.caseStudies.delete;
   const router = useRouter();
   const inputId = useId();
@@ -106,7 +108,7 @@ export function DeleteCaseButton(props: DeleteCaseButtonProps) {
     <>
       {variant !== "row" ? (
         <button type="button" onClick={() => setOpen(true)} className={cn(DANGER_ACTION, "shrink-0", triggerClass)}>
-          {variant === "bar" ? copy.barButton : status === "in_review" ? copy.inReviewButton : copy.approvedButton}
+          {variant === "bar" ? copy.barButton : variant === "top" ? copy.topButton : status === "in_review" ? copy.inReviewButton : copy.approvedButton}
         </button>
       ) : (
         <button
@@ -122,8 +124,10 @@ export function DeleteCaseButton(props: DeleteCaseButtonProps) {
       <Dialog
         open={open}
         onClose={close}
-        title={variant === "bar" ? copy.titleOpen : fill(copy.title, { name })}
-        description={status === "approved" ? copy.approvedDescription : status === "in_review" ? copy.inReviewDescription : copy.description}
+        title={variant === "bar" || variant === "top" ? copy.titleOpen : fill(copy.title, { name })}
+        description={
+          status === "approved" ? copy.approvedDescription : status === "in_review" || variant === "top" ? copy.inReviewDescription : copy.description
+        }
         actions={
           <>
             <button type="button" onClick={close} className={SECONDARY_ACTION}>

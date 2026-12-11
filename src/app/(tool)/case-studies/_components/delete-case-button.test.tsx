@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-type Kind = "row" | "bar" | "approved";
+type Kind = "row" | "bar" | "top" | "approved";
 
 const open = async (kind: Kind = "row") => {
   const user = userEvent.setup();
@@ -37,9 +37,9 @@ const open = async (kind: Kind = "row") => {
       <DeleteCaseButton caseId={CASE_ID} name={NAME} status="draft" variant={kind} />
     ),
   );
-  const trigger = kind === "bar" ? copy.barButton : kind === "approved" ? copy.approvedButton : fill(copy.button, { name: NAME });
+  const trigger = kind === "bar" ? copy.barButton : kind === "top" ? copy.topButton : kind === "approved" ? copy.approvedButton : fill(copy.button, { name: NAME });
   await user.click(screen.getByRole("button", { name: trigger }));
-  const dialog = await screen.findByRole("dialog", { name: kind === "bar" ? copy.titleOpen : fill(copy.title, { name: NAME }) });
+  const dialog = await screen.findByRole("dialog", { name: kind === "bar" || kind === "top" ? copy.titleOpen : fill(copy.title, { name: NAME }) });
   return { user, dialog, input: screen.getByLabelText(copy.confirmLabel), confirm: within(dialog).getByRole("button", { name: copy.confirm }) };
 };
 
@@ -98,6 +98,14 @@ describe("DeleteCaseButton", () => {
     await user.click(confirm);
     await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/case-studies"));
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("top: shows Scarta e elimina, asks first and, after the delete, goes to the Case list (owner 2026-12-11)", async () => {
+    const { user, confirm, dialog } = await ready("top");
+    expect(dialog.textContent).toContain(copy.inReviewDescription);
+    await user.click(confirm);
+    expect(deleteCaseStudy).toHaveBeenCalledExactlyOnceWith({ caseId: CASE_ID, status: "draft" });
+    await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/case-studies"));
   });
 
   it("approved: shows Elimina, names the case, says the approved case goes and, after the delete, goes to the Case list", async () => {

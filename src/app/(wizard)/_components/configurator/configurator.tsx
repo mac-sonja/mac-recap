@@ -120,6 +120,8 @@ export interface ConfiguratorProps {
   onRename?: (input: { caseId: string; name: string }) => Promise<ActionResult<{ name: string }>>;
   /** **Elimina** for a Da approvare case (owner 2026-11-30), at the foot of the left panel; none elsewhere. */
   deleteAction?: ReactNode;
+  /** Owner 2026-12-11: **Scarta e elimina** for a Bozza, left of Approva in the top bar (a case only). */
+  discardAction?: ReactNode;
   /** Owner 2026-12-10: the Approvato badge as a menu back to Bozza, in place of the plain badge (a case only). */
   statusAction?: ReactNode;
   /**
@@ -294,6 +296,7 @@ export function Configurator({
   header: loadedHeader,
   onRename,
   deleteAction,
+  discardAction,
   statusAction,
   exportCase,
   back,
@@ -1784,6 +1787,7 @@ export function Configurator({
               : undefined
           }
           approvedCase={approvedCase}
+          discardAction={filed === null && subject.kind === "case" ? discardAction : undefined}
           // Story 4.12a: a client's file with no intro ready has nothing to approve.
           hideApproval={fileMode && ownPart === null}
           update={

@@ -493,6 +493,19 @@ describe("ConfiguratorPage", () => {
     expect(html).toContain(`>${dict.configurator.approve}</button>`);
   });
 
+  it("offers Scarta e elimina, just before Approva, on a Bozza only (owner 2026-12-11)", async () => {
+    const scarta = `>${dict.caseStudies.delete.topButton}</button>`;
+    get.mockResolvedValue(ok({ ...inReview, status: "draft" }));
+    const html = await render();
+    expect(html).toContain(scarta);
+    expect(html.indexOf(scarta)).toBeLessThan(html.indexOf(`>${dict.configurator.approve}</button>`));
+    get.mockResolvedValue(ok({ ...inReview }));
+    expect(await render()).not.toContain(scarta);
+    get.mockResolvedValue(ok({ ...inReview, status: "approved", approvedRevisionId: revision.id }));
+    getEditableRevision.mockResolvedValue(ok({ ...revision, status: "approved" }));
+    expect(await render()).not.toContain(scarta);
+  });
+
   it("offers Scarta case for a Da approvare case only, never on an approved one (owner 2026-11-30, relabelled 2026-12-02)", async () => {
     const elimina = `>${dict.caseStudies.delete.inReviewButton}</button>`;
     expect(await render()).toContain(elimina);
