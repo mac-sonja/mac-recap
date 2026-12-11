@@ -14,6 +14,8 @@ export function loadImage(src: string, crossOrigin: boolean): Promise<HTMLImageE
 /** Cells of the flat screen the warp is cut into: small enough that the affine pieces read as one perspective. */
 const COLS = 12;
 const ROWS = 24;
+/** A `blankScreen` mockup's screen under the media: the `--color-mockup-screen` token's white. */
+const BLANK_SCREEN = "#ffffff";
 /** The flat screen is drawn at this multiple of its size before the warp, so the media stays sharp. */
 const SUPERSAMPLE = 2;
 
@@ -43,6 +45,11 @@ export async function exportMockup(opts: {
   f.beginPath();
   f.roundRect(0, 0, W, H, radii(spec));
   f.clip();
+  // Under a media with transparency, the photo's sample screen would show through.
+  if (spec.blankScreen === true) {
+    f.fillStyle = BLANK_SCREEN;
+    f.fillRect(0, 0, W, H);
+  }
   const box = frame(mediaSize, spec.screen, framing);
   f.drawImage(media, box.left, box.top, box.width, box.height);
 
