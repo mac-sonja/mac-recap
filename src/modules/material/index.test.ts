@@ -126,7 +126,6 @@ describe("material index wiring", () => {
       }),
     );
     expect(m.get).toHaveBeenCalledWith(CASE_ID);
-    expect(m.repo.countLive).toHaveBeenCalledWith(CASE_ID);
     expect(m.storage.presignUpload).toHaveBeenCalledOnce();
   });
 

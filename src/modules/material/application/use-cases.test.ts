@@ -222,13 +222,10 @@ describe("presignUpload", () => {
     expect(w.storage.presignUpload).not.toHaveBeenCalled();
   });
 
-  it("the 21st file → FILE_LIMIT_REACHED; removed assets don't count", async () => {
-    const full = world({ live: 20 });
-    expect(codeOf(await makePresignUpload(full.deps)(actor, input))).toBe("FILE_LIMIT_REACHED");
-    expect(full.storage.presignUpload).not.toHaveBeenCalled();
-
-    const withRemoved = world({ live: 19, removed: 5 });
-    expect(codeOf(await makePresignUpload(withRemoved.deps)(actor, input))).toBe("OK");
+  it("has no file cap (owner 2026-12-11): the 21st file is signed", async () => {
+    const many = world({ live: 20 });
+    expect(codeOf(await makePresignUpload(many.deps)(actor, input))).toBe("OK");
+    expect(many.storage.presignUpload).toHaveBeenCalledOnce();
   });
 
   it("returns STORAGE_NOT_CONFIGURED without querying when storage is not configured", async () => {

@@ -4,7 +4,6 @@ import {
   extensionFor,
   isAllowedContentType,
   kindFor,
-  MAX_ASSETS_PER_CASE,
   MAX_FILE_BYTES,
 } from "./files";
 
@@ -48,8 +47,7 @@ describe("upload allowlist", () => {
     },
   );
 
-  it("caps at 20 files of 50 MB", () => {
-    expect(MAX_ASSETS_PER_CASE).toBe(20);
+  it("caps each file at 50 MB", () => {
     expect(MAX_FILE_BYTES).toBe(52_428_800);
   });
 });

@@ -311,6 +311,8 @@ export const it = {
         browse: "sfoglia",
         /** `{max}` files, `{size}` MB each. */
         hint: "Fino a {max} file, massimo {size} MB l’uno.",
+        /** No file cap (a case): `{size}` MB each. */
+        hintSize: "Massimo {size} MB a file.",
         /** Accepted-type chips, in display order. */
         types: {
           pdf: "PDF",
@@ -324,6 +326,8 @@ export const it = {
         label: "Materiale",
         /** `{n}` live files of `{max}`. */
         count: "{n} / {max} file",
+        /** No file cap: `{n}` live files. */
+        countAll: "{n} file",
         favourite: "Preferito",
         /** Accessible name of a row's ✕; `{name}` is the file name. */
         remove: "Rimuovi {name}",
@@ -334,7 +338,7 @@ export const it = {
         /** `{size}` is the per-file limit in MB. */
         tooLarge: "Supera i {size} MB, non l’abbiamo caricato.",
         type: "Questo formato non lo leggiamo. Usa immagini, video, testi o PDF.",
-        /** `{max}` is the per-case file limit. */
+        /** `{max}` is the file limit (a client's material). */
         limit: "Hai raggiunto i {max} file. Questo non è stato caricato.",
         rejected: "Il file arrivato non è quello scelto, quindi non l’abbiamo caricato.",
         failed: "Caricamento non riuscito.",

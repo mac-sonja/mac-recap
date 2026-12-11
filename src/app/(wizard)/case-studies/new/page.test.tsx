@@ -362,7 +362,7 @@ describe("NewCaseStudyPage", () => {
       expect(html).toMatch(/<li data-step="1" aria-current="step"/);
       expect(html).toContain("Porta qui il materiale del progetto");
       expect(html).toMatch(/role="button"[^>]*aria-label="Trascina qui i file o sfoglia"/);
-      expect(html).toContain("Fino a 20 file, massimo 50 MB l’uno.");
+      expect(html).toContain("Massimo 50 MB a file.");
       for (const chip of ["PDF", "DOCX", "TXT / MD", "PNG / JPG / WEBP", "MP4 / MOV"]) expect(html).toContain(`>${chip}</li>`);
       expect(html).toMatch(/<input type="file" multiple="" accept="image\/png,application\/pdf,\.png,\.pdf"/);
       const reason = html.match(/<span id="([^"]+)">Aggiungi almeno un file per andare avanti\.<\/span>/)?.[1];
@@ -385,7 +385,7 @@ describe("NewCaseStudyPage", () => {
       hasMaterial.mockResolvedValue(ok(true));
       const html = await render({ caseId: ID, step: "1" });
       expect(html).toContain(">Materiale</h3>");
-      expect(html).toContain("2 / 20 file");
+      expect(html).toContain("2 file");
       expect(html.indexOf("lumen-keyvisual-final.png")).toBeLessThan(html.indexOf("brief.pdf"));
       expect(html).toContain('<img src="https://bucket.s3/thumb?sig=1" alt=""');
       expect(html).toContain("4,2 MB");

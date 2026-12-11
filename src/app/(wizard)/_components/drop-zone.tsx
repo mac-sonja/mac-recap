@@ -11,7 +11,8 @@ const TYPES = Object.values(copy.types);
 export interface DropZoneProps {
   /** The file input's `accept`. */
   accept: string;
-  maxFiles: number;
+  /** The file cap in the hint; none for a case. */
+  maxFiles?: number;
   /** Shown in the hint, in MB. */
   maxFileMegabytes: number;
   /** With files in the list it compacts: no icon, the types join the hint. */
@@ -31,7 +32,7 @@ export function DropZone({ accept, maxFiles, maxFileMegabytes, compact, disabled
   const hintId = useId();
   const [over, setOver] = useState(false);
   const depth = useRef(0);
-  const hint = fill(copy.hint, { max: maxFiles, size: maxFileMegabytes });
+  const hint = maxFiles === undefined ? fill(copy.hintSize, { size: maxFileMegabytes }) : fill(copy.hint, { max: maxFiles, size: maxFileMegabytes });
 
   function browse() {
     if (!disabled) input.current?.click();

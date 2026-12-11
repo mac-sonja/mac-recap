@@ -229,8 +229,8 @@ describe("ConfiguratorPage", () => {
     await render();
     const props = configuratorProps.mock.calls.at(-1)![0];
     expect((props.media as ListedAsset[]).map((file) => file.id)).toEqual([IMAGE, VIDEO]);
+    // No file cap on a case (owner 2026-12-11).
     expect(props.mediaRules).toEqual({
-      maxFiles: 20,
       maxFileBytes: 50 * 1024 * 1024,
       contentTypes: ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime"],
     });
