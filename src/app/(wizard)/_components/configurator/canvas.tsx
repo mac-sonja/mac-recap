@@ -965,6 +965,21 @@ export function Canvas({
         }),
         group.after === undefined ? null : <Fragment key={`after-${group.key}`}>{group.after}</Fragment>,
       ])}
+      {/* Before Chiusura MAC (owner, 2026-12-11): new pages go in the file, MAC's closing page stays last. */}
+      {!preview && onAddPage !== undefined && (
+        <button
+          type="button"
+          data-add-page
+          onClick={onAddPage}
+          className={cn(
+            "mt-6 h-11 w-full rounded-xl border-[1.5px] border-dashed border-border-strong font-label text-[13.5px] font-semibold text-foreground-muted transition-colors duration-150 hover:border-accent hover:text-foreground",
+            !branded && "mb-8",
+            width,
+          )}
+        >
+          {it.configurator.pages.add}
+        </button>
+      )}
       {branded && (
         <BrandCanvasPage
           page={BRAND_OUTRO}
@@ -974,19 +989,6 @@ export function Canvas({
           formatId={formatId}
           width={width}
         />
-      )}
-      {!preview && onAddPage !== undefined && (
-        <button
-          type="button"
-          data-add-page
-          onClick={onAddPage}
-          className={cn(
-            "mt-6 mb-8 h-11 w-full rounded-xl border-[1.5px] border-dashed border-border-strong font-label text-[13.5px] font-semibold text-foreground-muted transition-colors duration-150 hover:border-accent hover:text-foreground",
-            width,
-          )}
-        >
-          {it.configurator.pages.add}
-        </button>
       )}
     </section>
   );

@@ -155,7 +155,7 @@ const Thumbnail = memo(function Thumbnail({
  * 4.5a, `MediaTab`), **Cerca** on Media only (filters the files by file name; owner, 2026-12-02)
  * and the grid or list view, shared by both tabs. Pagine lists the format's pages as live
  * thumbnails, grouped by section and labelled by number; clicking one selects that page and
- * brings it to the middle of the canvas. **+ Nuova pagina** follows the last one.
+ * brings it to the middle of the canvas. **+ Nuova pagina** is pinned under the list.
  */
 export function RightPanel({
   hidden = false,
@@ -337,117 +337,122 @@ export function RightPanel({
         </div>
       </div>
 
-      <div hidden={tab !== "pages"} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3.5">
-        {file !== undefined && (
-          <>
-            {fileGroup(file.intro)}
-            <div className="mb-4 last:mb-0">
-              <p className={EYEBROW}>{it.configurator.file.projects}</p>
-              {onMoveProject !== undefined && (
-                <span id={moveHintId} hidden>
-                  {it.configurator.file.projectMove}
-                </span>
-              )}
-              <div ref={projectsRef} className="flex flex-col gap-1.5">
-                {file.projects.map((row) => (
-                    <button
-                      key={row.key}
-                      type="button"
-                      data-project={row.key}
-                      onClick={() => onSelectGroup?.(row.key)}
-                      // Story 4.12b: dragged onto another row, or Alt+↑/↓, it moves to that place; saved at once.
-                      draggable={onMoveProject === undefined ? undefined : true}
-                      {...(onMoveProject === undefined
-                        ? {}
-                        : { title: it.configurator.file.projectMove, "aria-describedby": moveHintId, "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown" })}
-                      onKeyDown={(event) => {
-                        if (onMoveProject === undefined || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-                        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-                        event.preventDefault();
-                        const to = projectIndex(row.key) + (event.key === "ArrowUp" ? -1 : 1);
-                        if (to < 0 || to >= file.projects.length) return;
-                        refocus.current = row.key;
-                        // A failed save puts the row back: it keeps the focus there too.
-                        onMoveProject(row.key, to, () => {
+      <div hidden={tab !== "pages"} className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3.5">
+          {file !== undefined && (
+            <>
+              {fileGroup(file.intro)}
+              <div className="mb-4 last:mb-0">
+                <p className={EYEBROW}>{it.configurator.file.projects}</p>
+                {onMoveProject !== undefined && (
+                  <span id={moveHintId} hidden>
+                    {it.configurator.file.projectMove}
+                  </span>
+                )}
+                <div ref={projectsRef} className="flex flex-col gap-1.5">
+                  {file.projects.map((row) => (
+                      <button
+                        key={row.key}
+                        type="button"
+                        data-project={row.key}
+                        onClick={() => onSelectGroup?.(row.key)}
+                        // Story 4.12b: dragged onto another row, or Alt+↑/↓, it moves to that place; saved at once.
+                        draggable={onMoveProject === undefined ? undefined : true}
+                        {...(onMoveProject === undefined
+                          ? {}
+                          : { title: it.configurator.file.projectMove, "aria-describedby": moveHintId, "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown" })}
+                        onKeyDown={(event) => {
+                          if (onMoveProject === undefined || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                          event.preventDefault();
+                          const to = projectIndex(row.key) + (event.key === "ArrowUp" ? -1 : 1);
+                          if (to < 0 || to >= file.projects.length) return;
                           refocus.current = row.key;
-                        });
-                      }}
-                      onDragStart={(event) => {
-                        if (onMoveProject === undefined) return;
-                        setDraggingProject(row.key);
-                        event.dataTransfer.setData(PROJECT_DRAG_TYPE, row.key);
-                        event.dataTransfer.effectAllowed = "move";
-                      }}
-                      onDragEnd={() => {
-                        setDraggingProject(null);
-                        setProjectDropOn(null);
-                      }}
-                      onDragOver={(event) => {
-                        if (onMoveProject === undefined || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
-                        event.preventDefault();
-                        event.dataTransfer.dropEffect = "move";
-                        if (projectDropOn !== row.key) setProjectDropOn(row.key);
-                      }}
-                      onDragLeave={() => setProjectDropOn((current) => (current === row.key ? null : current))}
-                      onDrop={(event) => {
-                        if (onMoveProject === undefined || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
-                        event.preventDefault();
-                        setProjectDropOn(null);
-                        const from = event.dataTransfer.getData(PROJECT_DRAG_TYPE) || draggingProject;
-                        setDraggingProject(null);
-                        if (from && from !== row.key && projectIndex(from) >= 0) onMoveProject(from, projectIndex(row.key));
-                      }}
-                      // Where the case lands: above this row when it comes from below, below it when it comes from above.
-                      data-drop={
-                        projectDropOn === row.key && draggingProject !== null && draggingProject !== row.key
-                          ? projectIndex(draggingProject) > projectIndex(row.key)
-                            ? "before"
-                            : "after"
-                          : undefined
-                      }
-                      className={cn(
-                        "flex rounded-lg p-1.5 text-left transition-colors duration-150 hover:bg-surface-hover",
-                        "data-[drop=before]:shadow-[0_-3px_0_var(--color-accent)] data-[drop=after]:shadow-[0_3px_0_var(--color-accent)]",
-                        view === "grid" ? "flex-col gap-1.5" : "flex-row items-center gap-2.5",
-                      )}
-                    >
-                      <span className={cn("block", view === "grid" ? "w-full" : "w-[52px] shrink-0")}>
-                        {row.first === undefined ? (
-                          <span aria-hidden="true" className={cn("block w-full rounded-md bg-surface-raised shadow-card", ASPECT[formatId])} />
-                        ) : (
-                          <Thumbnail formatId={formatId} template={row.template} page={row.first} number={row.start} assets={assets} values={row.values} />
+                          // A failed save puts the row back: it keeps the focus there too.
+                          onMoveProject(row.key, to, () => {
+                            refocus.current = row.key;
+                          });
+                        }}
+                        onDragStart={(event) => {
+                          if (onMoveProject === undefined) return;
+                          setDraggingProject(row.key);
+                          event.dataTransfer.setData(PROJECT_DRAG_TYPE, row.key);
+                          event.dataTransfer.effectAllowed = "move";
+                        }}
+                        onDragEnd={() => {
+                          setDraggingProject(null);
+                          setProjectDropOn(null);
+                        }}
+                        onDragOver={(event) => {
+                          if (onMoveProject === undefined || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                          if (projectDropOn !== row.key) setProjectDropOn(row.key);
+                        }}
+                        onDragLeave={() => setProjectDropOn((current) => (current === row.key ? null : current))}
+                        onDrop={(event) => {
+                          if (onMoveProject === undefined || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
+                          event.preventDefault();
+                          setProjectDropOn(null);
+                          const from = event.dataTransfer.getData(PROJECT_DRAG_TYPE) || draggingProject;
+                          setDraggingProject(null);
+                          if (from && from !== row.key && projectIndex(from) >= 0) onMoveProject(from, projectIndex(row.key));
+                        }}
+                        // Where the case lands: above this row when it comes from below, below it when it comes from above.
+                        data-drop={
+                          projectDropOn === row.key && draggingProject !== null && draggingProject !== row.key
+                            ? projectIndex(draggingProject) > projectIndex(row.key)
+                              ? "before"
+                              : "after"
+                            : undefined
+                        }
+                        className={cn(
+                          "flex rounded-lg p-1.5 text-left transition-colors duration-150 hover:bg-surface-hover",
+                          "data-[drop=before]:shadow-[0_-3px_0_var(--color-accent)] data-[drop=after]:shadow-[0_3px_0_var(--color-accent)]",
+                          view === "grid" ? "flex-col gap-1.5" : "flex-row items-center gap-2.5",
                         )}
-                      </span>
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate font-label text-[12.5px] font-medium text-foreground">{row.name}</span>
-                        <small className="truncate font-label text-[12px] text-foreground-muted">{fill(it.configurator.file.projectPages, { code: row.code, n: row.count })}</small>
-                      </span>
-                    </button>
-                  ))}
+                      >
+                        <span className={cn("block", view === "grid" ? "w-full" : "w-[52px] shrink-0")}>
+                          {row.first === undefined ? (
+                            <span aria-hidden="true" className={cn("block w-full rounded-md bg-surface-raised shadow-card", ASPECT[formatId])} />
+                          ) : (
+                            <Thumbnail formatId={formatId} template={row.template} page={row.first} number={row.start} assets={assets} values={row.values} />
+                          )}
+                        </span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate font-label text-[12.5px] font-medium text-foreground">{row.name}</span>
+                          <small className="truncate font-label text-[12px] text-foreground-muted">{fill(it.configurator.file.projectPages, { code: row.code, n: row.count })}</small>
+                        </span>
+                      </button>
+                    ))}
+                </div>
               </div>
-            </div>
-            {fileGroup(file.closing)}
-          </>
-        )}
-        {(file === undefined ? runsOf(shown, pageGroups) : []).map(({ label, items: inSection }, run) => {
-          return (
-            <div key={`${label}-${run}`} className="mb-4 last:mb-0">
-              <p className={EYEBROW}>{label}</p>
-              <div className="flex flex-col gap-1.5">
-                {inSection.map(({ page, number }) => thumb(page, number, template, values))}
+              {fileGroup(file.closing)}
+            </>
+          )}
+          {(file === undefined ? runsOf(shown, pageGroups) : []).map(({ label, items: inSection }, run) => {
+            return (
+              <div key={`${label}-${run}`} className="mb-4 last:mb-0">
+                <p className={EYEBROW}>{label}</p>
+                <div className="flex flex-col gap-1.5">
+                  {inSection.map(({ page, number }) => thumb(page, number, template, values))}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        {/* Pinned at the foot, as the Media tab's drop zone (owner, 2026-12-11): it stays in view however long the list. */}
         {onAddPage !== undefined && (
-          <button
-            type="button"
-            data-add-page-side
-            onClick={onAddPage}
-            className="mt-1 h-9 w-full rounded-lg border-[1.5px] border-dashed border-border-strong font-label text-[12.5px] font-semibold text-foreground-muted transition-colors duration-150 hover:border-accent hover:text-foreground"
-          >
-            {it.configurator.pages.addSide}
-          </button>
+          <div className="shrink-0 border-t border-border bg-surface-sidebar px-3.5 py-3">
+            <button
+              type="button"
+              data-add-page-side
+              onClick={onAddPage}
+              className="h-9 w-full rounded-lg border-[1.5px] border-dashed border-border-strong font-label text-[12.5px] font-semibold text-foreground-muted transition-colors duration-150 hover:border-accent hover:text-foreground"
+            >
+              {it.configurator.pages.addSide}
+            </button>
+          </div>
         )}
       </div>
       <MediaTab
