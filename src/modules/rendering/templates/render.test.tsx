@@ -250,13 +250,13 @@ describe("elements", () => {
     expect(blk.getAttribute("style") ?? "").not.toContain("padding");
   });
 
-  it("a lone Ritaglia image goes edge to edge as Riempi does; Adatta keeps the padding", () => {
+  it("a lone Ritaglia or Adatta image goes edge to edge as Riempi does", () => {
     const blkOf = (fit: "crop" | "fit") =>
       dom(html("presentazione_16_9", inputOf([pageOf([block([{ elementId: ids(), type: "image", assetId: IMAGES[0], fit }], { padding: 40 })])]))).querySelector<HTMLElement>(".mr-blk")!;
     expect(blkOf("crop").classList.contains("mr-bleed")).toBe(true);
     expect(blkOf("crop").getAttribute("style") ?? "").not.toContain("padding");
-    expect(blkOf("fit").classList.contains("mr-bleed")).toBe(false);
-    expect(blkOf("fit").getAttribute("style") ?? "").toContain("padding");
+    expect(blkOf("fit").classList.contains("mr-bleed")).toBe(true);
+    expect(blkOf("fit").getAttribute("style") ?? "").not.toContain("padding");
   });
 
   it("styles come from the template: sizes per format, never tool tokens or Tailwind", () => {
