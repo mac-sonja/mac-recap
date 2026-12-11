@@ -4,6 +4,7 @@ import { Download, Film, ImageIcon, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
+import type { MockupSetup } from "@/modules/generation";
 import type { ListedAsset } from "@/modules/material";
 import type { RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
@@ -41,7 +42,13 @@ export interface MockupDialogProps {
    * **Inserisci** (owner 2026-12-11): the mockup as a PNG file, to put in the Media and on the page.
    * Resolves true once done (the caller then closes the dialog), false to say it failed and stay open.
    */
-  onInsert: (png: File) => Promise<boolean>;
+  onInsert: (png: File, setup: MockupSetup) => Promise<boolean>;
+  /**
+   * A mockup on the page reopened by a double-click (owner 2026-12-11): its device, the file on
+   * its screen (shown again if it is still among `files`) and its framing. **Salva** then
+   * replaces it. Absent: a new mockup (**Inserisci**).
+   */
+  initial?: MockupSetup;
   onClose: () => void;
 }
 
@@ -81,7 +88,7 @@ async function readMedia(src: string, kind: "image" | "video"): Promise<Media> {
   }
 }
 
-function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: MockupDialogProps) {
+function OpenMockupDialog({ files, assets, fileName, onInsert, initial, onClose }: MockupDialogProps) {
   const media = useMemo(() => files.filter((f) => f.kind === "image" || f.kind === "video"), [files]);
   const [shown, setShown] = useState<Media | null>(null);
   const [framing, setFraming] = useState<Framing>(START);
@@ -90,7 +97,9 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: Mockup
   const [busy, setBusy] = useState<"download" | "insert" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [scale, setScale] = useState(0);
-  const [mockupId, setMockupId] = useState<MockupId>(MOCKUP_IDS[0]);
+  const [mockupId, setMockupId] = useState<MockupId>(initial?.device ?? MOCKUP_IDS[0]);
+  /** The case or client file on the screen; null for a file from the computer, or none. */
+  const [sourceId, setSourceId] = useState<string | null>(null);
   const m = MOCKUPS[mockupId];
   const spec = m.spec;
 
@@ -128,7 +137,7 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: Mockup
 
   const box = shown === null ? null : frame(shown, spec.screen, framing);
 
-  const show = useCallback(async (src: string, kind: "image" | "video", local: boolean) => {
+  const show = useCallback(async (src: string, kind: "image" | "video", local: boolean, source: string | null = null, start: Framing = START) => {
     const ticket = ++loading.current;
     setProblem(null);
     try {
@@ -137,7 +146,8 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: Mockup
       if (localUrl.current !== null && localUrl.current !== src) URL.revokeObjectURL(localUrl.current);
       localUrl.current = local ? src : null;
       setShown(next);
-      setFraming(START);
+      setSourceId(source);
+      setFraming(start);
     } catch {
       if (ticket !== loading.current) return;
       if (local) URL.revokeObjectURL(src);
@@ -152,10 +162,23 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: Mockup
         setProblem(copy.loadFailed);
         return;
       }
-      void show(src, file.kind === "video" ? "video" : "image", false);
+      void show(src, file.kind === "video" ? "video" : "image", false, file.id);
     },
     [assets, show],
   );
+
+  // Reopened from the page: the same file on the screen, framed as it was left.
+  const reopened = useRef(false);
+  useEffect(() => {
+    if (reopened.current || initial?.sourceId == null) return;
+    reopened.current = true;
+    const file = media.find((f) => f.id.toLowerCase() === initial.sourceId!.toLowerCase());
+    const src = file === undefined ? undefined : (assets[file.id]?.url ?? file.thumbnailUrl);
+    if (file === undefined || src == null) return;
+    // Once the dialog has drawn: the load sets state when it answers.
+    const framed = { zoom: initial.zoom, x: initial.x, y: initial.y };
+    void Promise.resolve().then(() => show(src, file.kind === "video" ? "video" : "image", false, file.id, framed));
+  }, [assets, initial, media, show]);
 
   const showLocal = useCallback(
     (file: File | undefined) => {
@@ -290,7 +313,9 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: Mockup
     setBusy("insert");
     setProblem(null);
     const png = await makePng();
-    const done = png !== null && (await onInsert(png));
+    const kept = held(framing);
+    const setup: MockupSetup = { device: mockupId, sourceId, zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, kept.zoom)), x: kept.x, y: kept.y };
+    const done = png !== null && (await onInsert(png, setup));
     // On success the dialog closes (and unmounts): nothing more to set.
     if (done) return;
     setBusy(null);
@@ -335,7 +360,7 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: Mockup
             onClick={() => void insert()}
             className={cn(PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, "aria-disabled:cursor-not-allowed")}
           >
-            {busy === "insert" ? copy.inserting : copy.insert}
+            {initial === undefined ? (busy === "insert" ? copy.inserting : copy.insert) : busy === "insert" ? copy.saving : copy.save}
           </button>
         </>
       }
@@ -446,6 +471,7 @@ function OpenMockupDialog({ files, assets, fileName, onInsert, onClose }: Mockup
               onClick={() => {
                 loading.current++;
                 setShown(null);
+                setSourceId(null);
                 setFraming(START);
               }}
               className={cn(SECONDARY_ACTION, "h-8 px-3 text-[13px] disabled:opacity-50")}

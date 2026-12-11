@@ -1,10 +1,11 @@
+import { MOCKUP_DEVICES, type MockupDevice } from "@/modules/generation";
 import { cornersOf, homography, invert, matrix3d, project, radii, type Mat3, type MockupSpec, type Point } from "./geometry";
 import handPhone from "./hand-phone.json";
 import laptop from "./laptop.json";
 
-/** The mockups the generator offers, in the picker's order. */
-export const MOCKUP_IDS = ["hand-phone", "laptop"] as const;
-export type MockupId = (typeof MOCKUP_IDS)[number];
+/** The mockups the generator offers, in the picker's order: the devices an image's `mockup` setup names. */
+export const MOCKUP_IDS = MOCKUP_DEVICES;
+export type MockupId = MockupDevice;
 
 /** A mockup, ready to draw: its two layers (`scripts/mockups/build.mjs`) and the screen's mapping. */
 export interface Mockup {
