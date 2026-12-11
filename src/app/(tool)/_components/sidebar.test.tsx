@@ -101,9 +101,18 @@ describe("Sidebar", () => {
     expect(render({ showNewCaseStudy: true, showCaseStudies: true, toReviewCount: 0 })).not.toContain("da approvare");
   });
 
+  it("shows the count as a solid red circle with just the number (owner, 2026-12-11)", () => {
+    const html = render({ showNewCaseStudy: true, showCaseStudies: true, toReviewCount: 3 });
+    const badge = html.match(/<a [^>]*stato=in_review[^>]*>3<\/a>/)?.[0] ?? "";
+    expect(badge).toContain("rounded-full");
+    expect(badge).toContain("bg-danger");
+    expect(badge).not.toMatch(/\bborder\b|ring-|shadow-/);
+  });
+
   it("opens the Da approvare queue from the note, a link of its own beside Case (owner, 2026-10-28)", () => {
     const html = render({ showNewCaseStudy: true, showCaseStudies: true, toReviewCount: 2 });
-    expect(html).toMatch(/<a [^>]*href="\/case-studies\?stato=in_review"[^>]*>2 da approvare<\/a>/);
+    expect(html).toMatch(/<a [^>]*href="\/case-studies\?stato=in_review"[^>]*>2<\/a>/);
+    expect(html).toMatch(/<a [^>]*aria-label="2 da approvare"[^>]*href="\/case-studies\?stato=in_review"/);
     // Case itself still goes to the whole list, and no link sits inside another.
     const caseLink = html.match(/<a [^>]*title="Case history"[^>]*>.*?<\/a>/s)?.[0] ?? "";
     expect(caseLink).toContain('href="/case-studies"');
