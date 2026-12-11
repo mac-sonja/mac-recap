@@ -177,7 +177,7 @@ describe("the old titles back (migration 20261211190000)", () => {
       const hand = await insertRevision(handCase, "working", base, typed);
 
       // C: a draft whose generated pages already bound the title: nothing to put back.
-      const bound = buildTestDraft({ images: [IMAGE], assetIds: [IMAGE], form: { context: "Il contesto.", solution: "", results: [], testimonialQuote: "" }, newId: randomUUID });
+      const bound = buildTestDraft({ images: [IMAGE], assetIds: [IMAGE], form: { context: "Il contesto.", solution: "La soluzione.", results: [{ label: "visite", value: "+30%" }], testimonialQuote: "Bravi." }, newId: randomUUID });
       const boundCase = await insertCase("Senza titolo");
       const none = await insertRevision(boundCase, "working", bound, bound);
       await db.query(
