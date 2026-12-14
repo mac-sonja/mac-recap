@@ -11,6 +11,7 @@ const list = vi.fn<(scope: ListScope) => Promise<Result<ListedCaseStudy[]>>>();
 const listActivity = vi.fn<(scope: ListScope) => Promise<Result<CaseActivity[]>>>();
 
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT ${path}`);
   }),
@@ -84,6 +85,7 @@ describe("HomePage", () => {
     themeCookie.current = undefined;
     expect(html).toMatch(/<form[^>]*role="search"[^>]*action="\/case-studies"/);
     expect(html).toContain('name="q"');
+    expect(html).toContain('role="combobox"');
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Scuro"/);
   });
 

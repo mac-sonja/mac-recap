@@ -44,10 +44,25 @@ export const it = {
   home: {
     greeting: "Ciao, {name}",
     lead: "Ecco a che punto sono i racconti dei vostri progetti.",
-    /** The search at the top of the Dashboard: opens Case history filtered by the text. */
+    /**
+     * The search at the top of the Dashboard: a live list of the cases, clients and raccolte
+     * the person can open, each with its type. Enter without a pick opens Case history filtered.
+     */
     search: {
       label: "Cerca progetto o cliente",
       placeholder: "Cerca…",
+      /** Accessible name of the results list. */
+      results: "Risultati della ricerca",
+      /** `{query}` is the search text. */
+      noResults: "Nessun risultato per “{query}”.",
+      /** Announced after typing pauses: `{n}` matches. */
+      count: "{n} risultati",
+      /** The type shown after each result's title. */
+      types: {
+        case: "Case history",
+        client: "Cliente",
+        collection: "Raccolta",
+      },
     },
     stats: {
       label: "In sintesi",
