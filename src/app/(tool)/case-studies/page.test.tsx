@@ -85,7 +85,8 @@ describe("CaseStudiesPage", () => {
     const library = toggle.match(/<a ([^>]*aria-label="Galleria"[^>]*)>/)?.[1] ?? "";
     expect(table).toContain('href="/case-studies"');
     expect(table).toContain('aria-current="page"');
-    expect(library).toContain('href="/library"');
+    // Owner 2026-12-14: a view of this page, not another page.
+    expect(library).toContain('href="/case-studies?view=gallery"');
     expect(library).not.toContain("aria-current");
   });
 

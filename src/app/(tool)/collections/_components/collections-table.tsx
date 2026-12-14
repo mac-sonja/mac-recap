@@ -335,7 +335,7 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
                       </li>
                     ))}
                     {row.industries.map((key) => (
-                      <li key={key} className={cn(COVER_TAG, "bg-surface-control")}>
+                      <li key={key} className={COVER_TAG}>
                         {sectorLabel(key)}
                       </li>
                     ))}

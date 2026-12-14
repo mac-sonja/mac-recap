@@ -78,8 +78,9 @@ export function libraryHref(state: LibraryState): string {
   for (const line of state.businessLines ?? []) params.append("servizio", line);
   for (const industry of state.industries ?? []) params.append("settore", industry);
   if (state.page > 1) params.set("pagina", String(state.page));
+  // Owner 2026-12-14: the Galleria is a view of Case history, `?view=gallery`.
   const query = params.toString();
-  return query === "" ? "/library" : `/library?${query}`;
+  return query === "" ? "/case-studies?view=gallery" : `/case-studies?view=gallery&${query}`;
 }
 
 /**

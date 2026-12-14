@@ -85,7 +85,7 @@ export function LibraryCard({ id, name, clientName, year, cover, tags = [], stat
               {tags.map((tag) => (
                 <span
                   key={`${tag.industry ? "i" : "b"}:${tag.label}`}
-                  className={cn(COVER_TAG, tag.industry && "bg-surface-control")}
+                  className={COVER_TAG}
                 >
                   {tag.label}
                 </span>

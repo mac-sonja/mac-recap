@@ -10,6 +10,8 @@ import { kickAiJobs } from "@/server/ai-jobs";
 import { candidateOf } from "../collections/_lib/candidates";
 import { CaseStudiesTable } from "./_components/case-studies-table";
 import { editorTagFilter } from "../_lib/editor-tag-filter";
+import { LibraryGallery } from "../library/library-gallery";
+import type { SearchParams } from "../library/_lib/library-data";
 import { CaseViewsToggle } from "./_components/case-views-toggle";
 import { parseStatusFilter, type CaseStudyRow } from "./_components/filter-sort";
 
@@ -27,8 +29,10 @@ export const maxDuration = 300;
  */
 export default async function CaseStudiesPage({
   searchParams,
-}: { searchParams?: Promise<{ q?: string | string[]; stato?: string | string[]; approvata?: string | string[] }> } = {}) {
+}: { searchParams?: Promise<{ q?: string | string[]; stato?: string | string[]; approvata?: string | string[]; view?: string | string[] } & SearchParams> } = {}) {
   const params = await searchParams;
+  // Owner 2026-12-14: Tabella / Galleria change the view, not the page.
+  if (params?.view === "gallery") return LibraryGallery({ searchParams: Promise.resolve(params) });
   const q = params?.q;
   const initialStatus = parseStatusFilter(params?.stato);
   const justApproved = params?.approvata === "1";

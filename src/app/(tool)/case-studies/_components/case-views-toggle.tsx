@@ -4,7 +4,7 @@ import { it } from "@/shared/i18n/it";
 /** The two views of the cases, in order. */
 const VIEWS = [
   { key: "table", href: "/case-studies", label: it.caseViews.table },
-  { key: "library", href: "/library", label: it.caseViews.library },
+  { key: "library", href: "/case-studies?view=gallery", label: it.caseViews.library },
 ] as const;
 
 export type CaseViewKey = (typeof VIEWS)[number]["key"];
