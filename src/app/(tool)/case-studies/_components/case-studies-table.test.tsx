@@ -420,7 +420,7 @@ describe("CaseStudiesTable", () => {
     expect(screen.queryByRole("button", { name: /^Altre azioni/ })).toBeNull();
   });
 
-  it("offers per status only what can work: a Bozza Modifica, Duplica, Rinomina; a Da approvare Modifica, Rinomina; In elaborazione nothing", () => {
+  it("offers per status only what can work: Modifica, Duplica and Rinomina on a Bozza and a Da approvare; In elaborazione nothing", () => {
     const generating: CaseStudyRow = { ...rows[2], id: "dddddddd-0000-4000-8000-000000000004", name: "Gamma", status: "generating" };
     render(<CaseStudiesTable rows={[...rows, generating]} canCreate canEdit />);
     expect(rowButtons("Alfa")).toEqual([
@@ -428,7 +428,11 @@ describe("CaseStudiesTable", () => {
       fill(dict.caseStudies.duplicate.button, { name: "Alfa" }),
       fill(dict.caseStudies.rename.label, { name: "Alfa" }),
     ]);
-    expect(rowButtons("Émile")).toEqual([fill(dict.caseStudies.table.editLabel, { name: "Émile" }), fill(dict.caseStudies.rename.label, { name: "Émile" })]);
+    expect(rowButtons("Émile")).toEqual([
+      fill(dict.caseStudies.table.editLabel, { name: "Émile" }),
+      fill(dict.caseStudies.duplicate.button, { name: "Émile" }),
+      fill(dict.caseStudies.rename.label, { name: "Émile" }),
+    ]);
     expect(rowButtons("Gamma")).toEqual([]);
   });
 
@@ -787,6 +791,26 @@ describe("a Bozza with pages (owner, 2026-12-10)", () => {
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
     fireEvent.click(screen.getByText("Alfa").closest("tr")!.querySelectorAll("td")[2]!);
     expect(push).toHaveBeenCalledWith(`/case-studies/new?caseId=${DRAFT_ID}`);
+  });
+
+  it("duplicates a Da approvare as a Bozza, with the draft wording (owner 2026-12-14)", async () => {
+    duplicate.mockResolvedValue({ ok: true, value: { code: "BET-2025-02", name: "Copia di Émile" } });
+    const user = userEvent.setup();
+    render(<CaseStudiesTable rows={rows} canCreate />);
+    await user.click(duplicateButton("Émile"));
+    expect(screen.getByText(fill(dict.caseStudies.duplicate.draftDescription, { name: "Émile" }))).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: dict.caseStudies.duplicate.confirm }));
+    expect(duplicate).toHaveBeenCalledExactlyOnceWith({ caseId: "cccccccc-0000-4000-8000-000000000003" });
+  });
+
+  it("says a Da approvare row moved on when the copy is refused", async () => {
+    duplicate.mockResolvedValue({ ok: false, status: 409, error: { code: "CASE_NOT_DUPLICABLE", message: "x" } });
+    const user = userEvent.setup();
+    render(<CaseStudiesTable rows={rows} canCreate />);
+    await user.click(duplicateButton("Émile"));
+    await user.click(screen.getByRole("button", { name: dict.caseStudies.duplicate.confirm }));
+    expect((await screen.findByRole("alert")).textContent).toBe(dict.caseStudies.duplicate.notInReview);
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("duplicates a Bozza with the draft wording", async () => {

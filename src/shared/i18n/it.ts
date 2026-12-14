@@ -174,7 +174,7 @@ export const it = {
       button: "Duplica {name}",
       title: "Duplicare {name}?",
       description: "Creiamo «Copia di {name}», già approvata, con le stesse pagine e una copia dei file. L’originale non cambia.",
-      /** On a Bozza row (owner 2026-12-10). */
+      /** On a Bozza row (owner 2026-12-10), and a Da approvare one: its copy is a Bozza (owner 2026-12-14). */
       draftDescription: "Creiamo «Copia di {name}», in bozza, con le stesse pagine e una copia dei file. L’originale non cambia.",
       confirm: "Duplica",
       working: "Duplicazione…",
@@ -183,6 +183,8 @@ export const it = {
       done: "Copia creata: {name} ({code}).",
       notApproved: "Questa case non è più approvata: ricarichiamo la lista.",
       notDraft: "Questa case non è più una bozza: ricarichiamo la lista.",
+      /** On a Da approvare row (owner 2026-12-14): it went In elaborazione meanwhile. */
+      notInReview: "Questa case non è più da approvare: ricarichiamo la lista.",
       failed: "Non siamo riusciti a duplicare la case. Riprova.",
     },
     /**

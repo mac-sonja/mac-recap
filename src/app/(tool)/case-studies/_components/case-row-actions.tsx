@@ -29,7 +29,7 @@ export interface CaseRowActionsProps {
   editHref: string | null;
   /** `fill details`: **Rinomina** (a Bozza, Da approvare or Approvato). */
   canRename: boolean;
-  /** `create case`: **Duplica** (a Bozza or Approvato). */
+  /** `create case`: **Duplica** (a Bozza, Da approvare or Approvato). */
   canDuplicate: boolean;
   /** After **Duplica**: the copy's code and name, for the table's confirmation line. */
   onDuplicated: (copy: { code: string; name: string }) => void;
@@ -38,13 +38,13 @@ export interface CaseRowActionsProps {
 /**
  * A case row's buttons (owner 2026-12-14, laid out as Raccolte's): **Scarica** (an Approvato)
  * next to **Modifica**, then the **Duplica** and **Rinomina** icons, each opening its popup.
- * Each shows only where it can work: Duplica with `create case` on a Bozza or Approvato;
+ * Each shows only where it can work: Duplica with `create case` on anything but In elaborazione;
  * Rinomina with `fill details` on anything but In elaborazione. A missing icon keeps its place,
  * so the icons line up from row to row.
  */
 export function CaseRowActions({ caseId, name, status, editHref, canRename, canDuplicate, onDuplicated }: CaseRowActionsProps) {
   const [dialog, setDialog] = useState<"rename" | "duplicate" | null>(null);
-  const duplicable = canDuplicate && (status === "draft" || status === "approved");
+  const duplicable = canDuplicate && status !== "generating";
   const renamable = canRename && status !== "generating";
   const duplicateLabel = fill(it.caseStudies.duplicate.button, { name });
   const renameLabel = fill(it.caseStudies.rename.label, { name });
@@ -88,7 +88,7 @@ export function CaseRowActions({ caseId, name, status, editHref, canRename, canD
           onClose={() => setDialog(null)}
           caseId={caseId}
           name={name}
-          status={status === "draft" ? "draft" : "approved"}
+          status={status === "approved" ? "approved" : status === "in_review" ? "in_review" : "draft"}
           onDuplicated={onDuplicated}
         />
       )}
