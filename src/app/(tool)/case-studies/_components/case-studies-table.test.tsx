@@ -96,8 +96,21 @@ const rowButtons = (name: string) =>
   [...screen.getByText(name).closest("tr")!.querySelectorAll("td:last-child button[aria-label], td:last-child a[aria-label]")]
     .filter((b) => b.closest("dialog") === null)
     .map((b) => b.getAttribute("aria-label"));
-const renameButton = (name: string) => screen.getByRole("button", { name: fill(dict.caseStudies.rename.label, { name }) });
-const duplicateButton = (name: string) => screen.getByRole("button", { name: fill(dict.caseStudies.duplicate.button, { name }) });
+const menuLabel = (name: string) => fill(dict.rowMenu.label, { name });
+/** Opens a row's "⋯" menu and returns its items' labels. */
+async function menuOf(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole("button", { name: menuLabel(name) }));
+  return within(screen.getByRole("menu", { name: menuLabel(name) }))
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+}
+/** Opens a row's "⋯" menu and picks one of its items. */
+async function pick(user: ReturnType<typeof userEvent.setup>, name: string, item: string) {
+  await user.click(screen.getByRole("button", { name: menuLabel(name) }));
+  await user.click(within(screen.getByRole("menu", { name: menuLabel(name) })).getByRole("menuitem", { name: item }));
+}
+const RENAME = dict.caseStudies.rename.button;
+const DUPLICATE = dict.caseStudies.duplicate.confirm;
 
 /** Sets the search text under fake timers; the debounce has not elapsed yet. */
 function setSearch(text: string) {
@@ -409,44 +422,36 @@ describe("CaseStudiesTable", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("lays out an approved row as Raccolte's: Scarica next to Modifica, then the Duplica and Rinomina icons (owner 2026-12-14)", () => {
+  it("lays out an approved row: Scarica next to Modifica, then the ⋯ menu with Rinomina and Duplica (owner 2026-12-14)", async () => {
+    const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    expect(rowButtons("Zeta")).toEqual([
-      fill(dict.download.caseLabel, { name: "Zeta" }),
-      fill(dict.caseStudies.table.editLabel, { name: "Zeta" }),
-      fill(dict.caseStudies.duplicate.button, { name: "Zeta" }),
-      fill(dict.caseStudies.rename.label, { name: "Zeta" }),
-    ]);
-    expect(screen.queryByRole("button", { name: /^Altre azioni/ })).toBeNull();
+    expect(rowButtons("Zeta")).toEqual([fill(dict.download.caseLabel, { name: "Zeta" }), fill(dict.caseStudies.table.editLabel, { name: "Zeta" }), menuLabel("Zeta")]);
+    expect(await menuOf(user, "Zeta")).toEqual([RENAME, DUPLICATE]);
   });
 
-  it("offers per status only what can work: Modifica, Duplica and Rinomina on a Bozza and a Da approvare; In elaborazione nothing", () => {
+  it("offers per status only what can work: Rinomina and Duplica on a Bozza and a Da approvare; In elaborazione no menu", async () => {
+    const user = userEvent.setup();
     const generating: CaseStudyRow = { ...rows[2], id: "dddddddd-0000-4000-8000-000000000004", name: "Gamma", status: "generating" };
     render(<CaseStudiesTable rows={[...rows, generating]} canCreate canEdit />);
-    expect(rowButtons("Alfa")).toEqual([
-      fill(dict.caseStudies.table.editLabel, { name: "Alfa" }),
-      fill(dict.caseStudies.duplicate.button, { name: "Alfa" }),
-      fill(dict.caseStudies.rename.label, { name: "Alfa" }),
-    ]);
-    expect(rowButtons("Émile")).toEqual([
-      fill(dict.caseStudies.table.editLabel, { name: "Émile" }),
-      fill(dict.caseStudies.duplicate.button, { name: "Émile" }),
-      fill(dict.caseStudies.rename.label, { name: "Émile" }),
-    ]);
+    expect(rowButtons("Alfa")).toEqual([fill(dict.caseStudies.table.editLabel, { name: "Alfa" }), menuLabel("Alfa")]);
+    expect(await menuOf(user, "Alfa")).toEqual([RENAME, DUPLICATE]);
+    await user.keyboard("{Escape}");
+    expect(await menuOf(user, "Émile")).toEqual([RENAME, DUPLICATE]);
+    await user.keyboard("{Escape}");
     expect(rowButtons("Gamma")).toEqual([]);
   });
 
-  it("offers only Scarica without create case or edit", () => {
+  it("offers only Scarica without create case or edit, and no menu", () => {
     render(<CaseStudiesTable rows={rows} canCreate={false} />);
     expect(rowButtons("Zeta")).toEqual([fill(dict.download.caseLabel, { name: "Zeta" })]);
     expect(rowButtons("Alfa")).toEqual([]);
   });
 
-  it("duplicates from the Duplica icon in a popup, without opening the row; then reloads and says so", async () => {
+  it("duplicates from the menu's Duplica in a popup, without opening the row; then reloads and says so", async () => {
     duplicate.mockResolvedValue({ ok: true, value: { code: "ZET-2026-02", name: "Copia di Zeta" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(duplicateButton("Zeta"));
+    await pick(user, "Zeta", DUPLICATE);
     expect(push).not.toHaveBeenCalled();
     expect(duplicate).not.toHaveBeenCalled();
     // Only the open dialog's confirm is visible; the draft row's closed dialog has its own.
@@ -460,7 +465,7 @@ describe("CaseStudiesTable", () => {
     rename.mockResolvedValue({ ok: true, value: { name: "Zeta nuova" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    await user.click(renameButton("Zeta"));
+    await pick(user, "Zeta", RENAME);
     const dialog = screen.getByRole("dialog", { name: dict.caseStudies.rename.title });
     const field = within(dialog).getByRole("textbox", { name: dict.caseStudies.rename.field }) as HTMLInputElement;
     expect(field.value).toBe("Zeta");
@@ -479,7 +484,7 @@ describe("CaseStudiesTable", () => {
     rename.mockResolvedValue({ ok: false, status: 500, error: { code: "CASE_STUDY_WRITE_FAILED", message: "x" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    await user.click(renameButton("Alfa"));
+    await pick(user, "Alfa", RENAME);
     const dialog = screen.getByRole("dialog", { name: dict.caseStudies.rename.title });
     await user.type(within(dialog).getByRole("textbox"), "x{Enter}");
     expect(within(dialog).getByRole("alert").textContent).toBe(dict.caseStudies.rename.failed);
@@ -590,10 +595,10 @@ describe("CaseStudiesTable", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("does not open the row from a click on its Rinomina icon", async () => {
+  it("does not open the row from a click on its ⋯ menu or an item", async () => {
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    await user.click(renameButton("Zeta"));
+    await pick(user, "Zeta", RENAME);
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -797,7 +802,7 @@ describe("a Bozza with pages (owner, 2026-12-10)", () => {
     duplicate.mockResolvedValue({ ok: true, value: { code: "BET-2025-02", name: "Copia di Émile" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(duplicateButton("Émile"));
+    await pick(user, "Émile", DUPLICATE);
     expect(screen.getByText(fill(dict.caseStudies.duplicate.draftDescription, { name: "Émile" }))).toBeTruthy();
     await user.click(screen.getByRole("button", { name: dict.caseStudies.duplicate.confirm }));
     expect(duplicate).toHaveBeenCalledExactlyOnceWith({ caseId: "cccccccc-0000-4000-8000-000000000003" });
@@ -807,7 +812,7 @@ describe("a Bozza with pages (owner, 2026-12-10)", () => {
     duplicate.mockResolvedValue({ ok: false, status: 409, error: { code: "CASE_NOT_DUPLICABLE", message: "x" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(duplicateButton("Émile"));
+    await pick(user, "Émile", DUPLICATE);
     await user.click(screen.getByRole("button", { name: dict.caseStudies.duplicate.confirm }));
     expect((await screen.findByRole("alert")).textContent).toBe(dict.caseStudies.duplicate.notInReview);
     expect(refresh).toHaveBeenCalled();
@@ -816,7 +821,7 @@ describe("a Bozza with pages (owner, 2026-12-10)", () => {
   it("duplicates a Bozza with the draft wording", async () => {
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(duplicateButton("Alfa"));
+    await pick(user, "Alfa", DUPLICATE);
     expect(screen.getByText(fill(dict.caseStudies.duplicate.draftDescription, { name: "Alfa" }))).toBeTruthy();
   });
 });

@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Copy, Layers, Pencil, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Layers, PencilLine, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { DANGER_ACTION, PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
+import { RowMenu } from "@/app/_components/row-menu";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { collectionHref } from "@/app/_lib/routes";
 import { isTextField, SEARCH_DEBOUNCE_MS } from "@/app/(tool)/case-studies/_components/case-studies-table";
@@ -184,7 +185,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
   }
 
   function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
-    // Links and buttons (the name, Rinomina, Elimina) act on their own; modifier or non-primary
+    // Links and buttons (the name, the "⋯" menu) act on their own; modifier or non-primary
     // clicks and text selection do not navigate.
     if ((event.target as Element).closest("a, button, dialog")) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -254,12 +255,11 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
             <caption className="sr-only">{copy.table.caption}</caption>
             <thead className="border-b border-border">
               <tr>
-                {COLUMNS.filter(({ key }) => key !== "updated").map(sortHeader)}
-                {/* Duplica, Rinomina and Elimina: the buttons speak for themselves, so the header stays empty (as on Case history). */}
+                {COLUMNS.map(sortHeader)}
+                {/* The "⋯" menu (Rinomina, Duplica, Elimina), last as on Case history: no header text. */}
                 <th scope="col" className={TH}>
                   <span className="sr-only">{copy.table.columns.actions}</span>
                 </th>
-                {COLUMNS.filter(({ key }) => key === "updated").map(sortHeader)}
               </tr>
             </thead>
             <tbody>
@@ -293,39 +293,22 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">{fill(copy.caseCount, { n: row.caseCount })}</td>
                     <td className="px-4 py-3.5 text-foreground">{row.createdBy ?? copy.unknownCreator}</td>
-                    <td className="px-4 py-2">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          aria-label={fill(copy.duplicate.label, { name: row.name })}
-                          title={copy.duplicate.button}
-                          onClick={() => setDuplicating(row)}
-                          className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-foreground active:scale-[0.97]"
-                        >
-                          <Copy aria-hidden="true" className="size-4" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={fill(copy.rename.label, { name: row.name })}
-                          title={copy.rename.button}
-                          onClick={() => setRenamingId(row.id)}
-                          className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-foreground active:scale-[0.97]"
-                        >
-                          <Pencil aria-hidden="true" className="size-4" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={fill(copy.delete.label, { name: row.name })}
-                          title={copy.delete.button}
-                          onClick={() => setDeleting(row)}
-                          className="inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-danger active:scale-[0.97]"
-                        >
-                          <Trash2 aria-hidden="true" className="size-4" />
-                        </button>
-                      </div>
-                    </td>
+
                     <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">
                       <time dateTime={row.updatedAt}>{row.updatedLabel}</time>
+                    </td>
+                    <td className="w-0 px-4 py-2">
+                      {/* Owner 2026-12-14: the same "⋯" menu as a case history row. */}
+                      <div className="flex items-center justify-end gap-1.5">
+                        <RowMenu
+                          label={fill(it.rowMenu.label, { name: row.name })}
+                          items={[
+                            { key: "rename", label: copy.rename.button, icon: PencilLine, onSelect: () => setRenamingId(row.id) },
+                            { key: "duplicate", label: copy.duplicate.button, icon: Copy, onSelect: () => setDuplicating(row) },
+                            { key: "delete", label: copy.delete.button, icon: Trash2, onSelect: () => setDeleting(row), danger: true },
+                          ]}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );

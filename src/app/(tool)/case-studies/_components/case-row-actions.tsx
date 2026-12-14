@@ -8,6 +8,7 @@ import { PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_co
 import { Dialog } from "@/app/_components/dialog";
 import { DownloadButton } from "@/app/_components/download-button";
 import { FIELD, FIELD_LABEL } from "@/app/_components/field-styles";
+import { RowMenu, type RowMenuItem } from "@/app/_components/row-menu";
 import { renameCase } from "@/app/(wizard)/case-studies/[caseId]/configurator/actions";
 import type { CaseStatus } from "@/shared/case-status";
 import { fill, it } from "@/shared/i18n/it";
@@ -17,9 +18,6 @@ import { DuplicateCaseDialog } from "./duplicate-case-dialog";
 
 /** The longest name the rename takes, in characters once trimmed (as `CASE_NAME_MAX` on the server). */
 const NAME_MAX = 120;
-
-/** A row's icon button, as Raccolte's (owner 2026-12-14). */
-const ICON = "inline-flex size-8 items-center justify-center rounded-md text-foreground-muted transition-[background-color,color,transform] duration-150 ease-out hover:bg-surface-hover hover:text-foreground active:scale-[0.97]";
 
 export interface CaseRowActionsProps {
   caseId: string;
@@ -36,18 +34,18 @@ export interface CaseRowActionsProps {
 }
 
 /**
- * A case row's buttons (owner 2026-12-14, laid out as Raccolte's): **Scarica** (an Approvato)
- * next to **Modifica**, then the **Duplica** and **Rinomina** icons, each opening its popup.
- * Each shows only where it can work: Duplica with `create case` on anything but In elaborazione;
- * Rinomina with `fill details` on anything but In elaborazione. A missing icon keeps its place,
- * so the icons line up from row to row.
+ * A case row's buttons (owner 2026-12-14): **Scarica** (an Approvato) next to **Modifica**, then
+ * the "⋯" menu (`RowMenu`, as in Raccolte) with **Rinomina** and **Duplica**, each opening its
+ * popup. Each shows only where it can work: both with their permission on anything but In
+ * elaborazione. Without a menu its place stays empty, so the "⋯" buttons line up.
  */
 export function CaseRowActions({ caseId, name, status, editHref, canRename, canDuplicate, onDuplicated }: CaseRowActionsProps) {
   const [dialog, setDialog] = useState<"rename" | "duplicate" | null>(null);
   const duplicable = canDuplicate && status !== "generating";
   const renamable = canRename && status !== "generating";
-  const duplicateLabel = fill(it.caseStudies.duplicate.button, { name });
-  const renameLabel = fill(it.caseStudies.rename.label, { name });
+  const items: RowMenuItem[] = [];
+  if (renamable) items.push({ key: "rename", label: it.caseStudies.rename.button, icon: PencilLine, onSelect: () => setDialog("rename") });
+  if (duplicable) items.push({ key: "duplicate", label: it.caseStudies.duplicate.confirm, icon: Copy, onSelect: () => setDialog("duplicate") });
 
   return (
     <div className="flex items-center justify-end gap-1.5">
@@ -66,20 +64,7 @@ export function CaseRowActions({ caseId, name, status, editHref, canRename, canD
           {it.caseStudies.table.edit}
         </Link>
       )}
-      {duplicable ? (
-        <button type="button" aria-label={duplicateLabel} title={it.caseStudies.duplicate.confirm} onClick={() => setDialog("duplicate")} className={ICON}>
-          <Copy aria-hidden="true" className="size-4" />
-        </button>
-      ) : (
-        <span aria-hidden="true" className="size-8" />
-      )}
-      {renamable ? (
-        <button type="button" aria-label={renameLabel} title={it.caseStudies.rename.button} onClick={() => setDialog("rename")} className={ICON}>
-          <PencilLine aria-hidden="true" className="size-4" />
-        </button>
-      ) : (
-        <span aria-hidden="true" className="size-8" />
-      )}
+      {items.length > 0 ? <RowMenu label={fill(it.rowMenu.label, { name })} items={items} /> : <span aria-hidden="true" className="size-8 shrink-0" />}
       {/* Mounted while open: each opening starts from the current name. */}
       {dialog === "rename" && <RenameCaseDialog caseId={caseId} name={name} onClose={() => setDialog(null)} />}
       {duplicable && (
