@@ -91,13 +91,13 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A status filter segment by its label; its accessible name also carries the count ("Tutte 3"). */
 const segment = (label: string) => screen.getByRole("radio", { name: new RegExp(`^${escape(label)} \\d+$`) });
 
-const MENU = dict.caseStudies.table.menu;
-/** Opens a row's "⋯" menu (owner 2026-12-14) and returns it. */
-async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(screen.getByRole("button", { name: fill(MENU.label, { name }) }));
-  return screen.getByRole("menu", { name: fill(MENU.label, { name }) });
-}
-const menuItems = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((item) => item.textContent);
+/** A row's buttons by accessible name, in order (owner 2026-12-14: as Raccolte's). */
+const rowButtons = (name: string) =>
+  [...screen.getByText(name).closest("tr")!.querySelectorAll("td:last-child button[aria-label], td:last-child a[aria-label]")]
+    .filter((b) => b.closest("dialog") === null)
+    .map((b) => b.getAttribute("aria-label"));
+const renameButton = (name: string) => screen.getByRole("button", { name: fill(dict.caseStudies.rename.label, { name }) });
+const duplicateButton = (name: string) => screen.getByRole("button", { name: fill(dict.caseStudies.duplicate.button, { name }) });
 
 /** Sets the search text under fake timers; the debounce has not elapsed yet. */
 function setSearch(text: string) {
@@ -106,34 +106,30 @@ function setSearch(text: string) {
 }
 
 describe("CaseStudiesTable", () => {
-  it("shows every column but Aggiornata, the rows newest Updated first (owner 2026-12-14)", () => {
+  it("shows Stato first, then Name, Client and Year, with no ID or Aggiornata column, the rows newest Updated first (owner 2026-12-14)", () => {
     render(<CaseStudiesTable rows={rows} canCreate />);
     const table = screen.getByRole("table", { name: dict.caseStudies.table.caption });
     expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
-      COLUMNS.id,
+      COLUMNS.status,
       COLUMNS.name,
       COLUMNS.client,
       COLUMNS.year,
-      COLUMNS.status,
-      COLUMNS.actions, // screen readers only: Modifica and the "⋯" menu show no header (no Link column, owner 2026-11-30)
+      COLUMNS.actions, // screen readers only: the buttons show no header (no Link column, owner 2026-11-30)
     ]);
     expect(names()).toEqual(["Alfa", "Émile", "Zeta"]);
     expect(screen.getAllByRole("columnheader").some((th) => th.hasAttribute("aria-sort"))).toBe(false);
 
     const first = within(table).getAllByRole("row")[1];
     const cells = first.querySelectorAll("td");
-    // The ID column shows the code, never the uuid (which stays in keys and hrefs).
-    expect(cells[0].textContent).toBe(DRAFT_CODE);
-    expect(cells[0].className).toContain("font-mono");
+    // Neither the code nor the uuid shows (the uuid stays in keys and hrefs).
+    expect(table.textContent).not.toContain(DRAFT_CODE);
     expect(table.textContent).not.toContain(DRAFT_ID);
     expect(first.getAttribute("data-case-id")).toBe(DRAFT_ID);
+    expect(cells[0].textContent).toBe(dict.status.draft);
+    expect(cells[1].textContent).toBe("Alfa");
     expect(cells[2].textContent).toBe("Acme");
     expect(cells[3].textContent).toBe("2026");
-    expect(cells[4].textContent).toBe(dict.status.draft);
-    // Owner 2026-12-14: no Scarica pill and no Duplica icon in the row, only the "⋯" menu; no Aggiornata cell.
-    expect(cells[5].querySelector('[aria-label^="Scarica"]')).toBeNull();
-    expect(cells[5].querySelector(`[aria-label="${fill(MENU.label, { name: "Alfa" })}"]`)).not.toBeNull();
-    expect(cells).toHaveLength(6);
+    expect(cells).toHaveLength(5);
     expect(first.querySelector("time")).toBeNull();
     // Servizi is hidden (owner, 2026-11-10): no cell shows the business line.
     expect(table.textContent).not.toContain(dict.businessLines.social_media);
@@ -271,13 +267,23 @@ describe("CaseStudiesTable", () => {
     else expect(names()).toEqual(expected);
   });
 
-  it("sorts ID by code naturally: CIT-2024-9 before CIT-2024-10", async () => {
-    const user = userEvent.setup();
+  it("still finds a case by its code, though the ID column is hidden", () => {
     render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(within(header(COLUMNS.id)).getByRole("button"));
-    expect(names()).toEqual(["Alfa", "Émile", "Zeta"]);
-    await user.click(within(header(COLUMNS.id)).getByRole("button"));
-    expect(names()).toEqual(["Zeta", "Émile", "Alfa"]);
+    setSearch(DRAFT_CODE);
+    act(() => vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS));
+    expect(names()).toEqual(["Alfa"]);
+  });
+
+  it("cuts a name longer than 60 characters with … in the row only, the whole name in its tooltip and accessible name", () => {
+    const long = "Stessa famiglia, tre modi di entrare in una stanza. È da questa differenza che comincia un gruppo.";
+    render(<CaseStudiesTable rows={[{ ...rows[0], name: long }]} canCreate />);
+    const link = screen.getByRole("link", { name: long });
+    expect(link.textContent).toBe("Stessa famiglia, tre modi di entrare in una stanza. È da qu…");
+    expect([...link.textContent!]).toHaveLength(60);
+    expect(link.closest("td")!.getAttribute("title")).toBe(long);
+    cleanup();
+    render(<CaseStudiesTable rows={rows} canCreate />);
+    expect(screen.getByRole("link", { name: "Zeta" }).closest("td")!.hasAttribute("title")).toBe(false);
   });
 
   it("shows the no-results message with the query; clearing restores every row", () => {
@@ -380,14 +386,13 @@ describe("CaseStudiesTable", () => {
     fireEvent.click(cell, { shiftKey: true });
     expect(push).not.toHaveBeenCalled();
 
-    // Drag-selecting the code to copy it ends in a click on the row.
-    const idCell = within(table).getByText(DRAFT_CODE);
+    // Drag-selecting a client name to copy it ends in a click on the row.
     const range = document.createRange();
-    range.selectNodeContents(idCell);
+    range.selectNodeContents(cell);
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
-    expect(window.getSelection()?.toString()).toBe(DRAFT_CODE);
-    fireEvent.click(idCell);
+    expect(window.getSelection()?.toString()).toBe("Acme");
+    fireEvent.click(cell);
     expect(push).not.toHaveBeenCalled();
 
     window.getSelection()?.removeAllRanges();
@@ -404,21 +409,40 @@ describe("CaseStudiesTable", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("offers Rinomina, Duplica and Scarica in an approved row's ⋯ menu; Duplica with create case only, in a popup, then reloads and says so (owner 2026-12-14)", async () => {
+  it("lays out an approved row as Raccolte's: Scarica next to Modifica, then the Duplica and Rinomina icons (owner 2026-12-14)", () => {
+    render(<CaseStudiesTable rows={rows} canCreate canEdit />);
+    expect(rowButtons("Zeta")).toEqual([
+      fill(dict.download.caseLabel, { name: "Zeta" }),
+      fill(dict.caseStudies.table.editLabel, { name: "Zeta" }),
+      fill(dict.caseStudies.duplicate.button, { name: "Zeta" }),
+      fill(dict.caseStudies.rename.label, { name: "Zeta" }),
+    ]);
+    expect(screen.queryByRole("button", { name: /^Altre azioni/ })).toBeNull();
+  });
+
+  it("offers per status only what can work: a Bozza Modifica, Duplica, Rinomina; a Da approvare Modifica, Rinomina; In elaborazione nothing", () => {
+    const generating: CaseStudyRow = { ...rows[2], id: "dddddddd-0000-4000-8000-000000000004", name: "Gamma", status: "generating" };
+    render(<CaseStudiesTable rows={[...rows, generating]} canCreate canEdit />);
+    expect(rowButtons("Alfa")).toEqual([
+      fill(dict.caseStudies.table.editLabel, { name: "Alfa" }),
+      fill(dict.caseStudies.duplicate.button, { name: "Alfa" }),
+      fill(dict.caseStudies.rename.label, { name: "Alfa" }),
+    ]);
+    expect(rowButtons("Émile")).toEqual([fill(dict.caseStudies.table.editLabel, { name: "Émile" }), fill(dict.caseStudies.rename.label, { name: "Émile" })]);
+    expect(rowButtons("Gamma")).toEqual([]);
+  });
+
+  it("offers only Scarica without create case or edit", () => {
+    render(<CaseStudiesTable rows={rows} canCreate={false} />);
+    expect(rowButtons("Zeta")).toEqual([fill(dict.download.caseLabel, { name: "Zeta" })]);
+    expect(rowButtons("Alfa")).toEqual([]);
+  });
+
+  it("duplicates from the Duplica icon in a popup, without opening the row; then reloads and says so", async () => {
     duplicate.mockResolvedValue({ ok: true, value: { code: "ZET-2026-02", name: "Copia di Zeta" } });
     const user = userEvent.setup();
-    const { unmount } = render(<CaseStudiesTable rows={rows} canCreate={false} />);
-    // No create case, no edit: an approved row's menu has only Scarica.
-    expect(menuItems(await openMenu(user, "Zeta"))).toEqual([MENU.download]);
-    unmount();
-    render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    // No Duplica icon or Scarica pill in the row any more.
-    expect(screen.queryByRole("button", { name: /^Duplica / })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Scarica / })).toBeNull();
-    const menu = await openMenu(user, "Zeta");
-    expect(menuItems(menu)).toEqual([MENU.rename, MENU.duplicate, MENU.download]);
-    await user.click(within(menu).getByRole("menuitem", { name: MENU.duplicate }));
-    expect(screen.queryByRole("menu")).toBeNull();
+    render(<CaseStudiesTable rows={rows} canCreate />);
+    await user.click(duplicateButton("Zeta"));
     expect(push).not.toHaveBeenCalled();
     expect(duplicate).not.toHaveBeenCalled();
     // Only the open dialog's confirm is visible; the draft row's closed dialog has its own.
@@ -428,22 +452,11 @@ describe("CaseStudiesTable", () => {
     expect(await screen.findByText(fill(dict.caseStudies.duplicate.done, { name: "Copia di Zeta", code: "ZET-2026-02" }))).toBeTruthy();
   });
 
-  it("offers per status only what can work: a Bozza Rinomina and Duplica, a Da approvare Rinomina, In elaborazione no menu", async () => {
-    const user = userEvent.setup();
-    const generating: CaseStudyRow = { ...rows[2], id: "dddddddd-0000-4000-8000-000000000004", name: "Gamma", status: "generating" };
-    render(<CaseStudiesTable rows={[...rows, generating]} canCreate canEdit />);
-    expect(menuItems(await openMenu(user, "Alfa"))).toEqual([MENU.rename, MENU.duplicate]);
-    await user.keyboard("{Escape}");
-    expect(menuItems(await openMenu(user, "Émile"))).toEqual([MENU.rename]);
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("button", { name: fill(MENU.label, { name: "Gamma" }) })).toBeNull();
-  });
-
   it("renames a case from Rinomina in a popup, without opening the row; then reloads the list", async () => {
     rename.mockResolvedValue({ ok: true, value: { name: "Zeta nuova" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    await user.click(within(await openMenu(user, "Zeta")).getByRole("menuitem", { name: MENU.rename }));
+    await user.click(renameButton("Zeta"));
     const dialog = screen.getByRole("dialog", { name: dict.caseStudies.rename.title });
     const field = within(dialog).getByRole("textbox", { name: dict.caseStudies.rename.field }) as HTMLInputElement;
     expect(field.value).toBe("Zeta");
@@ -462,7 +475,7 @@ describe("CaseStudiesTable", () => {
     rename.mockResolvedValue({ ok: false, status: 500, error: { code: "CASE_STUDY_WRITE_FAILED", message: "x" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    await user.click(within(await openMenu(user, "Alfa")).getByRole("menuitem", { name: MENU.rename }));
+    await user.click(renameButton("Alfa"));
     const dialog = screen.getByRole("dialog", { name: dict.caseStudies.rename.title });
     await user.type(within(dialog).getByRole("textbox"), "x{Enter}");
     expect(within(dialog).getByRole("alert").textContent).toBe(dict.caseStudies.rename.failed);
@@ -473,12 +486,12 @@ describe("CaseStudiesTable", () => {
     expect(screen.queryByRole("link", { name: /in un’altra scheda/ })).toBeNull();
   });
 
-  it("offers Scarica in approved rows' menus only; the picker lists Presentazione (ticked), then Carosello 1080×1080, with Video under In arrivo", async () => {
+  it("offers Scarica on approved rows only; the picker lists Presentazione (ticked), then Carosello 1080×1080, with Video under In arrivo", async () => {
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    expect(menuItems(await openMenu(user, "Alfa"))).not.toContain(MENU.download);
-    await user.keyboard("{Escape}");
-    await user.click(within(await openMenu(user, "Zeta")).getByRole("menuitem", { name: MENU.download }));
+    const buttons = screen.getAllByRole("button", { name: /^Scarica / });
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([fill(dict.download.caseLabel, { name: "Zeta" })]);
+    await user.click(buttons[0]!);
     const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
     const boxes = within(dialog).getAllByRole("checkbox", { hidden: true }) as HTMLInputElement[];
     const enabled = boxes.filter((r) => !r.disabled);
@@ -497,7 +510,7 @@ describe("CaseStudiesTable", () => {
     requestCaseExport.mockResolvedValue({ ok: false, status: 400, error: { code: "FORMAT_NOT_IN_REVISION", message: "x" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(within(await openMenu(user, "Zeta")).getByRole("menuitem", { name: MENU.download }));
+    await user.click(screen.getByRole("button", { name: fill(dict.download.caseLabel, { name: "Zeta" }) }));
     const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
     await user.click(within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.presentazione_16_9.name), hidden: true }));
     await user.click(within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.carosello_1_1.name), hidden: true }));
@@ -510,7 +523,7 @@ describe("CaseStudiesTable", () => {
     requestCaseExport.mockResolvedValue({ ok: false, status: 409, error: { code: "NOT_APPROVED", message: "x" } });
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(within(await openMenu(user, "Zeta")).getByRole("menuitem", { name: MENU.download }));
+    await user.click(screen.getByRole("button", { name: fill(dict.download.caseLabel, { name: "Zeta" }) }));
     const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
     const presentazione = within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.presentazione_16_9.name), hidden: true });
     const scarica = within(dialog).getByRole("button", { name: dict.download.action, hidden: true });
@@ -560,7 +573,7 @@ describe("CaseStudiesTable", () => {
     expect(push).toHaveBeenCalledWith("/case-studies/aaaaaaaa-0000-4000-8000-000000000001");
   });
 
-  it("shows Modifica on Bozza, Da approvare and Approvato rows with `edit`, left of the ⋯ menu; it opens the configurator, not the row", () => {
+  it("shows Modifica on Bozza, Da approvare and Approvato rows with `edit`; it opens the configurator, not the row", () => {
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
     expect(screen.getAllByRole("link", { name: /^Modifica / }).map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
       [fill(dict.caseStudies.table.editLabel, { name: "Alfa" }), `/case-studies/new?caseId=${DRAFT_ID}`],
@@ -569,15 +582,14 @@ describe("CaseStudiesTable", () => {
     ]);
     const edit = screen.getByRole("link", { name: fill(dict.caseStudies.table.editLabel, { name: "Zeta" }) });
     expect(edit.textContent).toBe(dict.caseStudies.table.edit);
-    expect(edit.nextElementSibling?.getAttribute("aria-label")).toBe(fill(MENU.label, { name: "Zeta" }));
     fireEvent.click(edit);
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("does not open the row from a click on its ⋯ menu", async () => {
+  it("does not open the row from a click on its Rinomina icon", async () => {
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    await openMenu(user, "Zeta");
+    await user.click(renameButton("Zeta"));
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -780,7 +792,7 @@ describe("a Bozza with pages (owner, 2026-12-10)", () => {
   it("duplicates a Bozza with the draft wording", async () => {
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(within(await openMenu(user, "Alfa")).getByRole("menuitem", { name: MENU.duplicate }));
+    await user.click(duplicateButton("Alfa"));
     expect(screen.getByText(fill(dict.caseStudies.duplicate.draftDescription, { name: "Alfa" }))).toBeTruthy();
   });
 });
