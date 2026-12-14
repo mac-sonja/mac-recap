@@ -303,7 +303,6 @@ export function CollectionView({
   const pageInfo = useMemo(() => new Map(segments.flatMap((s) => s.entries.map((e) => [e.page.pageKey, { segment: s, entry: e }] as const))), [segments]);
   const pages = useMemo<Page[]>(() => segments.flatMap((s) => s.pages), [segments]);
   const caseCount = groups.reduce((n, g) => n + g.cases.length, 0);
-  const sectorLabel = (key: string) => tagOptions.sectors.find((s) => s.key === key)?.label ?? key;
 
   /** Whether anything waits for **Salva** (a text being typed in counts). */
   const hasUnsaved = useCallback(() => drafts.current.length > 0 || session.current?.typed != null, []);
@@ -850,18 +849,6 @@ export function CollectionView({
             </button>
           </div>
           <div className="flex min-w-0 items-center justify-end gap-2">
-            <ul aria-label={it.collection.tags.label} className="flex min-w-0 flex-wrap justify-end gap-1 overflow-hidden" style={{ maxHeight: "1.75rem" }}>
-              {tags.businessLines.map((line) => (
-                <li key={line} className="inline-flex items-center rounded-full bg-surface-control px-2 py-0.5 font-label text-xs text-foreground">
-                  {it.businessLines[line]}
-                </li>
-              ))}
-              {tags.industries.map((key) => (
-                <li key={key} className="inline-flex items-center rounded-full bg-surface-selected px-2 py-0.5 font-label text-xs text-foreground">
-                  {sectorLabel(key)}
-                </li>
-              ))}
-            </ul>
             <button type="button" onClick={() => setTagging(true)} className={cn(SECONDARY_ACTION, "h-8 shrink-0 px-3")}>
               <Tag aria-hidden="true" className="size-3.5" />
               {it.collection.tags.edit}
