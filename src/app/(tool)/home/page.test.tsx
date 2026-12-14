@@ -91,7 +91,7 @@ describe("HomePage", () => {
     ]);
   });
 
-  it("links drafts back to the wizard and cases to approve to the configurator", async () => {
+  it("links drafts back to the wizard and cases to approve to their detail page (owner 2026-12-14)", async () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     const draft = caseStudy({ status: "draft" });
     const waiting = caseStudy({ status: "in_review" });
@@ -99,7 +99,7 @@ describe("HomePage", () => {
     const html = await renderPage();
     expect(html).toContain(`href="/case-studies/new?caseId=${draft.id}"`);
     expect(html.match(/href="\/case-studies\/new\?caseId=/g)).toHaveLength(1); // in A metà strada
-    expect(html.match(new RegExp(`href="/case-studies/${waiting.id}/configurator"`, "g"))).toHaveLength(1); // in Da approvare
+    expect(html.match(new RegExp(`href="/case-studies/${waiting.id}"`, "g"))).toHaveLength(1); // in Da approvare
   });
 
   it("lists Da approvare longest waiting first, not by last update", async () => {

@@ -10,6 +10,7 @@ import { err, ok, type Result } from "@/shared/result";
 const requireSurface = vi.fn<(action: string, resource?: unknown) => Promise<ShellActor | null>>();
 const get = vi.fn<(id: unknown) => Promise<Result<CaseStudy>>>();
 const getLiveRevision = vi.fn<(subject: unknown) => Promise<Result<CaseStudyRevision | null>>>();
+const getEditableRevision = vi.fn<(subject: unknown) => Promise<Result<CaseStudyRevision | null>>>();
 const getClientInfoForCase = vi.fn<(id: unknown) => Promise<Result<CaseClientInfo>>>();
 const getClient = vi.fn<(id: unknown) => Promise<Result<ClientDetail>>>();
 const listCaseActivity = vi.fn<(id: unknown) => Promise<Result<CaseActivity[]>>>();
@@ -46,6 +47,7 @@ vi.mock("@/app/_lib/surface", () => ({ requireSurface: (action: string, resource
 vi.mock("@/modules/case-study", () => ({
   get: (id: unknown) => get(id),
   getLiveRevision: (subject: unknown) => getLiveRevision(subject),
+  getEditableRevision: (subject: unknown) => getEditableRevision(subject),
   getClientInfoForCase: (id: unknown) => getClientInfoForCase(id),
   getClient: (id: unknown) => getClient(id),
   listCaseActivity: (id: unknown) => listCaseActivity(id),
@@ -166,13 +168,14 @@ const link = (url: string): Result<RenditionLink> => ok({ url, width: 100, heigh
 const render = async (caseId = ID) => renderToStaticMarkup(await CaseViewPage({ params: Promise.resolve({ caseId }) }));
 
 beforeEach(() => {
-  for (const fn of [requireSurface, get, getLiveRevision, getClientInfoForCase, getClient, getDetailsForm, listAssets, getRendition, listCaseActivity, getClientRendition, listClientMaterial, caseViewProps]) fn.mockReset();
+  for (const fn of [requireSurface, get, getLiveRevision, getEditableRevision, getClientInfoForCase, getClient, getDetailsForm, listAssets, getRendition, listCaseActivity, getClientRendition, listClientMaterial, caseViewProps]) fn.mockReset();
   listClientMaterial.mockResolvedValue(ok([]));
   getClientRendition.mockResolvedValue(err({ code: "RENDITION_NOT_READY", message: "Not ready." }));
   listCaseActivity.mockResolvedValue(ok([]));
   requireSurface.mockResolvedValue(shell);
   get.mockResolvedValue(ok(approved));
   getLiveRevision.mockResolvedValue(ok(revision));
+  getEditableRevision.mockResolvedValue(ok(revision));
   getClientInfoForCase.mockResolvedValue(ok(info));
   getClient.mockResolvedValue(ok({ id: CLIENT_ID, name: "Lumen Srl", code: "LUM", industry: "illuminazione", description: "", logoId: null, brief: info.brief, logoUrl: "https://cdn.test/logo.png" }));
   getDetailsForm.mockResolvedValue(ok(form));
@@ -364,15 +367,29 @@ describe("CaseViewPage", () => {
     expect(html).not.toContain("/configurator");
   });
 
-  it("sends a Bozza to the wizard", async () => {
-    get.mockResolvedValue(ok({ ...approved, status: "draft" }));
+  it("sends a Bozza without pages to the wizard", async () => {
+    get.mockResolvedValue(ok({ ...approved, status: "draft", headRevisionId: null }));
     await expect(render()).rejects.toThrow(`REDIRECT /case-studies/new?caseId=${ID}`);
     expect(getLiveRevision).not.toHaveBeenCalled();
+    expect(getEditableRevision).not.toHaveBeenCalled();
   });
 
-  it("sends a Da approvare to the configurator with `edit`, else to Case studies", async () => {
+  it("shows a Bozza with pages and a Da approvare from their working head, without Scarica or Elimina (owner 2026-12-14)", async () => {
+    for (const status of ["draft", "in_review"] as const) {
+      getEditableRevision.mockClear();
+      get.mockResolvedValue(ok({ ...approved, status }));
+      const html = await render();
+      expect(getEditableRevision).toHaveBeenCalledWith({ kind: "case", id: ID });
+      expect(getLiveRevision).not.toHaveBeenCalled();
+      expect(html).toContain(`data-status="${status}"`);
+      expect(html).not.toContain("Scarica");
+      expect(html).toContain(`/case-studies/${ID}/configurator`);
+      expect(caseViewProps.mock.calls.at(-1)![0]).toMatchObject({ deleteCaseId: null, exportCaseId: null, trial: false });
+    }
+  });
+
+  it("sends a Da approvare to Case studies for a role that may not view it", async () => {
     get.mockResolvedValue(ok({ ...approved, status: "in_review" }));
-    await expect(render()).rejects.toThrow(`REDIRECT /case-studies/${ID}/configurator`);
     requireSurface.mockResolvedValue(shellFor("account_sales_social"));
     await expect(render()).rejects.toThrow(/^REDIRECT \/case-studies$/);
     expect(getLiveRevision).not.toHaveBeenCalled();

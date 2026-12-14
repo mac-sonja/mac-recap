@@ -16,7 +16,7 @@ import { CaseViewer } from "./case-viewer";
 import { DeleteCaseButton } from "./delete-case-button";
 
 export interface CaseViewProps {
-  /** Name, code and status (always Approvato here). */
+  /** Name, code and status (Bozza with pages, Da approvare or Approvato; owner 2026-12-14). */
   header: Required<ConfiguratorHeader>;
   back: { href: string; label: string };
   /** The live revision's template ref (`mac-case@1`). */
@@ -147,15 +147,18 @@ export function CaseView({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <DownloadButton
-            label={fill(it.download.caseLabel, { name: header.name })}
-            title={fill(it.download.caseTitle, { name: header.name })}
-            description={it.download.caseDescription}
-            failedMessage={fill(it.download.failedCase, { name: header.name })}
-            currentFormat={formatId}
-            size="action"
-            {...(exportCaseId ? caseDownload(exportCaseId) : {})}
-          />
+          {/* Only an approved case has something to download. */}
+          {header.status === "approved" && (
+            <DownloadButton
+              label={fill(it.download.caseLabel, { name: header.name })}
+              title={fill(it.download.caseTitle, { name: header.name })}
+              description={it.download.caseDescription}
+              failedMessage={fill(it.download.failedCase, { name: header.name })}
+              currentFormat={formatId}
+              size="action"
+              {...(exportCaseId ? caseDownload(exportCaseId) : {})}
+            />
+          )}
           {editHref !== null && (
             <Link href={editHref} className={PRIMARY_ACTION}>
               <Pencil aria-hidden="true" className="size-4" />

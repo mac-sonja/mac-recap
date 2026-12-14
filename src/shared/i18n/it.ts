@@ -96,7 +96,7 @@ export const it = {
         status: "Stato",
         businessLine: "Servizi",
         updated: "Aggiornata",
-        /** Read by screen readers only: the column of Duplica, Scarica and Modifica. */
+        /** Read by screen readers only: the column of Modifica and the "⋯" menu. */
         actions: "Azioni",
         /** Read by screen readers only: the tick boxes for a new collection. */
         select: "Seleziona",
@@ -107,6 +107,26 @@ export const it = {
       editLabel: "Modifica {name}",
       /** Said politely when a click lands on an In elaborazione row, which has nowhere to go. */
       stillGenerating: "Ancora in elaborazione",
+      /** A row's "⋯" menu (owner 2026-12-14), last in the row; `{name}` is the case name. */
+      menu: {
+        label: "Altre azioni per {name}",
+        rename: "Rinomina",
+        duplicate: "Duplica",
+        download: "Scarica",
+      },
+    },
+    /** **Rinomina** from a row's "⋯" menu (owner 2026-12-14): the case's name, in a popup. */
+    rename: {
+      title: "Rinomina la case history",
+      field: "Nome",
+      save: "Salva nome",
+      working: "Salvataggio…",
+      cancel: "Annulla",
+      empty: "Il nome non può essere vuoto.",
+      tooLong: "Massimo 120 caratteri.",
+      /** The case went In elaborazione meanwhile: it can't be renamed until it is done. */
+      stale: "Questa case è in elaborazione: riprova tra poco.",
+      failed: "Non siamo riusciti a rinominare la case. Riprova.",
     },
     search: {
       label: "Cerca progetto o cliente",

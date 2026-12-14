@@ -6,16 +6,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
 import { PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
-import { DownloadButton } from "@/app/_components/download-button";
 import { StatusBadge } from "@/app/_components/status-badge";
 import { CaseStatusMenu } from "./case-status-menu";
 import type { TagOptions } from "@/app/(tool)/collections/_components/collection-fields";
 import { CreateCollectionDialog } from "@/app/(tool)/collections/_components/create-collection-dialog";
 import { casesOfIds, type CreateCandidate } from "@/app/(tool)/collections/_components/create-steps";
 import { PickedCasesBar, RowSelectBox, usePickedCases } from "@/app/(tool)/collections/_components/selection";
-import { caseDownload } from "./case-download";
-import { DuplicateCaseButton } from "./duplicate-case-button";
-import { caseHref, configuratorHref } from "@/app/_lib/routes";
+import { CaseRowMenu } from "./case-row-menu";
+import { caseEditHref, caseHref } from "@/app/_lib/routes";
 import { CASE_STATUSES, GENERATING_REFRESH_MS } from "@/shared/case-status";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
@@ -37,8 +35,9 @@ export interface CaseStudiesTableProps {
   /** Policy decision (`create case`): whether the empty state offers "Nuova case history". */
   canCreate: boolean;
   /**
-   * Policy decision (`edit`): whether Da approvare rows open the configurator and Approvato
-   * rows show **Modifica** to it (an Approvato row itself opens its detail page for every role).
+   * Policy decision (`edit`): whether Da approvare rows open their detail page and rows show
+   * **Modifica** (an Approvato row itself opens its detail page for every role). With it the
+   * row's "⋯" menu offers **Rinomina** (`fill details` goes with `edit` in every role).
    */
   canEdit?: boolean;
   /**
@@ -82,8 +81,8 @@ const COLUMNS: ReadonlyArray<{ key: SortKey; label: string }> = [
   { key: "client", label: it.caseStudies.table.columns.client },
   { key: "year", label: it.caseStudies.table.columns.year },
   { key: "status", label: it.caseStudies.table.columns.status },
-  // Servizi is hidden from the table (owner, 2026-11-10); its sort key still works from the URL.
-  { key: "updated", label: it.caseStudies.table.columns.updated },
+  // Servizi is hidden from the table (owner, 2026-11-10), and Aggiornata (owner, 2026-12-14): the
+  // list still sorts by it, newest first, and its sort keys still work.
 ];
 
 /** The status filter's segments, in order: *Tutte*, then the lifecycle (plural labels). */
@@ -163,20 +162,20 @@ export function isTextField(el: Element | null): boolean {
 
 /**
  * The Case studies table: ID (the case history code, mono), Name, Client (its
- * current name), Year, Status, Business line (empty for cases created before Story
- * 2.17), Link (an icon when the case has a public link), the actions (approved cases only,
- * no header text) and Updated, last (owner, 2026-10-21). Default sort Updated newest first; a header
+ * current name), Year, Status, then the actions (no header text): **Modifica**, and last
+ * the "⋯" menu with Rinomina, Duplica and Scarica (owner, 2026-12-14; the Aggiornata column
+ * is gone). Default sort Updated newest first, with no column of its own; a header
  * click sorts by it, again reverses; ID sorts codes naturally. The toolbar above the table
  * holds the status filter (*Tutti* · Bozza · In elaborazione · Da approvare ·
  * Approvato, each with its count, default *Tutti*) and the search, which covers
  * name, client name, client code, case code and business line label (case- and
  * accent-insensitive, debounced); both apply together. `/` focuses the search unless
- * focus is already in a text field. A Bozza row opens
- * `/case-studies/new?caseId={id}`; a Da approvare row opens the configurator with `edit`
- * (otherwise it is not a link); an Approvato row opens its detail page for every role;
+ * focus is already in a text field. A row opens where `caseHref` says (owner 2026-12-14):
+ * a generated case (a Bozza with pages, a Da approvare with `edit`, an Approvato for every role)
+ * its detail page; a Bozza still being filled in `/case-studies/new?caseId={id}`;
  * In elaborazione is not a link: a click on it says "Ancora in elaborazione" in the status region, and
- * the table refreshes itself every few seconds while any row is In elaborazione. The actions column holds Scarica on Approvato rows, with
- * **Modifica** to the configurator next to it with `edit`. A draft is deleted from inside it (**Elimina bozza**,
+ * the table refreshes itself every few seconds while any row is In elaborazione. With `edit`,
+ * **Modifica** goes to the configurator (a Bozza without pages: the wizard). A draft is deleted from inside it (**Elimina bozza**,
  * owner 2026-10-22), not from the list.
  */
 export function CaseStudiesTable({
@@ -296,9 +295,9 @@ export function CaseStudiesTable({
         : fill(it.caseStudies.noResultsQueryStatus, { query: query.trim(), status: it.caseStudies.filter.statuses[status] });
 
   function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
-    // Links and buttons (the name, Scarica, Modifica) and their dialogs act on their own; modifier or
+    // Links and buttons (the name, Modifica, the "⋯" menu) and their dialogs act on their own; modifier or
     // non-primary clicks and text selection (copying an ID) do not navigate.
-    if ((event.target as Element).closest("a, button, dialog, [data-select-cell]")) return;
+    if ((event.target as Element).closest("a, button, dialog, [role='menu'], [data-select-cell]")) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if ((window.getSelection()?.toString() ?? "") !== "") return;
     router.push(href);
@@ -306,7 +305,7 @@ export function CaseStudiesTable({
 
   function noteGenerating(event: MouseEvent<HTMLTableRowElement>) {
     // Links and buttons inside the row act on their own.
-    if ((event.target as Element).closest("a, button, dialog")) return;
+    if ((event.target as Element).closest("a, button, dialog, [role='menu']")) return;
     setRowNote(it.caseStudies.table.stillGenerating);
   }
 
@@ -400,12 +399,11 @@ export function CaseStudiesTable({
                     <span className="sr-only">{it.caseStudies.table.columns.select}</span>
                   </th>
                 )}
-                {COLUMNS.filter(({ key }) => key !== "updated").map(sortHeader)}
-                {/* Duplica, Scarica and Modifica: the buttons speak for themselves, so the header stays empty (owner, 2026-10-21). */}
+                {COLUMNS.map(sortHeader)}
+                {/* Modifica and the "⋯" menu: the buttons speak for themselves, so the header stays empty (owner, 2026-10-21). */}
                 <th scope="col" className={TH}>
                   <span className="sr-only">{it.caseStudies.table.columns.actions}</span>
                 </th>
-                {COLUMNS.filter(({ key }) => key === "updated").map(sortHeader)}
               </tr>
             </thead>
             <tbody>
@@ -456,46 +454,29 @@ export function CaseStudiesTable({
                         <StatusBadge status={row.status} />
                       )}
                     </td>
-                    <td className="px-4 py-2">
-                      {/* Owner 2026-12-10: a Bozza can be duplicated too (the copy is a Bozza), and has
-                          Modifica to where it opens: the configurator with pages, else the wizard. */}
-                      {row.status === "draft" && href !== null && (canCreate || canEdit) && (
-                        <div className="flex items-center gap-2">
-                          {canCreate && <DuplicateCaseButton caseId={row.id} name={row.name} status="draft" onDuplicated={setDuplicated} />}
-                          {canEdit && (
-                            <Link href={href} aria-label={fill(it.caseStudies.table.editLabel, { name: row.name })} className={cn(ROW_PILL, PRESSABLE)}>
-                              <Pencil aria-hidden="true" className="size-3.5" />
-                              {it.caseStudies.table.edit}
-                            </Link>
-                          )}
-                        </div>
-                      )}
-                      {row.status === "approved" && (
-                        <div className="flex items-center gap-2">
-                          {/* Owner 2026-11-30: Duplica, left of Scarica, with `create case`. */}
-                          {canCreate && <DuplicateCaseButton caseId={row.id} name={row.name} onDuplicated={setDuplicated} />}
-                          <DownloadButton
-                            label={fill(it.download.caseLabel, { name: row.name })}
-                            title={fill(it.download.caseTitle, { name: row.name })}
-                            description={it.download.caseDescription}
-                            failedMessage={fill(it.download.failedCase, { name: row.name })}
-                            {...caseDownload(row.id)}
-                          />
-                          {canEdit && (
-                            <Link
-                              href={configuratorHref(row.id)}
-                              aria-label={fill(it.caseStudies.table.editLabel, { name: row.name })}
-                              className={cn(ROW_PILL, PRESSABLE)}
-                            >
-                              <Pencil aria-hidden="true" className="size-3.5" />
-                              {it.caseStudies.table.edit}
-                            </Link>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">
-                      <time dateTime={row.updatedAt}>{row.updatedLabel}</time>
+                    <td className="w-0 px-4 py-2">
+                      <div className="flex items-center justify-end gap-2">
+                        {/* Owner 2026-12-10: Modifica to where the case is edited; 2026-12-14: Da approvare too,
+                            now that its row opens the detail page. */}
+                        {canEdit && row.status !== "generating" && (
+                          <Link
+                            href={caseEditHref(row.id, row.status, row.hasPages === true)}
+                            aria-label={fill(it.caseStudies.table.editLabel, { name: row.name })}
+                            className={cn(ROW_PILL, PRESSABLE)}
+                          >
+                            <Pencil aria-hidden="true" className="size-3.5" />
+                            {it.caseStudies.table.edit}
+                          </Link>
+                        )}
+                        <CaseRowMenu
+                          caseId={row.id}
+                          name={row.name}
+                          status={row.status}
+                          canRename={canEdit}
+                          canDuplicate={canCreate}
+                          onDuplicated={setDuplicated}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );

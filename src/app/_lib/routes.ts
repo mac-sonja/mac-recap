@@ -32,26 +32,31 @@ export const configuratorHref = (id: string) => `/case-studies/${encodeURICompon
  */
 export const clientConfiguratorHref = (clientId: string) => `${clientHref(clientId)}/configurator`;
 
-/** An approved case's read-only detail page (Story 5.2): every role that may `view` it. */
+/** A case's read-only detail page (Story 5.2; owner 2026-12-14: any generated case): every role that may `view` it. */
 export const caseViewHref = (id: string) => `/case-studies/${encodeURIComponent(id)}`;
 
 /**
- * Where a case opens from a list: a Bozza reopens the wizard (no step, so it picks the first
- * incomplete one), unless it already has pages (`hasPages`: brought back from Approvato, or a
- * copy of one; owner 2026-12-10), which opens the configurator for a role that may `edit`; an
- * Approvato opens its detail page for every role; Da approvare opens the configurator for a role
- * that may `edit`. In elaborazione, or Da approvare without `edit`, opens nothing (null).
+ * Where a case opens from a list (owner 2026-12-14): its detail page once it has been
+ * generated. A Bozza without pages (still being filled in, before Genera) reopens the wizard
+ * (no step, so it picks the first incomplete one); a Bozza with pages (`hasPages`: brought back
+ * from Approvato, or a copy of one) opens its detail page; so does an Approvato, for every role,
+ * and a Da approvare for a role that may `edit` (the roles that may `view` it). In elaborazione,
+ * or Da approvare without `edit`, opens nothing (null).
  */
 export const caseHref = (id: string, status: CaseStatus, canEdit: boolean, hasPages = false): string | null =>
   status === "draft"
-    ? hasPages && canEdit
-      ? configuratorHref(id)
+    ? hasPages
+      ? caseViewHref(id)
       : wizardHref(id)
     : status === "approved"
       ? caseViewHref(id)
       : canEdit && status === "in_review"
-        ? configuratorHref(id)
+        ? caseViewHref(id)
         : null;
+
+/** Where **Modifica** goes from a list: a Bozza without pages to the wizard, any other case to its configurator. */
+export const caseEditHref = (id: string, status: CaseStatus, hasPages = false): string =>
+  status === "draft" && !hasPages ? wizardHref(id) : configuratorHref(id);
 
 /** The Case studies table filtered to one status (`?stato=`), e.g. the To review queue. */
 export const caseStudiesHref = (status: CaseStatus) => `/case-studies?stato=${encodeURIComponent(status)}`;
