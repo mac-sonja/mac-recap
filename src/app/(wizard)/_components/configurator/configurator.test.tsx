@@ -216,6 +216,19 @@ describe("Configurator", () => {
     expect(canvas().querySelectorAll(".mr-page")).toHaveLength(5);
   });
 
+  it("a new selection on the canvas scrolls the left panel back to its top (owner 2026-12-14)", () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollTo = vi.fn(function (this: Element) {
+      scrolled.push(this);
+    }) as unknown as typeof Element.prototype.scrollTo;
+    setup();
+    const scroller = leftPanel().querySelector<HTMLElement>(".overflow-y-auto")!;
+    scrolled.length = 0;
+    const page = formats.presentazione_16_9[1]!;
+    fireEvent.click(pageNode(page.pageKey).querySelector<HTMLElement>("[data-element-id]")!);
+    expect(scrolled).toContain(scroller);
+  });
+
   it("draws no MAC page around a Presentazione with no page", () => {
     setup(false, { ...formats, presentazione_16_9: [] });
     expect(canvas().querySelector("[data-brand-page]")).toBeNull();
@@ -2503,6 +2516,35 @@ describe("Configurator placing media (Story 4.5b)", () => {
     expect(button(dict.configurator.tools.file.replace, leftPanel())).toBeTruthy();
   });
 
+  it("a double-click on an image opens Cambia immagine on Dai Media, with images only; a click fills the image (owner 2026-12-14)", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, fixture(null), { onSave });
+    const picker = dict.configurator.media.picker;
+    fireEvent.doubleClick(elementNode(PHOTO));
+    const open = document.querySelector<HTMLElement>("dialog")!;
+    expect(within(open).getByText(picker.title.image)).toBeTruthy();
+    expect(button(picker.tabs.media, open).getAttribute("aria-pressed")).toBe("true");
+    // The video isn't offered for an image.
+    expect(open.querySelector(`[data-media="${VIDEO}"]`)).toBeNull();
+    fireEvent.click(button(picker.tabs.upload, open));
+    expect(open.textContent).toContain(dict.configurator.media.drop.leadOfKind.image);
+    fireEvent.click(button(picker.tabs.media, open));
+    fireEvent.click(button(/^LUM_cover\.jpg/, open));
+    expect(document.querySelector("dialog")).toBeNull();
+    await settle();
+    expect(savedBlocks(onSave)[0]!.elements).toEqual([{ elementId: PHOTO, type: "image", assetId: IMAGE, fit: "crop" }]);
+  });
+
+  it("Annulla in Cambia immagine changes nothing", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, fixture(null), { onSave });
+    fireEvent.doubleClick(elementNode(PHOTO));
+    fireEvent.click(button(dict.configurator.media.picker.cancel, document.querySelector<HTMLElement>("dialog")!));
+    expect(document.querySelector("dialog")).toBeNull();
+    await settle();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("the right panel hidden comes back on Sostituisci dai Media", () => {
     setup(false, fixture());
     fireEvent.click(button(dict.configurator.panels.hideRight));
@@ -3049,6 +3091,19 @@ describe("Configurator Animazione (Story 4.5c)", () => {
     expect(savedElements(onSave)[0]).not.toHaveProperty("size");
   });
 
+  it("Adatta brings Dimensione back to 100 % (owner 2026-12-14)", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, fixture(true), { onSave });
+    fireEvent.click(animNode());
+    const size = within(panel()).getByLabelText(t.size) as HTMLInputElement;
+    fireEvent.change(size, { target: { value: "130" } });
+    fireEvent.pointerUp(size);
+    fireEvent.click(button(dict.configurator.tools.fit.fit, panel()));
+    await settle();
+    expect(savedElements(onSave)[0]).toMatchObject({ fit: "fit", size: 100 });
+    expect((within(panel()).getByLabelText(t.size) as HTMLInputElement).value).toBe("100");
+  });
+
   it("the previews draw the picked media; Esc closes without changes, and keys in the dialog never reach the page", async () => {
     const onSave = vi.fn(savedOk);
     setup(false, fixture(true), { onSave });
@@ -3183,6 +3238,25 @@ describe("Configurator pages (Story 4.13)", () => {
     fireEvent.keyDown(document.body, { key: "z", metaKey: true });
     await settle();
     expect(savedKeys(onSave)).toEqual(keys);
+  });
+
+  it("the bin on a Pagine thumbnail asks first: Annulla keeps the page, Elimina deletes it; the intro has none (owner 2026-12-14)", async () => {
+    const onSave = vi.fn(savedOk);
+    setup(false, formats, { onSave });
+    const keys = formats.presentazione_16_9.map((pg) => pg.pageKey);
+    expect(rightPanel().querySelector('[data-thumb-delete="intro"]')).toBeNull();
+    fireEvent.click(button(fill(p.deleteLabel, { n: 3 }), rightPanel()));
+    const ask = () => document.querySelector<HTMLElement>("dialog");
+    expect(ask()?.textContent).toContain(p.deleteDescription);
+    fireEvent.click(button(dict.configurator.file.deleteCancel, ask()!));
+    expect(ask()).toBeNull();
+    expect(pagesNow()).toEqual(keys);
+    fireEvent.click(button(fill(p.deleteLabel, { n: 3 }), rightPanel()));
+    fireEvent.click(button(dict.configurator.file.deleteConfirm, ask()!));
+    expect(pagesNow()).toEqual(keys.filter((_, i) => i !== 1));
+    expect(status().textContent).toBe(p.deleted);
+    await settle();
+    expect(savedKeys(onSave)).toEqual(keys.filter((_, i) => i !== 1));
   });
 
   it("Elimina pagina in the left panel deletes the selected page and clears the selection", async () => {

@@ -736,7 +736,11 @@ function CanvasPage({
             onKeyDown={onCropKey}
             // The page would take the click and select itself; the element stays selected.
             onClick={(event) => event.stopPropagation()}
-            onDoubleClick={(event) => event.stopPropagation()}
+            // It covers the image: a double-click on it opens Cambia immagine (owner 2026-12-14).
+            onDoubleClick={(event) => {
+              event.stopPropagation();
+              if (cropped !== undefined) onEditRequest(page.pageKey, cropped.elementId);
+            }}
             className="absolute z-10 cursor-grab touch-none outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring active:cursor-grabbing"
             style={{ top: frames.element.top, left: frames.element.left, width: frames.element.width, height: frames.element.height }}
           />

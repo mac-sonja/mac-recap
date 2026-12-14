@@ -1,7 +1,8 @@
 "use client";
 
-import { LayoutGrid, List, PanelRight, Search } from "lucide-react";
+import { LayoutGrid, List, PanelRight, Search, Trash2 } from "lucide-react";
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { PRESSABLE } from "@/app/_components/button-styles";
 import { SEARCH_FIELD, SEARCH_ICON } from "@/app/_components/field-styles";
 import type { Page } from "@/modules/generation";
 import type { ListedAsset } from "@/modules/material";
@@ -10,6 +11,7 @@ import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { pageAssetIds, type MediaUploadRules } from "./media-files";
 import { MediaTab, type MediaRemoval } from "./media-tab";
+import { isIntroPage } from "./client-file";
 import { groupLabelOf, type PageGroups } from "./page-groups";
 import { ASPECT, EYEBROW, ICON_BUTTON, SEG, SEG_BUTTON } from "./styles";
 import type { Subject } from "./use-document";
@@ -85,6 +87,8 @@ export interface RightPanelProps {
   onSelectPage: (pageKey: string) => void;
   /** A thumbnail dropped on another (Story 4.13); undefined: thumbnails don't drag. */
   onMovePage?: (from: string, to: string) => void;
+  /** The bin shown on a thumbnail on hover (owner 2026-12-14): asks, then deletes that page; undefined: no bin. */
+  onDeletePage?: (pageKey: string) => void;
   /** **+ Nuova pagina** after the last thumbnail (owner, 2026-12-02), as the canvas's + Aggiungi pagina; undefined: none. */
   onAddPage?: () => void;
   /** Whose Media the tab lists and uploads to: the case (Story 4.5a), or in client mode the intro's client (Story 4.11a). */
@@ -167,6 +171,7 @@ export function RightPanel({
   currentPageKey,
   onSelectPage,
   onMovePage,
+  onDeletePage,
   onAddPage,
   subject,
   pageGroups = "section",
@@ -218,8 +223,8 @@ export function RightPanel({
 
   /** A page's thumbnail button: selects it; drags onto another to move it there (Story 4.13). */
   const thumb = (page: Page, number: number, template: string, values: BoundValues) => (
+                  <div key={page.pageKey} className="group/thumb relative">
                   <button
-                    key={page.pageKey}
                     type="button"
                     data-thumb={page.pageKey}
                     aria-current={page.pageKey === currentPageKey ? "true" : undefined}
@@ -258,7 +263,7 @@ export function RightPanel({
                         : undefined
                     }
                     className={cn(
-                      "flex rounded-lg p-1.5 text-left transition-colors duration-150 hover:bg-surface-hover aria-[current=true]:bg-surface-selected",
+                      "flex w-full rounded-lg p-1.5 text-left transition-colors duration-150 hover:bg-surface-hover aria-[current=true]:bg-surface-selected",
                       "data-[drop=before]:shadow-[0_-3px_0_var(--color-accent)] data-[drop=after]:shadow-[0_3px_0_var(--color-accent)]",
                       view === "grid" ? "flex-col gap-1.5" : "flex-row items-center gap-2.5",
                     )}
@@ -271,6 +276,24 @@ export function RightPanel({
                     </small>
                     <span className="sr-only">{fill(it.configurator.canvas.pageName, { n: number, name: page.name })}</span>
                   </button>
+                  {/* A sibling, not inside the thumbnail's button; shown on hover or when focused. The intro stays (owner, 2026-12-02). */}
+                  {onDeletePage !== undefined && !isIntroPage(page.pageKey) && (
+                    <button
+                      type="button"
+                      data-thumb-delete={page.pageKey}
+                      onClick={() => onDeletePage(page.pageKey)}
+                      aria-label={fill(it.configurator.pages.deleteLabel, { n: number })}
+                      title={fill(it.configurator.pages.deleteLabel, { n: number })}
+                      className={cn(
+                        "absolute inline-flex size-7 items-center justify-center rounded-full bg-surface-raised text-foreground-muted opacity-0 shadow-card transition-opacity duration-150 group-hover/thumb:opacity-100 hover:text-danger focus-visible:opacity-100",
+                        PRESSABLE,
+                        view === "grid" ? "top-2.5 right-2.5" : "top-1/2 right-1.5 -translate-y-1/2",
+                      )}
+                    >
+                      <Trash2 aria-hidden="true" className="size-[15px]" />
+                    </button>
+                  )}
+                  </div>
   );
 
   /** Story 4.12a: Introduzione or Chiusura of the client's file, as thumbnails. */

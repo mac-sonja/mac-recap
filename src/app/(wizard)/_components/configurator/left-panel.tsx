@@ -84,6 +84,8 @@ export interface LeftPanelProps {
   onDeletePage: () => void;
   /** Dati del cliente / Dati della case for a selected meta line, services or logos (Story 4.3d); only where the case can change. */
   fieldsPanel?: ReactNode;
+  /** Changes with each new selection: the panel scrolls back to its top, where the selection's settings are. */
+  selectionKey?: string;
   onHide: () => void;
   hideRef: Ref<HTMLButtonElement>;
 }
@@ -372,9 +374,15 @@ export function LeftPanel({
   onAnimationSizeDone,
   onDeletePage,
   fieldsPanel,
+  selectionKey,
   onHide,
   hideRef,
 }: LeftPanelProps) {
+  const scroller = useRef<HTMLDivElement>(null);
+  // A new selection (a click on the canvas, mostly) shows its settings: they sit at the panel's top.
+  useEffect(() => {
+    scroller.current?.scrollTo?.({ top: 0 });
+  }, [selectionKey]);
   const t = it.configurator.tools;
   const soon = (tool: string) => () => onSoon(tool);
   const inactive = { "aria-disabled": true, "aria-describedby": SOON_ID, title: it.configurator.soon } as const;
@@ -407,7 +415,7 @@ export function LeftPanel({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {block !== undefined && (
           <div className={PANEL_SECTION}>
             <div className="font-label text-[12.5px] text-foreground-muted">{element === undefined ? it.configurator.crumbs.block : block.name}</div>

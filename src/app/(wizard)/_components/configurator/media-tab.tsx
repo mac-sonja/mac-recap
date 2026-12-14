@@ -225,6 +225,12 @@ export interface MediaTabProps {
   removal?: MediaRemoval;
   /** Bumped when a file reached the Media from elsewhere (a mockup's Inserisci): the files are read again, then polled while its thumbnail is made. */
   refresh?: number;
+  /** Only images, or only videos (the Sostituisci dialog, owner 2026-12-14); undefined: both. */
+  kind?: "image" | "video";
+  /** `list`: the files without the drop zone; `upload`: the drop zone alone, filling the tab; undefined: both. */
+  part?: "list" | "upload";
+  /** The files an upload just added, once listed (the Sostituisci dialog places the first). */
+  onUploaded?: (files: readonly ListedAsset[]) => void;
 }
 
 /**
@@ -252,8 +258,31 @@ export interface MediaTabProps {
  * back with a message. A file on any page, or a client image that would leave fewer than the
  * minimum, is asked about first in a dialog; once removed it leaves every page too.
  */
-export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES, rules, assets, onPage, query, view, say, onPick, onListed, removal, refresh = 0 }: MediaTabProps) {
+export function MediaTab({
+  hidden,
+  subject,
+  initialFiles,
+  clientFiles = NO_FILES,
+  rules,
+  assets,
+  onPage,
+  query,
+  view,
+  say,
+  onPick,
+  onListed,
+  removal,
+  refresh = 0,
+  kind,
+  part,
+  onUploaded,
+}: MediaTabProps) {
   const [files, setFiles] = useState<readonly ListedAsset[]>(initialFiles);
+  /** The ids listed now: an upload tells the files it added from those it found. */
+  const listedIds = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    listedIds.current = new Set(files.map((f) => f.id));
+  }, [files]);
   const [uploading, setUploading] = useState(0);
   const [storageOff, setStorageOff] = useState(false);
   const [over, setOver] = useState(false);
@@ -297,7 +326,7 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
   }, []);
 
   const q = query.trim().toLocaleLowerCase("it");
-  const matches = (file: ListedAsset) => q === "" || file.originalFileName.toLocaleLowerCase("it").includes(q);
+  const matches = (file: ListedAsset) => (kind === undefined || file.kind === kind) && (q === "" || file.originalFileName.toLocaleLowerCase("it").includes(q));
   const shown = files.filter(matches);
   const clientShown = clientFiles.filter(matches);
 
@@ -518,7 +547,10 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
       if (outcome.kind === "rejected") lines.push(fill(materialCopy.announce.error, { name, message: outcome.message }));
     }
     if (done.length > 0) {
-      await relist();
+      const before = listedIds.current;
+      const fresh = await relist();
+      const added = fresh?.filter((f) => !before.has(f.id)) ?? [];
+      if (added.length > 0) onUploaded?.(added);
       setPollWindow((n) => n + 1);
       lines.unshift(done.length === 1 ? fill(materialCopy.announce.done, { name: done[0].name }) : fill(copy.uploaded, { n: done.length }));
     }
@@ -557,7 +589,7 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
     <>
       {/* Files dropped anywhere on the tab upload too: the browser never opens them in place of the configurator. */}
       <div hidden={hidden} onDragOver={onDragOver} onDrop={onDrop} className="flex min-h-0 flex-1 flex-col">
-        <div ref={listRoot} tabIndex={-1} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3.5 outline-none">
+        <div ref={listRoot} tabIndex={-1} hidden={part === "upload"} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3.5 outline-none">
           {shown.length > 0 ? (
             <>
               {clientMode && (
@@ -580,7 +612,9 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
                 ))}
               </ul>
             </>
-          ) : q !== "" && clientShown.length > 0 ? null : files.length === 0 && (q === "" || clientFiles.length === 0) ? (
+          ) : q !== "" && clientShown.length > 0 ? null : kind !== undefined && q === "" ? (
+            clientShown.length > 0 ? null : <p className="font-label text-[12.5px] text-foreground-muted">{copy.emptyOfKind[kind]}</p>
+          ) : files.length === 0 && (q === "" || clientFiles.length === 0) ? (
             <p className="font-label text-[12.5px] text-foreground-muted">{copy.empty}</p>
           ) : (
             <p className="font-label text-[12.5px] text-foreground-muted">{fill(copy.noMatch, { query: query.trim() })}</p>
@@ -606,11 +640,14 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
             </div>
           )}
         </div>
-        <div className="shrink-0 border-t border-border bg-surface-sidebar px-3.5 py-3">
+        <div
+          hidden={part === "list"}
+          className={cn("shrink-0 border-t border-border bg-surface-sidebar px-3.5 py-3", part === "upload" && "flex flex-1 flex-col border-t-0 bg-transparent p-0")}
+        >
           <div
             role="button"
             tabIndex={storageOff ? -1 : 0}
-            aria-label={`${copy.drop.lead}, ${copy.drop.choose}`}
+            aria-label={`${kind === undefined ? copy.drop.lead : copy.drop.leadOfKind[kind]}, ${copy.drop.choose}`}
             aria-describedby={hintId}
             aria-disabled={storageOff || undefined}
             data-drag-over={over ? "" : undefined}
@@ -629,11 +666,12 @@ export function MediaTab({ hidden, subject, initialFiles, clientFiles = NO_FILES
             }}
             className={cn(
               "cursor-pointer rounded-2xl border-[1.5px] border-dashed border-border-strong bg-surface-hover p-3.5 text-center transition-[border-color,background-color] duration-150",
+              part === "upload" && "flex flex-1 flex-col items-center justify-center gap-1 py-10",
               over && "border-accent bg-accent/5",
               storageOff && "cursor-not-allowed opacity-60",
             )}
           >
-            <b className="block font-label text-[13.5px] font-semibold text-foreground">{copy.drop.lead}</b>
+            <b className="block font-label text-[13.5px] font-semibold text-foreground">{kind === undefined ? copy.drop.lead : copy.drop.leadOfKind[kind]}</b>
             <span id={hintId} aria-live="polite" className="font-label text-[12.5px] text-foreground-muted">
               {uploading > 0 ? fill(copy.drop.uploading, { n: uploading }) : clientMode ? copy.drop.clientHint : copy.drop.hint}
             </span>
