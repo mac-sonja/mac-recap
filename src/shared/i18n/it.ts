@@ -1307,6 +1307,11 @@ export const it = {
    * The owner/designer's switch between the Case history table and the library (Story 5.1),
    * in both pages' headers.
    */
+  /** The Editor's tag filters (owner 2026-12-14) on Case history and Raccolte: the raccolte's tags. */
+  tagFilters: {
+    businessLines: "Servizi",
+    industries: "Settori",
+  },
   caseViews: {
     label: "Vista",
     table: "Tabella",

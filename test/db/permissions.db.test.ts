@@ -470,13 +470,13 @@ describe("NFR3 guardrail: the permission matrix end to end, signed in per role (
       expect(await snapshot()).toEqual(before);
     });
 
-    it("lists on Clienti only the clients with an approved case", async () => {
+    it("lists on Clienti every client, also one with drafts only (owner 2026-12-14)", async () => {
       signInAs("account_sales_social");
       const { default: ClientsPage } = await import("@/app/(tool)/clients/page");
       const { renderToStaticMarkup } = await import("react-dom/server");
       const html = renderToStaticMarkup((await ClientsPage({ searchParams: Promise.resolve({}) }))!);
       expect(html).toContain(seed.client.name);
-      expect(html).not.toContain(seed.draftOnlyClient.name);
+      expect(html).toContain(seed.draftOnlyClient.name);
     });
 
     it("edits a collection's text: saved, with no revision, case, client or intro row changed", async () => {

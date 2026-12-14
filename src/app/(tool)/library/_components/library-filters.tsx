@@ -1,65 +1,18 @@
 "use client";
 
-import { Check, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { PRESSABLE } from "@/app/_components/button-styles";
 import { SEARCH_FIELD, SEARCH_ICON } from "@/app/_components/field-styles";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
+import { Facet, TagFacets } from "../../_components/tag-facets";
+import { toggleTag, type TagSelection } from "../../_lib/tag-filter";
 import { EMPTY_STATE, libraryHref, type FacetOptions, type LibraryState } from "../_lib/library-data";
 
 /** As the Case table: the search applies this long after the last keystroke. */
 export const SEARCH_DEBOUNCE_MS = 250;
-
-const CHIP = cn(
-  "inline-flex h-8 items-center gap-1.5 rounded-full px-3 font-label text-[13px] whitespace-nowrap transition-colors duration-150",
-  PRESSABLE,
-);
-
-/** One facet: its label and a chip per value, each pressed while selected. */
-function Facet<T extends string | number>({
-  label,
-  values,
-  selected,
-  labelOf,
-  onToggle,
-}: {
-  label: string;
-  values: readonly T[];
-  selected: readonly T[];
-  labelOf: (value: T) => string;
-  onToggle: (value: T) => void;
-}) {
-  const id = useId();
-  return (
-    <div role="group" aria-labelledby={id} className="flex flex-wrap items-center gap-2">
-      <span id={id} className="w-14 shrink-0 font-label text-xs font-medium text-foreground-muted">
-        {label}
-      </span>
-      {values.map((value) => {
-        const on = selected.includes(value);
-        return (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onToggle(value)}
-            className={cn(
-              CHIP,
-              on
-                ? "bg-surface-raised font-medium text-foreground-strong shadow-control"
-                : "bg-surface-control text-foreground-muted hover:bg-surface-selected hover:text-foreground",
-            )}
-          >
-            {on && <Check aria-hidden="true" className="size-3.5" />}
-            {labelOf(value)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 const toggled = <T,>(values: readonly T[], value: T): T[] => (values.includes(value) ? values.filter((v) => v !== value) : [...values, value]);
 
@@ -74,10 +27,13 @@ const toggled = <T,>(values: readonly T[], value: T): T[] => (values.includes(va
 export function LibraryFilters({
   state,
   options,
+  tags,
   children,
 }: {
   state: LibraryState;
   options: FacetOptions;
+  /** The Editor's Galleria (owner 2026-12-14): the raccolte's tags instead of Cliente and Anno, only those that still find a case. */
+  tags?: { available: TagSelection; sectorLabels: Readonly<Record<string, string>> };
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -137,7 +93,18 @@ export function LibraryFilters({
       label: String(year),
       remove: { ...state, years: state.years.filter((y) => y !== year) },
     })),
+    ...(state.businessLines ?? []).map((line) => ({
+      key: `s:${line}`,
+      label: (it.businessLines as Readonly<Record<string, string>>)[line] ?? line,
+      remove: { ...state, businessLines: (state.businessLines ?? []).filter((l) => l !== line) },
+    })),
+    ...(state.industries ?? []).map((industry) => ({
+      key: `i:${industry}`,
+      label: tags?.sectorLabels[industry] ?? industry,
+      remove: { ...state, industries: (state.industries ?? []).filter((i) => i !== industry) },
+    })),
   ];
+  const picked: TagSelection = { businessLines: state.businessLines ?? [], industries: state.industries ?? [] };
 
   return (
     <div className="flex flex-col gap-5">
@@ -157,6 +124,18 @@ export function LibraryFilters({
             className={SEARCH_FIELD}
           />
         </div>
+        {tags !== undefined ? (
+          <TagFacets
+            available={tags.available}
+            selected={picked}
+            industryLabel={(key) => tags.sectorLabels[key] ?? key}
+            onToggle={(group, key) => {
+              const next = toggleTag(picked, group, key);
+              go({ ...state, q: input, businessLines: [...next.businessLines], industries: [...next.industries] });
+            }}
+          />
+        ) : (
+          <>
         <Facet
           label={it.library.facets.client}
           values={options.clients.map((c) => c.code)}
@@ -171,6 +150,8 @@ export function LibraryFilters({
           labelOf={String}
           onToggle={(year) => go({ ...state, q: input, years: toggled(state.years, year) })}
         />
+          </>
+        )}
       </div>
 
       {active.length > 0 && (

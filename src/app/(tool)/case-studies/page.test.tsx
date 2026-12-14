@@ -20,6 +20,7 @@ vi.mock("@/modules/case-study", () => ({
   list: (scope: ListScope) => list(scope),
   BUSINESS_LINES: ["branding"],
   listClientSectors: async () => ok([{ key: "moda", label: "Moda" }]),
+  listClientIndustries: async () => ok({}),
 }));
 const kickAiJobs = vi.hoisted(() => vi.fn());
 vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));

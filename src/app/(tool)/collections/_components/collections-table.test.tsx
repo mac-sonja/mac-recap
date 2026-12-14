@@ -270,3 +270,26 @@ describe("the Raccolte list (Story 5.10a)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+describe("the Editor's Raccolte (owner 2026-12-14)", () => {
+  it("puts the search first, filters by the tags in use, and shows the tags over the cover only in the Galleria", async () => {
+    const user = userEvent.setup();
+    render(<CollectionsTable rows={ROWS} options={OPTIONS} candidates={[]} view="gallery" covers={{}} editorView />);
+    const toolbar = screen.getByRole("searchbox").closest("div.flex-wrap")!.parentElement!;
+    expect(toolbar.firstElementChild?.contains(screen.getByRole("searchbox"))).toBe(true);
+    const lines = screen.getByRole("group", { name: dict.tagFilters.businessLines });
+    expect(within(lines).getAllByRole("button").map((b) => b.textContent)).toEqual(["Branding", "Video & Motion"]);
+    expect(document.querySelectorAll("[data-cover-tags]")).toHaveLength(2);
+    await user.click(within(lines).getByRole("button", { name: "Video & Motion" }));
+    expect([...document.querySelectorAll("li[data-collection-id]")].map((li) => li.getAttribute("data-collection-id"))).toEqual(["c2"]);
+    // With Video picked, only the industries that still find a raccolta.
+    const industries = screen.getByRole("group", { name: dict.tagFilters.industries });
+    expect(within(industries).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("keeps everyone else's toolbar and gives them no tag filters", () => {
+    render(<CollectionsTable rows={ROWS} options={OPTIONS} candidates={[]} view="gallery" covers={{}} />);
+    expect(document.querySelector("[data-tag-facets]")).toBeNull();
+    expect(document.querySelector("[data-cover-tags]")).toBeNull();
+  });
+});

@@ -11,6 +11,8 @@ import { RowMenu } from "@/app/_components/row-menu";
 import { StatusBadge } from "@/app/_components/status-badge";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { collectionEditHref, collectionHref } from "@/app/_lib/routes";
+import { TagFacets } from "../../_components/tag-facets";
+import { availableTags, BUSINESS_LINE_ORDER, matchesTags, NO_TAGS, toggleTag, type TagSelection } from "../../_lib/tag-filter";
 import { CollectionExportButton } from "@/app/(wizard)/collections/[collectionId]/_components/collection-export-button";
 import { isTextField, SEARCH_DEBOUNCE_MS } from "@/app/(tool)/case-studies/_components/case-studies-table";
 import { normalizeForSearch } from "@/app/(tool)/case-studies/_components/filter-sort";
@@ -47,8 +49,13 @@ export interface CollectionsTableProps {
   candidates: readonly CreateCandidate[];
   /** Owner 2026-12-14: the Galleria (cards) or the Tabella; the page's default is the Galleria. */
   view?: "table" | "gallery";
-  /** The Galleria's covers by collection id, drawn on the server (its first case's cover). */
+  /** The Galleria's covers by collection id, drawn on the server. */
   covers?: Readonly<Record<string, ReactNode>>;
+  /**
+   * The Editor's Raccolte (owner 2026-12-14): the search on the left, the tags as filters (both
+   * views), and in the Galleria the tags over the cover, shown on hover.
+   */
+  editorView?: boolean;
 }
 
 /** The sortable columns. */
@@ -131,7 +138,7 @@ const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
  * **Elimina** (after a confirmation; a soft delete). With no collection, the
  * empty card's action opens the same dialog.
  */
-export function CollectionsTable({ rows, options, candidates, view = "table", covers = {} }: CollectionsTableProps) {
+export function CollectionsTable({ rows, options, candidates, view = "table", covers = {}, editorView = false }: CollectionsTableProps) {
   const copy = it.collections;
   const router = useRouter();
   const searchId = useId();
@@ -165,7 +172,9 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const visible = useMemo(() => visibleCollections(rows, query, sort, sectors), [rows, query, sort, sectors]);
+  const [tags, setTags] = useState<TagSelection>(NO_TAGS);
+  const searched = useMemo(() => visibleCollections(rows, query, sort, sectors), [rows, query, sort, sectors]);
+  const visible = useMemo(() => (editorView ? searched.filter((row) => matchesTags(row, tags)) : searched), [searched, tags, editorView]);
 
   // Mounted while open: each opening starts from step 1, empty.
   const dialog = creating && <CreateCollectionDialog open onClose={() => setCreating(false)} source={{ kind: "tags", cases: candidates }} options={options} />;
@@ -190,6 +199,7 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
   function clearSearch() {
     setInput("");
     setQuery("");
+    setTags(NO_TAGS);
     searchRef.current?.focus();
   }
 
@@ -245,14 +255,18 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
   }
 
   const sectorLabel = (key: string) => sectors.find((s) => s.key === key)?.label ?? key;
+  const createButton = (
+    <button type="button" onClick={() => setCreating(true)} className={PRIMARY_ACTION}>
+      {copy.add}
+    </button>
+  );
 
   return (
     <div className="flex flex-col gap-4">
+      {/* The Editor's search comes first, on the left, Crea raccolta on the right (owner 2026-12-14). */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={() => setCreating(true)} className={PRIMARY_ACTION}>
-          {copy.add}
-        </button>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+        {!editorView && createButton}
+        <div className={cn("flex flex-wrap items-center gap-3", !editorView && "ml-auto justify-end")}>
           <label htmlFor={searchId} className="sr-only">
             {copy.search.label}
           </label>
@@ -270,7 +284,17 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
             />
           </div>
         </div>
+        {editorView && createButton}
       </div>
+
+      {editorView && (
+        <TagFacets
+          available={availableTags(searched, tags, BUSINESS_LINE_ORDER, sectorLabel)}
+          selected={tags}
+          onToggle={(group, key) => setTags((t) => toggleTag(t, group, key))}
+          industryLabel={sectorLabel}
+        />
+      )}
 
       {/* Always mounted, so screen readers announce the no-results message when it appears. */}
       <div role="status" className="font-body text-[15px] text-foreground empty:hidden">
@@ -286,10 +310,30 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
       ) : view === "gallery" ? (
         <ul aria-label={copy.table.caption} className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-[26px]">
           {visible.map((row) => (
-            <li key={row.id} data-collection-id={row.id} className={cn(CARD, "flex min-w-0 flex-col overflow-hidden")}>
-              <Link href={collectionHref(row.id)} tabIndex={-1} aria-hidden="true" className="block transition-opacity duration-150 hover:opacity-90">
-                {covers[row.id] ?? null}
-              </Link>
+            <li key={row.id} data-collection-id={row.id} className={cn(CARD, "group/card flex min-w-0 flex-col overflow-hidden")}>
+              <div className="relative">
+                <Link href={collectionHref(row.id)} tabIndex={-1} aria-hidden="true" className="block transition-opacity duration-150 hover:opacity-90">
+                  {covers[row.id] ?? null}
+                </Link>
+                {/* The Editor's card: the tags over the cover, on hover (or while the card has focus), owner 2026-12-14. */}
+                {editorView && row.businessLines.length + row.industries.length > 0 && (
+                  <ul
+                    data-cover-tags=""
+                    className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap gap-1 bg-gradient-to-t from-scrim/45 to-transparent p-3 pt-8 opacity-0 transition-opacity duration-150 group-focus-within/card:opacity-100 group-hover/card:opacity-100"
+                  >
+                    {row.businessLines.map((line) => (
+                      <li key={line} className={cn(TAG, "bg-surface-raised")}>
+                        {it.businessLines[line]}
+                      </li>
+                    ))}
+                    {row.industries.map((key) => (
+                      <li key={key} className={cn(TAG, "bg-surface-selected")}>
+                        {sectorLabel(key)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <div className="flex min-w-0 flex-1 flex-col gap-2.5 border-t border-border px-4 py-3.5">
                 <div className="flex min-w-0 items-center justify-between gap-3">
                   <Link
@@ -304,7 +348,7 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
                 <p className="truncate font-label text-[13px] text-foreground-muted">
                   {fill(copy.caseCount, { n: row.caseCount })} · {row.createdBy ?? copy.unknownCreator}
                 </p>
-                {row.businessLines.length + row.industries.length > 0 && (
+                {!editorView && row.businessLines.length + row.industries.length > 0 && (
                   <ul className="flex flex-wrap gap-1">
                     {row.businessLines.map((line) => (
                       <li key={line} className={TAG}>

@@ -50,6 +50,7 @@ vi.mock("@/modules/case-study", async () => {
     referencedAssetIds: actual.referencedAssetIds,
     BUSINESS_LINES: actual.BUSINESS_LINES,
     listClientSectors: async () => ok([{ key: "moda", label: "Moda" }]),
+    listClientIndustries: async () => ok({}),
     list: (scope: ListScope) => list(scope),
     getLiveRevision: (subject: unknown) => getLiveRevision(subject),
     getEditableRevision: (subject: unknown) => getEditableRevision(subject),
@@ -327,6 +328,8 @@ describe("LibraryPage", () => {
   });
 
   it("searches as the table does and combines the facets", async () => {
+    // Cliente and Anno are an owner's facets; the Editor filters by tags (below).
+    requireSurface.mockResolvedValue(shellFor("owner_designer"));
     list.mockResolvedValue(
       ok([
         listedCase(1, { name: "Sito", year: 2025 }),
@@ -346,6 +349,26 @@ describe("LibraryPage", () => {
     expect(facets).toContain('aria-label="Togli 2025"');
     expect(facets).toContain("Azzera tutto");
     expect(cardIds(await render({ q: "sito", cliente: ["LUM", "ACM"], anno: "2025" }))).toEqual([idOf(1)]);
+  });
+
+  it("gives the Editor the raccolte's tags as filters instead of Cliente and Anno, only those that find a case (owner 2026-12-14)", async () => {
+    requireSurface.mockResolvedValue(shellFor("account_sales_social"));
+    list.mockResolvedValue(
+      ok([
+        listedCase(1, { businessLines: ["branding"] }),
+        listedCase(2, { businessLines: ["video"], client: { id: "cccccccc-0000-4000-8000-000000000002", name: "Acme Spa", code: "ACM" } }),
+      ]),
+    );
+    const html = await render();
+    expect(html).not.toContain(">Cliente<");
+    expect(html).not.toContain(">Anno<");
+    expect(html).toMatch(/<button type="button" aria-pressed="false"[^>]*>Branding<\/button>/);
+    expect(html).toMatch(/<button type="button" aria-pressed="false"[^>]*>Video &amp; Motion<\/button>/);
+    // No case is Web design: not offered.
+    expect(html).not.toContain(">Web design<");
+    const picked = await render({ servizio: "video" });
+    expect(cardIds(picked)).toEqual([idOf(2)]);
+    expect(picked).toMatch(/<button type="button" aria-pressed="true"[^>]*>.*?Video &amp; Motion<\/button>/);
   });
 
   it("says when nothing matches, with Azzera ricerca e filtri", async () => {

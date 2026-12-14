@@ -1,12 +1,13 @@
 import { PageHeader } from "@/app/_components/page-header";
 import { ViewsToggle } from "@/app/_components/views-toggle";
 import { requireSurface } from "@/app/_lib/surface";
+import { can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import * as collection from "@/modules/collection";
 import { formatDateTime } from "@/shared/i18n/format";
 import { it } from "@/shared/i18n/it";
 import { log } from "@/shared/log";
-import { clientLogos, coverOf } from "../_lib/case-cover";
+import { clientLogos, collectionCoverOf, coverOf } from "../_lib/case-cover";
 import { CoverArt } from "../library/_components/library-card";
 import { CollectionsTable, type CollectionRow } from "./_components/collections-table";
 import { approvedCandidates } from "./_lib/candidates";
@@ -45,15 +46,21 @@ export default async function CollectionsPage({ searchParams }: { searchParams?:
     updatedLabel: formatDateTime(c.updatedAt, now),
     draft: c.approvedAt === null,
   }));
-  // The Galleria's covers: each raccolta's first case, drawn as the case Galleria draws it.
+  // The Editor's Raccolte (owner 2026-12-14): tag filters, search first, the Presentazione cover.
+  const editorView = !can(shell.actor, "list cases");
+  // The Galleria's covers: for the Editor each raccolta's Presentazione cover (with its own title);
+  // otherwise its first case's cover, drawn as the case Galleria draws it.
   const logoOf = clientLogos();
+  const coverFor = async (c: (typeof listed.value)[number]) => {
+    if (editorView) {
+      const edits = await collection.getCollectionEdits(c.id);
+      return collectionCoverOf(edits.ok ? edits.value : null);
+    }
+    return c.firstCase == null ? null : await coverOf(c.firstCase, logoOf);
+  };
   const covers =
     view === "gallery"
-      ? Object.fromEntries(
-          await Promise.all(
-            listed.value.map(async (c) => [c.id, <CoverArt key={c.id} cover={c.firstCase == null ? null : await coverOf(c.firstCase, logoOf)} />] as const),
-          ),
-        )
+      ? Object.fromEntries(await Promise.all(listed.value.map(async (c) => [c.id, <CoverArt key={c.id} cover={await coverFor(c)} />] as const)))
       : {};
   const toggle = (
     <ViewsToggle
@@ -69,7 +76,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams?:
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title={it.collections.title} lead={it.collections.lead} action={toggle} />
-      <CollectionsTable rows={rows} options={options} candidates={candidates.ok ? candidates.value : []} view={view} covers={covers} />
+      <CollectionsTable rows={rows} options={options} candidates={candidates.ok ? candidates.value : []} view={view} covers={covers} editorView={editorView} />
     </div>
   );
 }

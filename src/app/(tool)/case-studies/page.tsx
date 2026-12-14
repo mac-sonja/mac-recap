@@ -9,6 +9,7 @@ import { formatDateTime } from "@/shared/i18n/format";
 import { kickAiJobs } from "@/server/ai-jobs";
 import { candidateOf } from "../collections/_lib/candidates";
 import { CaseStudiesTable } from "./_components/case-studies-table";
+import { editorTagFilter } from "../_lib/editor-tag-filter";
 import { CaseViewsToggle } from "./_components/case-views-toggle";
 import { parseStatusFilter, type CaseStudyRow } from "./_components/filter-sort";
 
@@ -73,6 +74,9 @@ export default async function CaseStudiesPage({
       }
     : undefined;
 
+  // The Editor's list (owner 2026-12-14): the raccolte's tags as filters, each case by its client's industry.
+  const tagFilter = scope.status !== undefined ? await editorTagFilter(listed.value) : undefined;
+
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
@@ -101,6 +105,7 @@ export default async function CaseStudiesPage({
         // Only Approvato for a role that lists approved cases only: no status to filter by.
         showStatusFilter={scope.status === undefined}
         // Owner 2026-12-14: the Editor downloads a case straight from its row.
+        tagFilter={tagFilter}
         showDownload={scope.status !== undefined && can(actor, "export", { status: "approved" })}
         selection={selection}
       />

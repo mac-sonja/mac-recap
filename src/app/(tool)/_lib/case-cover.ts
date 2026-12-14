@@ -1,4 +1,7 @@
 import { boundValuesOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
+import { viewEditsOf } from "@/app/(wizard)/collections/[collectionId]/collection-data";
+import type { CollectionEdits } from "@/modules/collection";
+import { BRAND_INTRO, BRAND_PART_KEY, BRAND_TEMPLATE, NO_BOUND_VALUES, wordedPage } from "@/modules/rendering";
 import * as caseStudy from "@/modules/case-study";
 import { referencedAssetIds, type ListedCaseStudy } from "@/modules/case-study";
 import * as material from "@/modules/material";
@@ -67,4 +70,18 @@ export function clientLogos(): LogoOf {
     }
     return logo;
   };
+}
+
+/**
+ * A raccolta's Presentazione cover (owner 2026-12-14, the Editor's Raccolte Galleria): MAC's
+ * "Our projects" page that opens its file, with the raccolta's own title when it changed it.
+ */
+export function collectionCoverOf(edits: CollectionEdits | null): LibraryCover {
+  const texts =
+    edits === null
+      ? []
+      : viewEditsOf(edits).texts.filter(
+          (t) => t.partKey.toLowerCase() === BRAND_PART_KEY.toLowerCase() && t.formatId === "presentazione_16_9" && t.pageKey === BRAND_INTRO.pageKey,
+        );
+  return { template: BRAND_TEMPLATE, page: wordedPage(BRAND_INTRO, texts), assets: {}, values: NO_BOUND_VALUES };
 }

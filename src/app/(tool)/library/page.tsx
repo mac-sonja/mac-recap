@@ -10,6 +10,8 @@ import * as caseStudy from "@/modules/case-study";
 import type { ListedCaseStudy, ListScope } from "@/modules/case-study";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
+import { editorTagFilter } from "../_lib/editor-tag-filter";
+import { availableTags, BUSINESS_LINE_ORDER } from "../_lib/tag-filter";
 import { CaseViewsToggle } from "../case-studies/_components/case-views-toggle";
 import { candidateOf } from "../collections/_lib/candidates";
 import type { LibraryCardProps } from "./_components/library-card";
@@ -77,7 +79,13 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
   if (!listed.ok) throw new Error(`Approved case studies could not be listed: ${listed.error.code}`);
   // Approved only, whatever the list returns; newest approval first.
   const approved = sortByApproval(listed.value.filter((c) => c.status === "approved"));
-  const cases = approved.map(toLibraryCase);
+  // The Editor's Galleria (owner 2026-12-14): the raccolte's tags as filters, a case by its client's industry.
+  const editor = !can(actor, "list cases", {});
+  const tagData = editor ? await editorTagFilter(approved) : null;
+  const cases = approved.map((c) => {
+    const industry = tagData?.industryOf[c.id] ?? null;
+    return { ...toLibraryCase(c), industries: industry === null ? [] : [industry] };
+  });
 
   const options = facetOptions(cases);
   const state = withKnownFacets(parseLibraryState(await searchParams), options);
@@ -116,7 +124,24 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
         </div>
       ) : (
         <Selectable on={selectable} options={tagOptions} cases={candidates}>
-          <LibraryFilters state={{ ...state, page: shown.page }} options={options}>
+          <LibraryFilters
+            state={{ ...state, page: shown.page }}
+            options={options}
+            {...(tagData === null
+              ? {}
+              : {
+                  tags: {
+                    // Only the tags that still find a case among the ones searched.
+                    available: availableTags(
+                      filterCases(cases, { ...state, businessLines: [], industries: [] }),
+                      { businessLines: state.businessLines ?? [], industries: state.industries ?? [] },
+                      BUSINESS_LINE_ORDER,
+                      (key) => tagData.sectorLabels[key] ?? key,
+                    ),
+                    sectorLabels: tagData.sectorLabels,
+                  },
+                })}
+          >
             <div className="flex flex-col gap-4">
               <p role="status" className={cn("font-body text-[15px] text-foreground", shown.total > 0 && "sr-only")}>
                 {shown.total > 0

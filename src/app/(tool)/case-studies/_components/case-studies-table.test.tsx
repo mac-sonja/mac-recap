@@ -703,6 +703,25 @@ describe("Scarica on an Editor's rows (owner 2026-12-14)", () => {
   });
 });
 
+describe("the Editor's tag filters (owner 2026-12-14)", () => {
+  it("puts the search first and filters by Servizi and Settori, offering only tags that find a case", async () => {
+    const user = userEvent.setup();
+    const approved = rows.filter((r) => r.status === "approved");
+    const industryOf = Object.fromEntries(approved.map((r, i) => [r.id, i === 0 ? "moda" : null]));
+    render(<CaseStudiesTable rows={approved} canCreate={false} showStatusFilter={false} tagFilter={{ industryOf, sectorLabels: { moda: "Moda" } }} />);
+    const settori = screen.getByRole("group", { name: dict.tagFilters.industries });
+    expect(within(settori).getAllByRole("button").map((b) => b.textContent)).toEqual(["Moda"]);
+    await user.click(within(settori).getByRole("button", { name: "Moda" }));
+    expect(screen.getAllByRole("row").length - 1).toBe(1);
+    expect(screen.getByRole("row", { name: /Zeta/ })).toBeTruthy();
+  });
+
+  it("shows no tag filters without tagFilter", () => {
+    render(<CaseStudiesTable rows={rows} canCreate />);
+    expect(document.querySelector("[data-tag-facets]")).toBeNull();
+  });
+});
+
 describe("picking cases for a collection from the table", () => {
   const APPROVED_ID = rows[0].id;
   const selection = {
