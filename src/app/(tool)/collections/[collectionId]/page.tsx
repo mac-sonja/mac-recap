@@ -25,7 +25,7 @@ export default async function CollectionDetailPage({ params }: CollectionDetailP
   const { actor } = shell;
 
   const { collectionId } = await params;
-  const found = await collection.getCollection(collectionId);
+  const found = await collection.getCollection(collectionId, actor);
   if (!found.ok) {
     if (found.error.code === "COLLECTION_NOT_FOUND") redirect(collectionsHref());
     throw new Error(`Collection could not be loaded: ${found.error.code}`);

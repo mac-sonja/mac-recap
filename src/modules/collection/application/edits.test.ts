@@ -71,6 +71,7 @@ function stored(caseIds: string[] = [A1, A2], version = 3): StoredCollection {
     tags: { businessLines: ["branding"], industries: ["moda"] },
     caseIds,
     createdBy: { id: actor.id, name: "A" },
+    approvedAt: "2026-11-10T10:00:00Z",
     createdAt: "2026-11-11T10:00:00Z",
     updatedAt: "2026-11-11T10:00:00Z",
   };
@@ -91,6 +92,7 @@ function setup({
     rename: vi.fn(),
     setTags: vi.fn(),
     softDelete: vi.fn(),
+    approve: vi.fn(),
     recordExported: vi.fn(),
     edits: vi.fn(async (): Promise<Result<StoredCollectionEdits>> => ok(edits)),
     setTextEdit: vi.fn(async (_id: string, expected: number): Promise<Result<number>> => ok(expected + 1)),

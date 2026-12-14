@@ -6,6 +6,7 @@ import * as collection from "@/modules/collection";
 import { kickAiJobs } from "@/server/ai-jobs";
 import {
   addCollectionItems,
+  approveCollection,
   moveCollectionGroup,
   moveCollectionItem,
   regenerateCollectionPost,
@@ -38,6 +39,7 @@ const ACTIONS: CollectionActions = {
   setPageHidden: setCollectionPageHidden,
   setPageOrder: setCollectionPageOrder,
   requestPost: regenerateCollectionPost,
+  approve: approveCollection,
 };
 
 /**
@@ -56,7 +58,7 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
   if (shell === null) return null;
 
   const { collectionId } = await params;
-  const found = await collection.getCollection(collectionId);
+  const found = await collection.getCollection(collectionId, shell.actor);
   if (!found.ok) {
     if (found.error.code === "COLLECTION_NOT_FOUND") redirect(collectionsHref());
     throw new Error(`Collection could not be loaded: ${found.error.code}`);
@@ -92,6 +94,7 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
       actions={ACTIONS}
       exportCounts={exportCountsOf(detail)}
       post={viewPostOf(post.value)}
+      approved={detail.approvedAt !== null}
     />
   );
 }

@@ -44,6 +44,7 @@ describe("CollectionsPage (Story 5.10a)", () => {
           tags: { businessLines: ["video", "branding"], industries: ["moda"] },
           caseCount: 3,
           createdBy: { id: "u", name: "Giulia" },
+          approvedAt: "2026-11-10T10:00:00Z",
           createdAt: "2026-11-10T10:00:00Z",
           updatedAt: "2026-11-10T10:00:00Z",
         },

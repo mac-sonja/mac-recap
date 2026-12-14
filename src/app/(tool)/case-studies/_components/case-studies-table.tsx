@@ -67,6 +67,8 @@ export interface CaseStudiesTableProps {
   initialStatus?: StatusFilter;
   /** Keeps `?stato=` in the address in step with the filter (the Case page only), so reload and back keep it. */
   statusInUrl?: boolean;
+  /** The status segments; off where every row is Approvato (owner 2026-12-14, the editor's list). */
+  showStatusFilter?: boolean;
   /**
    * With `manage collections` (the Case history page): Approvato rows get a tick box, shown on
    * hover, and the ticked cases go into a new collection with **Crea raccolta**, as in the Galleria.
@@ -203,6 +205,7 @@ export function CaseStudiesTable({
   initialQuery = "",
   initialStatus = "all",
   statusInUrl = false,
+  showStatusFilter = true,
   selection,
 }: CaseStudiesTableProps) {
   const router = useRouter();
@@ -366,7 +369,7 @@ export function CaseStudiesTable({
               className={SEARCH_FIELD}
             />
           </div>
-          <StatusSegments value={status} onChange={setStatus} counts={counts} />
+          {showStatusFilter && <StatusSegments value={status} onChange={setStatus} counts={counts} />}
         </div>
       </div>
 

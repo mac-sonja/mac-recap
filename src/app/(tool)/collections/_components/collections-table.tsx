@@ -7,6 +7,7 @@ import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "re
 import { DANGER_ACTION, PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
 import { RowMenu } from "@/app/_components/row-menu";
+import { StatusBadge } from "@/app/_components/status-badge";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { collectionEditHref, collectionHref } from "@/app/_lib/routes";
 import { CollectionExportButton } from "@/app/(wizard)/collections/[collectionId]/_components/collection-export-button";
@@ -33,6 +34,8 @@ export interface CollectionRow {
   updatedAt: string;
   /** `updatedAt` formatted for display (Europe/Rome, Italian). */
   updatedLabel: string;
+  /** Not approved yet (owner 2026-12-14): only its creator sees it, marked Bozza. Absent: approved. */
+  draft?: boolean;
 }
 
 export interface CollectionsTableProps {
@@ -274,9 +277,12 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
                     className="cursor-pointer border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-surface-hover"
                   >
                     <td className="px-4 py-3.5 font-medium text-foreground-strong">
-                      <Link href={href} aria-label={fill(copy.openLabel, { name: row.name })} className="underline-offset-2 hover:underline">
-                        {row.name}
-                      </Link>
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <Link href={href} aria-label={fill(copy.openLabel, { name: row.name })} className="underline-offset-2 hover:underline">
+                          {row.name}
+                        </Link>
+                        {row.draft && <StatusBadge status="draft" />}
+                      </span>
                     </td>
                     <td className="px-4 py-3">
                       <ul className="flex max-w-xs flex-wrap gap-1">

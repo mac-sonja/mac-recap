@@ -51,6 +51,8 @@ export interface CollectionSummary {
   createdBy: { id: string; name: string | null };
   createdAt: string;
   updatedAt: string;
+  /** Null while it is its creator's draft (owner, 2026-12-14). */
+  approvedAt: string | null;
 }
 
 /**

@@ -22,6 +22,8 @@ export interface SidebarProps {
   showLibrary?: boolean;
   /** `manage collections` (every role, Story 5.10a): the Raccolte item, after Clienti (after Galleria without it). */
   showCollections?: boolean;
+  /** Owner 2026-12-14, the editor: Raccolte right after the Dashboard, before Case history and Clienti. */
+  collectionsFirst?: boolean;
   /** `manage users` (admin): the Organizzazione item, right after Clienti. */
   showOrganization?: boolean;
   displayName: string;
@@ -105,6 +107,7 @@ export function Sidebar({
   showClients,
   showLibrary = false,
   showCollections = false,
+  collectionsFirst = false,
   showOrganization = false,
   displayName,
   roleLabel,
@@ -118,6 +121,7 @@ export function Sidebar({
   // The list and every client's page.
   const isClients = pathname === "/clients" || pathname.startsWith("/clients/");
   const isCollections = pathname === "/collections" || pathname.startsWith("/collections/");
+  const collectionsLink = <NavLink href="/collections" icon={Layers} label={it.shell.nav.collections} active={isCollections} />;
 
   return (
     <aside className="sticky top-0 flex h-dvh w-16 shrink-0 flex-col border-r bg-surface-sidebar xl:w-64">
@@ -143,6 +147,7 @@ export function Sidebar({
           </Link>
         )}
         {showCaseStudies && <NavLink href="/home" icon={LayoutDashboard} label={it.shell.nav.home} active={isHome} />}
+        {showCollections && collectionsFirst && collectionsLink}
         {showCaseStudies && (
           <NavLink
             href="/case-studies"
@@ -158,7 +163,7 @@ export function Sidebar({
           <NavLink href="/library" icon={Library} label={it.shell.nav.library} active={pathname === "/library"} />
         )}
         {showClients && <NavLink href="/clients" icon={Building2} label={it.shell.nav.clients} active={isClients} />}
-        {showCollections && <NavLink href="/collections" icon={Layers} label={it.shell.nav.collections} active={isCollections} />}
+        {showCollections && !collectionsFirst && collectionsLink}
         {showOrganization && (
           <NavLink
             href="/organization"

@@ -50,7 +50,7 @@ function fakes(rows: Profile[], user: SessionUser | null = null) {
 describe("signIn", () => {
   it.each([
     ["owner_designer", "/home"],
-    ["account_sales_social", "/library"],
+    ["account_sales_social", "/home"],
     ["admin", "/home"],
   ] as const)("lands %s on %s", async (role, landing) => {
     const { session } = fakes([profile({ role })], { email: "anna@menatcode.it", metadata: {} });
@@ -76,7 +76,7 @@ describe("signIn", () => {
 
   it("creates a confirmed company sign-up's profile as account/sales/social", async () => {
     const { session, profiles } = fakes([], { email: "anna@menatcode.it", metadata });
-    expect(await session.signIn("anna@menatcode.it", "pw")).toEqual(ok("/library"));
+    expect(await session.signIn("anna@menatcode.it", "pw")).toEqual(ok("/home"));
     expect(profiles.create).toHaveBeenCalledWith({
       email: "anna@menatcode.it",
       displayName: "Anna",
@@ -126,7 +126,7 @@ describe("signUp", () => {
 describe("confirmEmailLink", () => {
   it("lands a confirmed sign-up on its role's page", async () => {
     const { session } = fakes([], { email: "anna@menatcode.it", metadata });
-    expect(await session.confirmEmailLink({ tokenHash: "h", type: "signup" })).toEqual(ok("/library"));
+    expect(await session.confirmEmailLink({ tokenHash: "h", type: "signup" })).toEqual(ok("/home"));
   });
 
   it.each(["invite", "recovery"] as const)("sends %s links to set a password", async (type) => {
@@ -156,7 +156,7 @@ describe("setPassword", () => {
     const user = { email: "anna@menatcode.it", metadata: {} };
     const short = await fakes([profile()], user).session.setPassword("corta");
     expect(!short.ok && short.error.code).toBe("INVALID_INPUT");
-    expect(await fakes([profile()], user).session.setPassword("una-password")).toEqual(ok("/library"));
+    expect(await fakes([profile()], user).session.setPassword("una-password")).toEqual(ok("/home"));
   });
 });
 

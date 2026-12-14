@@ -219,7 +219,7 @@ function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
   const href = rowHref(row);
   const tickable = useClientTickable(row.id);
   return (
-    <li data-client-id={row.id} className="relative">
+    <li data-client-id={row.id} className="group/card relative">
       <Link
         href={href}
         className={cn(
@@ -227,7 +227,7 @@ function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
           "group flex h-full flex-col gap-4 p-4 transition-[box-shadow,transform] duration-200 ease-out hover:shadow-popover active:scale-[0.99]",
         )}
       >
-        {/* Room for the tick box, which sits over the card's top right. */}
+        {/* Room for the tick box, which shows over the card's top right on hover. */}
         <span className={cn("flex min-w-0 items-center gap-3", tickable && "pr-9")}>
           <ClientMark row={row} />
           <span className="flex min-w-0 flex-col">

@@ -24,7 +24,7 @@ export default async function CollectionsPage() {
   const shell = await requireSurface("manage collections");
   if (shell === null) return null;
 
-  const [listed, sectors, candidates] = await Promise.all([collection.listCollections(), caseStudy.listClientSectors(), approvedCandidates()]);
+  const [listed, sectors, candidates] = await Promise.all([collection.listCollections(shell.actor), caseStudy.listClientSectors(), approvedCandidates()]);
   if (!listed.ok) throw new Error(`Collections could not be listed: ${listed.error.code}`);
   if (!candidates.ok) log.warn(`collection candidates could not be listed: ${candidates.error.code}`);
   const now = new Date();
@@ -38,6 +38,7 @@ export default async function CollectionsPage() {
     createdBy: c.createdBy.name,
     updatedAt: c.updatedAt,
     updatedLabel: formatDateTime(c.updatedAt, now),
+    draft: c.approvedAt === null,
   }));
   const options = { businessLines: caseStudy.BUSINESS_LINES, sectors: sectors.ok ? sectors.value : [], sectorsFailed: !sectors.ok };
 

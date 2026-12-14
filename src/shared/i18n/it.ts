@@ -81,6 +81,27 @@ export const it = {
       body: "Carica il materiale e scrivi due righe: al racconto pensiamo insieme.",
       action: "Inizia ora",
     },
+    /** The editor's Dashboard (owner 2026-12-14): totals, its raccolte to approve, and a start on a presentation. */
+    editor: {
+      lead: "Le case history approvate, i clienti e le raccolte del team.",
+      stats: {
+        cases: "Case history",
+        clients: "Clienti",
+        collections: "Raccolte",
+      },
+      review: {
+        heading: "Da approvare",
+        empty: "Nessuna raccolta da approvare. Quando ne crei una, la ritrovi qui finché non la approvi.",
+        seeAll: "Tutte le raccolte",
+        /** A raccolta's line: `{n}` cases. */
+        count: "{n} case",
+      },
+      start: {
+        heading: "Devi presentare un cliente?",
+        body: "Scegli le case giuste e mettile in una raccolta: è la tua presentazione, pronta da scaricare.",
+        action: "Crea presentazione",
+      },
+    },
   },
   caseStudies: {
     heading: "Case history",
@@ -1056,7 +1077,7 @@ export const it = {
       /** Step 1 from Raccolte: the tags pick the cases. */
       descriptionTags: "Dai un nome e scegli i tag: poi ti mostriamo le case che li hanno.",
       /** Step 2. */
-      descriptionCases: "Togli le case che non vuoi. Le case di un cliente restano insieme.",
+      descriptionCases: "Togli le case che non vuoi.",
       /** `{n}` is the step, out of 2. */
       step: "Passo {n} di 2",
       next: "Avanti",
@@ -1204,10 +1225,11 @@ export const it = {
       /** A page row: its place `{n}` and its `{name}`. */
       pageRow: "{n} · {name}",
     },
-    /** The page's changes wait for **Salva** (owner 2026-12-01). */
+    /** The page's changes save by themselves (owner 2026-12-14, as a case's); the questions below show only while a save is still due. */
     save: {
-      button: "Salva",
-      /** Next to Salva while something is unsaved. */
+      /** The save state in the top bar. */
+      saving: "Salvataggio…",
+      savedState: "Salvato",
       unsaved: "Modifiche non salvate",
       saved: "Modifiche salvate.",
       /** Before an action that reads the page again (Aggiungi, Rimuovi, Salva tag, Esporta). */
@@ -1217,6 +1239,18 @@ export const it = {
       /** Leaving the page (the back arrow, a link). */
       leaveTitle: "Hai modifiche non salvate. Uscire senza salvarle?",
       leave: "Esci senza salvare",
+    },
+    /**
+     * **Approva** (owner 2026-12-14): a new collection is its creator's draft until approved, then
+     * every person in the workspace sees it.
+     */
+    approve: {
+      button: "Approva",
+      /** Shown instead of Approva once it is approved. */
+      approved: "Approvata",
+      hint: "Finché non la approvi, la vedi solo tu.",
+      done: "Raccolta approvata. Ora la vede tutto il team.",
+      failed: "Non siamo riusciti ad approvarla. Riprova.",
     },
     /** **Ripristina tutti i testi**: every text back to its original, as an unsaved change. */
     resetTexts: {

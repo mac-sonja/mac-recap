@@ -44,6 +44,12 @@ export interface CollectionRepository {
   /** Soft-deletes it. `err COLLECTION_NOT_FOUND` when unknown or already deleted. */
   softDelete(id: string, actorId: string): Promise<Result<void>>;
   /**
+   * **Approva** (owner, 2026-12-14): makes the creator's draft visible to everyone; returns when it
+   * was approved (kept when it already was). `err COLLECTION_NOT_FOUND` when unknown, deleted, or
+   * another person's draft; `INVALID_INPUT`.
+   */
+  approve(id: string, actorId: string): Promise<Result<string>>;
+  /**
    * Logs one `collection_exported` event (Story 5.10b) at its current version, which it doesn't
    * bump. `err COLLECTION_NOT_FOUND` when unknown or deleted, `INVALID_INPUT`.
    */

@@ -37,7 +37,7 @@ function refusalOf(error: { code: string; message: string; details?: string | nu
 }
 
 const COLUMNS =
-  "id, name, version, created_at, updated_at, created_by, creator:profile!collection_created_by_fkey(display_name, role), items:collection_item(case_id, position), tags:collection_tag(kind, key)";
+  "id, name, version, created_at, updated_at, approved_at, created_by, creator:profile!collection_created_by_fkey(display_name, role), items:collection_item(case_id, position), tags:collection_tag(kind, key)";
 
 interface Row {
   id: string;
@@ -45,6 +45,7 @@ interface Row {
   version: number;
   created_at: string;
   updated_at: string;
+  approved_at: string | null;
   created_by: string;
   creator: { display_name: string; role: string } | null;
   items: { case_id: string; position: number }[] | null;
@@ -64,6 +65,7 @@ function toCollection(row: Row): StoredCollection {
     createdBy: { id: row.created_by, name: row.creator === null || row.creator.role === "system" ? null : row.creator.display_name },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    approvedAt: row.approved_at ?? null,
   };
 }
 
@@ -297,6 +299,15 @@ export function createSupabaseCollectionRepository(
         }),
         { collectionId: id },
         versionOf,
+      );
+    },
+
+    approve(id, actorId) {
+      return write(
+        "approve",
+        client().rpc("approve_collection", { p_collection_id: id, p_actor_id: actorId }),
+        { collectionId: id, actorId },
+        (data) => (typeof data === "string" ? data : null),
       );
     },
 

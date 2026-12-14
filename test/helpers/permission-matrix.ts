@@ -144,6 +144,8 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
       requestCollectionExport: EVERYONE,
       getCollectionExportStatus: EVERYONE,
       prepareCollectionExport: EVERYONE,
+      // Owner 2026-12-14: every role approves its own draft collections.
+      approveCollection: EVERYONE,
     },
   },
 };

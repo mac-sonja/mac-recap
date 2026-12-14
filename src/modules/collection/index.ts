@@ -16,8 +16,9 @@ import type { CollectionPostSource } from "@/modules/generation";
 import * as jobs from "@/modules/jobs";
 import { it } from "@/shared/i18n/it";
 import { log } from "@/shared/log";
-import type { CollectionTags, CollectionWrite } from "@/modules/collection/domain/collection";
-import type { Result } from "@/shared/result";
+import { visibleTo, type CollectionTags, type CollectionWrite } from "@/modules/collection/domain/collection";
+import { z } from "zod";
+import { err, ok, type Result } from "@/shared/result";
 
 export {
   COLLECTION_ITEMS_MAX,
@@ -33,6 +34,36 @@ export type { CollectionEdits, CollectionEditWrite, CollectionTextEdit } from "@
 export { COLLECTION_POST_STATUSES } from "@/modules/collection/domain/post";
 export type { CollectionPostStatus } from "@/modules/collection/domain/post";
 export type { CollectionPost, CollectionPostRequestWrite } from "@/modules/collection/application/post";
+
+/**
+ * Drafts (owner, 2026-12-14): a collection not yet approved exists only for its creator. Every
+ * read and write a person makes on one collection passes here first: another person's draft is
+ * `COLLECTION_NOT_FOUND`, as if it weren't there. An id that isn't a uuid is left to the use case.
+ */
+async function visibleCollection(actor: Actor, input: unknown): Promise<Result<void>> {
+  const raw = typeof input === "string" ? input : typeof input === "object" && input !== null && "collectionId" in input ? input.collectionId : null;
+  const id = z.uuid().safeParse(raw);
+  if (!id.success) return ok(undefined);
+  const found = await createSupabaseCollectionRepository().find(id.data.toLowerCase());
+  if (!found.ok) return found;
+  if (found.value !== null && !visibleTo(found.value, actor.id)) {
+    return err({ code: "COLLECTION_NOT_FOUND", message: "No collection with this id.", details: { collectionId: id.data } });
+  }
+  return ok(undefined);
+}
+
+/** Runs `use` only when `actor` may see the collection `input` names. */
+async function seen<T>(actor: Actor, input: unknown, run: () => Promise<Result<T>>): Promise<Result<T>> {
+  const visible = await visibleCollection(actor, input);
+  return visible.ok ? run() : visible;
+}
+
+/** Whether `actor` may see collection `collectionId` (approved, or their own draft); an unknown id is left to the caller's read. */
+export async function canSeeCollection(actor: Actor, collectionId: unknown): Promise<Result<boolean>> {
+  const visible = await visibleCollection(actor, collectionId);
+  if (visible.ok) return ok(true);
+  return visible.error.code === "COLLECTION_NOT_FOUND" ? ok(false) : visible;
+}
 
 const collectionUseCases = () =>
   makeCollectionUseCases({
@@ -103,7 +134,7 @@ export async function createCollection(actor: Actor, input: unknown): Promise<Re
  * collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND`; nothing is written on any error.
  */
 export async function duplicateCollection(actor: Actor, input: unknown): Promise<Result<CollectionDuplicate>> {
-  const copied = await collectionUseCases().duplicate(actor, input);
+  const copied = await seen(actor, input, () => collectionUseCases().duplicate(actor, input));
   if (!copied.ok || copied.value.postCopied) return copied;
   const requested = await collectionPostUseCases().request(actor, copied.value.collectionId, copied.value.version);
   if (!requested.ok) {
@@ -116,8 +147,23 @@ export async function duplicateCollection(actor: Actor, input: unknown): Promise
  * Every live collection, newest update first: name, tags, the number of its cases not deleted,
  * who created it, and when it changed. Call only after `authorize(actor, 'manage collections')`.
  */
-export function listCollections(): Promise<Result<CollectionSummary[]>> {
-  return collectionUseCases().list();
+export async function listCollections(viewer: Actor): Promise<Result<CollectionSummary[]>> {
+  const listed = await collectionUseCases().list();
+  return listed.ok ? ok(listed.value.filter((c) => visibleTo(c, viewer.id))) : listed;
+}
+
+/**
+ * **Approva** in a collection's configurator (owner, 2026-12-14): input `{ collectionId }`. The
+ * creator's draft becomes visible to the whole workspace; approving again changes nothing.
+ * Returns `{ collectionId, approvedAt }`. Call only after `authorize(actor, 'manage
+ * collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND` (unknown, deleted, another's draft).
+ */
+export async function approveCollection(actor: Actor, input: unknown): Promise<Result<{ collectionId: string; approvedAt: string }>> {
+  const parsed = z.object({ collectionId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return err({ code: "INVALID_INPUT", message: "Invalid or missing: collectionId.", details: { fields: ["collectionId"] } });
+  const collectionId = parsed.data.collectionId.toLowerCase();
+  const approved = await createSupabaseCollectionRepository().approve(collectionId, actor.id);
+  return approved.ok ? ok({ collectionId, approvedAt: approved.value }) : approved;
 }
 
 /**
@@ -127,8 +173,10 @@ export function listCollections(): Promise<Result<CollectionSummary[]>> {
  * `authorize(actor, 'manage collections')`. `COLLECTION_NOT_FOUND` for an unknown, malformed or
  * deleted id.
  */
-export function getCollection(collectionId: unknown): Promise<Result<CollectionDetail>> {
-  return collectionUseCases().get(collectionId);
+export function getCollection(collectionId: unknown, viewer?: Actor): Promise<Result<CollectionDetail>> {
+  // Without a viewer (the export's own read, after its action checked who asked) every live collection.
+  if (viewer === undefined) return collectionUseCases().get(collectionId);
+  return seen(viewer, collectionId, () => collectionUseCases().get(collectionId));
 }
 
 /**
@@ -137,7 +185,7 @@ export function getCollection(collectionId: unknown): Promise<Result<CollectionD
  * collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function renameCollection(actor: Actor, input: unknown): Promise<Result<{ collectionId: string; version: number; name: string }>> {
-  return collectionUseCases().rename(actor, input);
+  return seen(actor, input, () => collectionUseCases().rename(actor, input));
 }
 
 /**
@@ -146,7 +194,7 @@ export function renameCollection(actor: Actor, input: unknown): Promise<Result<{
  * `authorize(actor, 'manage collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function retagCollection(actor: Actor, input: unknown): Promise<Result<{ collectionId: string; version: number; tags: CollectionTags }>> {
-  return collectionUseCases().retag(actor, input);
+  return seen(actor, input, () => collectionUseCases().retag(actor, input));
 }
 
 /**
@@ -154,7 +202,7 @@ export function retagCollection(actor: Actor, input: unknown): Promise<Result<{ 
  * after `authorize(actor, 'manage collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND`.
  */
 export function deleteCollection(actor: Actor, input: unknown): Promise<Result<void>> {
-  return collectionUseCases().remove(actor, input);
+  return seen(actor, input, () => collectionUseCases().remove(actor, input));
 }
 
 /**
@@ -164,7 +212,7 @@ export function deleteCollection(actor: Actor, input: unknown): Promise<Result<v
  * `STALE_COLLECTION`, `CASE_NOT_COLLECTABLE`, `COLLECTION_FULL`.
  */
 export function addCollectionItems(actor: Actor, input: unknown): Promise<Result<CollectionWrite>> {
-  return collectionUseCases().addItems(actor, input);
+  return seen(actor, input, () => collectionUseCases().addItems(actor, input));
 }
 
 /**
@@ -173,7 +221,7 @@ export function addCollectionItems(actor: Actor, input: unknown): Promise<Result
  * `authorize(actor, 'manage collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function removeCollectionItems(actor: Actor, input: unknown): Promise<Result<CollectionWrite>> {
-  return collectionUseCases().removeItems(actor, input);
+  return seen(actor, input, () => collectionUseCases().removeItems(actor, input));
 }
 
 /**
@@ -182,7 +230,7 @@ export function removeCollectionItems(actor: Actor, input: unknown): Promise<Res
  * `INVALID_INPUT`, `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function moveCollectionGroup(actor: Actor, input: unknown): Promise<Result<CollectionWrite>> {
-  return collectionUseCases().moveGroup(actor, input);
+  return seen(actor, input, () => collectionUseCases().moveGroup(actor, input));
 }
 
 /**
@@ -191,7 +239,7 @@ export function moveCollectionGroup(actor: Actor, input: unknown): Promise<Resul
  * `INVALID_INPUT`, `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function moveCollectionItem(actor: Actor, input: unknown): Promise<Result<CollectionWrite>> {
-  return collectionUseCases().moveItem(actor, input);
+  return seen(actor, input, () => collectionUseCases().moveItem(actor, input));
 }
 
 /**
@@ -201,7 +249,7 @@ export function moveCollectionItem(actor: Actor, input: unknown): Promise<Result
  * collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND`.
  */
 export function recordCollectionExported(actor: Actor, input: unknown): Promise<Result<void>> {
-  return collectionUseCases().recordExported(actor, input);
+  return seen(actor, input, () => collectionUseCases().recordExported(actor, input));
 }
 
 /**
@@ -224,7 +272,7 @@ export function getCollectionEdits(collectionId: unknown): Promise<Result<Collec
  * `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function setCollectionText(actor: Actor, input: unknown): Promise<Result<CollectionEditWrite>> {
-  return collectionEditUseCases().setText(actor, input);
+  return seen(actor, input, () => collectionEditUseCases().setText(actor, input));
 }
 
 /**
@@ -234,7 +282,7 @@ export function setCollectionText(actor: Actor, input: unknown): Promise<Result<
  * `INVALID_INPUT`, `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function restoreCollectionText(actor: Actor, input: unknown): Promise<Result<CollectionEditWrite>> {
-  return collectionEditUseCases().restoreText(actor, input);
+  return seen(actor, input, () => collectionEditUseCases().restoreText(actor, input));
 }
 
 /**
@@ -244,7 +292,7 @@ export function restoreCollectionText(actor: Actor, input: unknown): Promise<Res
  * `authorize(actor, 'manage collections')`. `INVALID_INPUT`, `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function setCollectionPageHidden(actor: Actor, input: unknown): Promise<Result<CollectionEditWrite>> {
-  return collectionEditUseCases().setPageHidden(actor, input);
+  return seen(actor, input, () => collectionEditUseCases().setPageHidden(actor, input));
 }
 
 /**
@@ -254,7 +302,7 @@ export function setCollectionPageHidden(actor: Actor, input: unknown): Promise<R
  * `INVALID_INPUT`, `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function setCollectionPageOrder(actor: Actor, input: unknown): Promise<Result<CollectionEditWrite>> {
-  return collectionEditUseCases().setPageOrder(actor, input);
+  return seen(actor, input, () => collectionEditUseCases().setPageOrder(actor, input));
 }
 
 /**
@@ -276,7 +324,7 @@ export function getCollectionPost(collectionId: unknown): Promise<Result<Collect
  * `COLLECTION_NOT_FOUND`, `STALE_COLLECTION`.
  */
 export function requestCollectionPost(actor: Actor, input: unknown): Promise<Result<CollectionPostRequestWrite>> {
-  return collectionPostUseCases().requestPost(actor, input);
+  return seen(actor, input, () => collectionPostUseCases().requestPost(actor, input));
 }
 
 /**

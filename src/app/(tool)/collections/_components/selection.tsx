@@ -92,6 +92,7 @@ export function SelectBox({
   label,
   className,
   data,
+  hoverOnly,
 }: {
   checked: boolean;
   onChange: () => void;
@@ -99,13 +100,19 @@ export function SelectBox({
   className: string;
   /** Data attributes for the input (tests and styling hooks). */
   data?: Record<`data-${string}`, string>;
+  /**
+   * Hidden until its card (a `group/card` ancestor) is hovered (owner 2026-12-14, Clienti); shown
+   * while ticked, focused, or while anything is ticked (`shown`).
+   */
+  hoverOnly?: { shown: boolean };
 }) {
   return (
     <label
       className={cn(
-        "absolute z-[1] flex size-7 cursor-pointer items-center justify-center rounded-md bg-surface-raised/90 shadow-control transition-colors duration-150 hover:bg-surface-raised",
-        "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring",
+        "absolute z-[1] flex size-7 cursor-pointer items-center justify-center rounded-md bg-surface-raised/90 shadow-control transition-[opacity,background-color] duration-150 hover:bg-surface-raised",
+        "has-[:focus-visible]:opacity-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus-ring",
         checked && "bg-primary hover:bg-primary-hover",
+        hoverOnly !== undefined && !checked && !hoverOnly.shown && "opacity-0 group-hover/card:opacity-100",
         className,
       )}
     >

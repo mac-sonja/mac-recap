@@ -89,6 +89,7 @@ const actions = {
   setPageHidden: vi.fn<CollectionActions["setPageHidden"]>(),
   setPageOrder: vi.fn<CollectionActions["setPageOrder"]>(),
   requestPost: vi.fn<CollectionActions["requestPost"]>(),
+  approve: vi.fn<CollectionActions["approve"]>(),
 };
 
 function view(groups: CollectionGroup[] = GROUPS, version = 7, exportCounts = { available: 2, unavailable: 1 }, edits: ViewEdits = NO_EDITS, post: ViewPost = NO_POST) {
@@ -110,6 +111,8 @@ function view(groups: CollectionGroup[] = GROUPS, version = 7, exportCounts = { 
       actions={actions}
       exportCounts={exportCounts}
       post={post}
+      approved={false}
+      autosaveDelay={AUTOSAVE}
     />
   );
 }
@@ -118,10 +121,15 @@ const groupOrder = () => [...pagine().querySelectorAll("[data-group]")].map((el)
 
 const pagine = () => screen.getByRole("complementary", { name: dict.collection.pages.label });
 const copy = dict.collection;
-const saveButton = () => screen.getByRole("button", { name: copy.save.button });
-/** Presses **Salva** and lets its writes run. */
-const pressSave = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(saveButton());
+/** The autosave's delay here: long, so it runs only when a test moves the clock with `pressSave`. */
+const AUTOSAVE = 60_000;
+/** The top bar's save state: `saved`, `pending` (a change waits) or `saving`. */
+const saveState = () => document.querySelector("[data-save-state]")!.getAttribute("data-save-state");
+/** Lets the autosave run (owner 2026-12-14: no Salva any more) and its writes finish. */
+// Callers still pass their user, from when this pressed Salva; it is not needed any more.
+const pressSave = async (...args: [ReturnType<typeof userEvent.setup>?]) => {
+  void args;
+  await act(() => vi.advanceTimersByTimeAsync(AUTOSAVE));
   await act(async () => {});
 };
 const calls = () => Object.values(actions).reduce((n, action) => n + action.mock.calls.length, 0);
@@ -132,7 +140,14 @@ beforeEach(() => {
   window.sessionStorage.clear();
   for (const action of Object.values(actions)) action.mockReset();
 });
-afterEach(cleanup);
+// The clock runs on its own (user events need it) but the autosave waits for `pressSave`.
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("a collection's page (Story 5.10a)", () => {
   it("shows its name, tags, the client's intro and closing around 2 cases, and a case with no approved revision", () => {
@@ -179,16 +194,15 @@ describe("a collection's page (Story 5.10a)", () => {
     await pressSave(user);
     expect(actions.moveGroup).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, clientId: "client-b", to: 0 });
     expect(groupOrder()).toEqual(["client-b", "client-a"]);
-    expect(screen.getByRole("status").textContent).toBe(copy.save.saved);
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
-    expect(screen.queryByText(copy.save.unsaved)).toBeNull();
+        expect(saveState()).toBe("saved");
+    expect(saveState()).toBe("saved");
   });
 
-  it("has Salva inactive while nothing is unsaved, and writes nothing then", async () => {
+  it("shows Salvato while nothing is unsaved, and writes nothing then", async () => {
     const user = userEvent.setup();
     renderView();
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
-    expect(screen.queryByText(copy.save.unsaved)).toBeNull();
+    expect(saveState()).toBe("saved");
+    expect(saveState()).toBe("saved");
     await pressSave(user);
     expect(calls()).toBe(0);
   });
@@ -220,7 +234,7 @@ describe("a collection's page (Story 5.10a)", () => {
     await pressSave(user);
     await waitFor(() => expect(screen.getByRole("status", { hidden: false }).textContent).toBe(copy.orderFailed));
     expect(refresh).toHaveBeenCalled();
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(saveState()).toBe("saved");
     const order = [...pagine().querySelectorAll("[data-group]")].map((el) => el.getAttribute("data-group"));
     expect(order).toEqual(["client-a", "client-b"]);
   });
@@ -263,7 +277,7 @@ describe("a collection's page (Story 5.10a)", () => {
     expect(groupOrder()).toEqual(["client-b", "client-a"]);
     const cases = [...pagine().querySelectorAll('[data-group="client-a"] [data-row^="case:"]')].map((el) => el.getAttribute("data-row"));
     expect(cases).toEqual(["case:a1", "case:a2"]);
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(saveState()).toBe("saved");
   });
 
   it("refuses a case dropped on another client's group, and says why", async () => {
@@ -488,7 +502,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     fireEvent.input(typing);
     fireEvent.focusOut(typing);
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(fill(edits.textTooLong, { max: 5000 })));
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(saveState()).toBe("saved");
     expect(actions.setText).not.toHaveBeenCalled();
   });
 
@@ -592,7 +606,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     });
     const keys = [...pagine().querySelectorAll("[data-page-row]")].map((el) => el.getAttribute("data-page-row"));
     expect(keys).toEqual(run.entries.map((e) => e.pageKey));
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(saveState()).toBe("saved");
     expect(calls()).toBe(0);
   });
 
@@ -630,7 +644,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     await openRun(user, "Caso A1");
     await user.click(hideButton(last!.page.name));
     expect(screen.getByRole("status").textContent).toBe(edits.lastPage);
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(saveState()).toBe("saved");
     expect(actions.setPageHidden).not.toHaveBeenCalled();
   });
 
@@ -679,7 +693,7 @@ describe("a collection's own edits (Story 5.11a)", () => {
     const blank = typeIn(" \u00a0\n ");
     fireEvent.focusOut(blank.typing);
     await act(async () => {});
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(saveState()).toBe("saved");
     expect(actions.setText).not.toHaveBeenCalled();
     expect(node(blank.page.pageKey, blank.el.elementId).textContent).toContain(blank.el.text!.slice(0, 5));
     const words = typeIn("Due\u00a0parole \n");
@@ -824,7 +838,7 @@ describe("unsaved changes and Salva (owner 2026-12-01)", () => {
     // Annulla: nothing changes.
     await user.click(within(dialog()).getByRole("button", { name: copy.resetTexts.cancel }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
+    expect(saveState()).toBe("saved");
     await user.click(screen.getByRole("button", { name: copy.resetTexts.button }));
     await user.click(within(dialog()).getByRole("button", { name: copy.resetTexts.confirm }));
     expect(document.querySelector("[data-text-mark]")).toBeNull();
@@ -904,8 +918,9 @@ describe("unsaved changes and Salva (owner 2026-12-01)", () => {
     await user.click(within(dialog()).getByRole("button", { name: copy.add.confirm }));
     await waitFor(() => expect(dialog().textContent).toContain(copy.save.askTitle));
     await user.click(within(dialog()).getByRole("button", { name: copy.save.saveAndContinue }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("status").textContent).toBe(dict.collections.stale);
+    // The failed save says so and brings Aggiungi casi back, its cases still picked.
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(dict.collections.stale));
+    await waitFor(() => expect(dialog().textContent).toContain(copy.add.title));
     expect(refresh).toHaveBeenCalled();
     expect(actions.addItems).not.toHaveBeenCalled();
   });
@@ -968,7 +983,7 @@ describe("unsaved changes and Salva (owner 2026-12-01)", () => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    expect(saveButton().getAttribute("aria-disabled")).toBeNull();
+    expect(saveState()).toBe("pending");
     expect(screen.getByText(copy.save.unsaved)).toBeTruthy();
   });
 
@@ -1322,5 +1337,45 @@ describe("the collection's summary post in Video and Carosello (owner, 2026-12-0
     pick(/Carosello/);
     await userEvent.setup().click(screen.getByRole("button", { name: post.retry }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(post.requestFailed));
+  });
+});
+
+describe("autosave and Approva (owner 2026-12-14)", () => {
+  it("saves a change by itself, with no Salva button", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"]));
+    renderView();
+    expect(screen.queryByRole("button", { name: "Salva" })).toBeNull();
+    await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
+    await user.click(screen.getByRole("menuitem", { name: copy.pages.moveUp }));
+    expect(saveState()).toBe("pending");
+    await pressSave();
+    expect(actions.moveGroup).toHaveBeenCalledTimes(1);
+    expect(saveState()).toBe("saved");
+    expect(screen.getByText(copy.save.savedState)).toBeTruthy();
+  });
+
+  it("Approva saves what is pending, then approves: Approvata takes its place", async () => {
+    const user = userEvent.setup();
+    actions.moveGroup.mockResolvedValue(write(["b1", "a1", "a2"]));
+    actions.approve.mockResolvedValue({ ok: true, value: { collectionId: "c1", approvedAt: "2026-12-14T10:00:00Z" } });
+    renderView();
+    await user.click(within(pagine()).getByRole("button", { name: fill(copy.pages.menu, { name: "Beta" }) }));
+    await user.click(screen.getByRole("menuitem", { name: copy.pages.moveUp }));
+    await user.click(screen.getByRole("button", { name: copy.approve.button }));
+    await waitFor(() => expect(actions.approve).toHaveBeenCalledWith({ collectionId: "c1" }));
+    expect(actions.moveGroup.mock.invocationCallOrder[0]).toBeLessThan(actions.approve.mock.invocationCallOrder[0]!);
+    expect(screen.queryByRole("button", { name: copy.approve.button })).toBeNull();
+    expect(screen.getByText(copy.approve.approved)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(copy.approve.done);
+  });
+
+  it("keeps Approva and says so when the approval fails", async () => {
+    const user = userEvent.setup();
+    actions.approve.mockResolvedValue({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
+    renderView();
+    await user.click(screen.getByRole("button", { name: copy.approve.button }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(copy.approve.failed));
+    expect(screen.getByRole("button", { name: copy.approve.button })).toBeTruthy();
   });
 });

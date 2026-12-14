@@ -181,3 +181,18 @@ describe("Loading", () => {
     expect(html).not.toMatch(/(^|[\s"])animate-pulse/);
   });
 });
+
+describe("CaseStudiesPage for the editor (owner 2026-12-14)", () => {
+  it("lists the approved cases only, read-only: no status filter, no Modifica, no new case, ticks for a raccolta", async () => {
+    requireSurface.mockResolvedValue(shell("account_sales_social", "/home"));
+    list.mockResolvedValue(ok([caseStudy({ status: "approved", headRevisionId: "r1", approvedRevisionId: "r1" })]));
+    const html = await renderPage();
+    expect(list).toHaveBeenCalledExactlyOnceWith({ status: "approved" });
+    expect(html).toContain("Rebrand");
+    expect(html).toContain('href="/case-studies/aaaaaaaa-0000-4000-8000-000000000001"');
+    expect(html).not.toContain(dict.caseStudies.table.edit);
+    expect(html).not.toContain(dict.caseStudies.add);
+    expect(html).not.toContain(dict.caseStudies.filter.statuses.draft);
+    expect(html).toContain('type="checkbox"');
+  });
+});

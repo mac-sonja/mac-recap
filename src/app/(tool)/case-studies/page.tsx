@@ -33,7 +33,8 @@ export default async function CaseStudiesPage({
   const justApproved = params?.approvata === "1";
   // The sidebar search lands here with `?q=`; the key restarts the table's search when it changes.
   const initialQuery = typeof q === "string" ? q.slice(0, 200) : "";
-  const shell = await requireSurface("list cases");
+  // Owner 2026-12-14: the editor reaches it too, with the approved cases only (to view, download and collect).
+  const shell = await requireSurface("list cases", { status: "approved" });
   if (shell === null) return null;
   const { actor, landing } = shell;
 
@@ -97,6 +98,8 @@ export default async function CaseStudiesPage({
         initialQuery={initialQuery}
         initialStatus={initialStatus}
         statusInUrl
+        // Only Approvato for a role that lists approved cases only: no status to filter by.
+        showStatusFilter={scope.status === undefined}
         selection={selection}
       />
     </div>
