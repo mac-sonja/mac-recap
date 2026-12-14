@@ -172,9 +172,9 @@ export function isTextField(el: Element | null): boolean {
 
 /**
  * The Case studies table (owner, 2026-12-14): Status, Name (cut at 60 characters with "…"),
- * Client (its current name), Year, then the actions (no header text), laid out as Raccolte's:
- * **Scarica** (Approvato) next to **Modifica**, then the Duplica and Rinomina icons. No ID or
- * Aggiornata column. Default sort Updated newest first, with no column of its own; a header
+ * Client (its current name), Year, then the actions (no header text): **Scarica** (Approvato)
+ * next to **Modifica**, then the "⋯" menu with Rinomina and Duplica (the same menu as Raccolte's).
+ * No ID or Aggiornata column. Default sort Updated newest first, with no column of its own; a header
  * click sorts by it, again reverses; ID sorts codes naturally. The toolbar above the table
  * holds the status filter (*Tutti* · Bozza · In elaborazione · Da approvare ·
  * Approvato, each with its count, default *Tutti*) and the search, which covers
@@ -305,7 +305,7 @@ export function CaseStudiesTable({
         : fill(it.caseStudies.noResultsQueryStatus, { query: query.trim(), status: it.caseStudies.filter.statuses[status] });
 
   function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
-    // Links and buttons (the name, Scarica, Modifica, Duplica, Rinomina) and their dialogs act on their own; modifier or
+    // Links and buttons (the name, Scarica, Modifica, the "⋯" menu) and their dialogs act on their own; modifier or
     // non-primary clicks and text selection (copying an ID) do not navigate.
     if ((event.target as Element).closest("a, button, dialog, [role='menu'], [data-select-cell]")) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -465,7 +465,7 @@ export function CaseStudiesTable({
                     <td className="px-4 py-3.5 text-foreground">{row.clientName}</td>
                     <td className="px-4 py-3.5 text-foreground-muted tabular-nums">{row.year}</td>
                     <td className="w-0 px-4 py-2">
-                      {/* Owner 2026-12-14: as Raccolte's row, Scarica next to Modifica, then Duplica and Rinomina. */}
+                      {/* Owner 2026-12-14: Scarica next to Modifica, then the "⋯" menu (Rinomina, Duplica). */}
                       <CaseRowActions
                         caseId={row.id}
                         name={row.name}

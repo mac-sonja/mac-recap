@@ -1914,6 +1914,10 @@ export const it = {
     region: "Notifiche",
   },
   /** Case status labels (IR-OP8 interim set), keyed by `CaseStatus`. */
+  /** A table row's "⋯" menu (owner 2026-12-14), in Case history and Raccolte; `{name}` is the row's name. */
+  rowMenu: {
+    label: "Altre azioni per {name}",
+  },
   status: {
     draft: "Bozza",
     generating: "In elaborazione",

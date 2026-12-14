@@ -59,9 +59,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Opens a row's "⋯" menu (owner 2026-12-14, as on Case history) and picks one of its items. */
+async function pick(user: ReturnType<typeof userEvent.setup>, name: string, item: string) {
+  await user.click(screen.getByRole("button", { name: fill(dict.rowMenu.label, { name }) }));
+  await user.click(within(screen.getByRole("menu", { name: fill(dict.rowMenu.label, { name }) })).getByRole("menuitem", { name: item }));
+}
+
 const names = () => [...document.querySelectorAll("[data-collection-id]")].map((el) => el.getAttribute("data-collection-id"));
 
 describe("the Raccolte list (Story 5.10a)", () => {
+  it("has the same ⋯ menu as a case history row, last in the row: Rinomina, Duplica, Elimina (owner 2026-12-14)", async () => {
+    const user = userEvent.setup();
+    render(table());
+    const first = document.querySelector('[data-collection-id="c1"]') as HTMLElement;
+    const more = within(first).getByRole("button", { name: fill(dict.rowMenu.label, { name: "Pitch moda" }) });
+    expect(more.closest("td")).toBe(first.querySelector("td:last-child"));
+    // No separate icons in the row any more.
+    expect(within(first).queryByRole("button", { name: fill(copy.rename.label, { name: "Pitch moda" }) })).toBeNull();
+    await user.click(more);
+    const menu = screen.getByRole("menu", { name: fill(dict.rowMenu.label, { name: "Pitch moda" }) });
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([copy.rename.button, copy.duplicate.button, copy.delete.button]);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+
   it("shows each collection's name, tags, cases, update and creator, linked to it", () => {
     render(table());
     const first = document.querySelector('[data-collection-id="c1"]') as HTMLElement;
@@ -124,7 +145,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     render(table([older, newer]));
     expect(names()).toEqual(["c4", "c3"]);
     const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(headers).toEqual([copy.table.columns.name, copy.table.columns.tags, copy.table.columns.cases, copy.table.columns.createdBy, copy.table.columns.actions, copy.table.columns.updated]);
+    expect(headers).toEqual([copy.table.columns.name, copy.table.columns.tags, copy.table.columns.cases, copy.table.columns.createdBy, copy.table.columns.updated, copy.table.columns.actions]);
     await user.click(screen.getByRole("button", { name: copy.table.columns.name }));
     expect(names()).toEqual(["c3", "c4"]);
     await user.click(screen.getByRole("button", { name: copy.table.columns.name }));
@@ -153,7 +174,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     await user.click(within(first).getByText("Giulia"));
     expect(push).toHaveBeenCalledWith("/collections/c1");
     push.mockReset();
-    await user.click(within(first).getByRole("button", { name: fill(copy.delete.label, { name: "Pitch moda" }) }));
+    await user.click(within(first).getByRole("button", { name: fill(dict.rowMenu.label, { name: "Pitch moda" }) }));
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -161,7 +182,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     const user = userEvent.setup();
     renameCollection.mockResolvedValue({ ok: true, value: { collectionId: "c1", version: 4, name: "Nuovo" } });
     render(table());
-    await user.click(screen.getByRole("button", { name: fill(copy.rename.label, { name: "Pitch moda" }) }));
+    await pick(user, "Pitch moda", copy.rename.button);
     const dialog = await screen.findByRole("dialog");
     const field = within(dialog).getByLabelText(copy.form.name);
     await user.clear(field);
@@ -178,7 +199,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     const user = userEvent.setup();
     renameCollection.mockResolvedValueOnce({ ok: false, status: 409, error: { code: "STALE_COLLECTION", message: "m" } });
     const { rerender } = render(table());
-    await user.click(screen.getByRole("button", { name: fill(copy.rename.label, { name: "Pitch moda" }) }));
+    await pick(user, "Pitch moda", copy.rename.button);
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: copy.rename.save }));
     await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe(copy.stale));
@@ -194,12 +215,12 @@ describe("the Raccolte list (Story 5.10a)", () => {
     const user = userEvent.setup();
     deleteCollection.mockResolvedValue({ ok: true, value: undefined });
     render(table());
-    await user.click(screen.getByRole("button", { name: fill(copy.delete.label, { name: "Pitch food" }) }));
+    await pick(user, "Pitch food", copy.delete.button);
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain(fill(copy.delete.title, { name: "Pitch food" }));
     await user.click(within(dialog).getByRole("button", { name: copy.delete.cancel }));
     expect(deleteCollection).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: fill(copy.delete.label, { name: "Pitch food" }) }));
+    await pick(user, "Pitch food", copy.delete.button);
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.delete.confirm }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(deleteCollection).toHaveBeenCalledWith({ collectionId: "c2" });
@@ -209,18 +230,14 @@ describe("the Raccolte list (Story 5.10a)", () => {
     const user = userEvent.setup();
     duplicateCollection.mockResolvedValue({ ok: true, value: { collectionId: "c9", version: 1, postCopied: true } });
     render(table());
-    const first = document.querySelector('[data-collection-id="c1"]') as HTMLElement;
-    const button = within(first).getByRole("button", { name: fill(copy.duplicate.label, { name: "Pitch moda" }) });
-    // Left of Rinomina.
-    expect(button.nextElementSibling?.getAttribute("aria-label")).toBe(fill(copy.rename.label, { name: "Pitch moda" }));
-    await user.click(button);
+    await pick(user, "Pitch moda", copy.duplicate.button);
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain(fill(copy.duplicate.title, { name: "Pitch moda" }));
     // The click on the row's button opens no collection.
     expect(push).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: copy.duplicate.cancel }));
     expect(duplicateCollection).not.toHaveBeenCalled();
-    await user.click(button);
+    await pick(user, "Pitch moda", copy.duplicate.button);
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.duplicate.confirm }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c9"));
     expect(duplicateCollection).toHaveBeenCalledWith({ collectionId: "c1" });
@@ -231,7 +248,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     duplicateCollection.mockResolvedValueOnce({ ok: false, status: 500, error: { code: "COLLECTION_WRITE_FAILED", message: "m" } });
     duplicateCollection.mockResolvedValueOnce({ ok: false, status: 404, error: { code: "COLLECTION_NOT_FOUND", message: "m" } });
     render(table());
-    await user.click(screen.getByRole("button", { name: fill(copy.duplicate.label, { name: "Pitch food" }) }));
+    await pick(user, "Pitch food", copy.duplicate.button);
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: copy.duplicate.confirm }));
     await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe(copy.duplicate.failed));
