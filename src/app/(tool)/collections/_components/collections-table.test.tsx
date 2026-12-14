@@ -302,3 +302,17 @@ describe("opened from the sidebar's + Nuova raccolta (owner 2026-12-14)", () => 
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });
+
+describe("a Galleria card's actions (owner 2026-12-14)", () => {
+  it("puts Scarica and Modifica on the left and the ⋯ menu last, pushed right", () => {
+    render(<CollectionsTable rows={ROWS} options={OPTIONS} candidates={[]} view="gallery" covers={{}} />);
+    const card = document.querySelector('li[data-collection-id="c1"]')!;
+    const edit = within(card as HTMLElement).getByRole("link", { name: fill(copy.editLabel, { name: "Pitch moda" }) });
+    const bar = edit.parentElement!;
+    expect(bar.className).not.toContain("justify-end");
+    const last = bar.lastElementChild as HTMLElement;
+    expect(last.className).toContain("ml-auto");
+    expect(within(last).getByRole("button", { name: fill(dict.rowMenu.label, { name: "Pitch moda" }) })).toBeTruthy();
+    expect(bar.firstElementChild!.textContent).toContain(dict.download.action);
+  });
+});

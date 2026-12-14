@@ -221,9 +221,10 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
   }
 
   /** Scarica, Modifica and the "⋯" menu: a table row's last cell, a Galleria card's footer. */
-  function actionsOf(row: CollectionRow) {
+  /** `card`: a Galleria card's footer, Scarica and Modifica on the left, the "⋯" menu on the right (owner 2026-12-14). */
+  function actionsOf(row: CollectionRow, layout: "row" | "card" = "row") {
     return (
-      <div className="flex items-center justify-end gap-1.5">
+      <div className={cn("flex items-center gap-1.5", layout === "card" ? "w-full" : "justify-end")}>
         <CollectionExportButton collectionId={row.id} name={row.name} availableCount={row.caseCount} unavailableCount={0} wording="download" />
         <Link
           href={collectionEditHref(row.id)}
@@ -233,14 +234,16 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
           <Pencil aria-hidden="true" className="size-3.5" />
           {copy.edit}
         </Link>
-        <RowMenu
-          label={fill(it.rowMenu.label, { name: row.name })}
-          items={[
-            { key: "rename", label: copy.rename.button, icon: PencilLine, onSelect: () => setRenamingId(row.id) },
-            { key: "duplicate", label: copy.duplicate.button, icon: Copy, onSelect: () => setDuplicating(row) },
-            { key: "delete", label: copy.delete.button, icon: Trash2, onSelect: () => setDeleting(row), danger: true },
-          ]}
-        />
+        <div className={cn("flex", layout === "card" && "ml-auto")}>
+          <RowMenu
+            label={fill(it.rowMenu.label, { name: row.name })}
+            items={[
+              { key: "rename", label: copy.rename.button, icon: PencilLine, onSelect: () => setRenamingId(row.id) },
+              { key: "duplicate", label: copy.duplicate.button, icon: Copy, onSelect: () => setDuplicating(row) },
+              { key: "delete", label: copy.delete.button, icon: Trash2, onSelect: () => setDeleting(row), danger: true },
+            ]}
+          />
+        </div>
       </div>
     );
   }
@@ -356,7 +359,7 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
                 <p className="truncate font-label text-[13px] text-foreground-muted">
                   {fill(copy.caseCount, { n: row.caseCount })} · {row.createdBy ?? copy.unknownCreator}
                 </p>
-                <div className="mt-auto flex justify-end pt-1">{actionsOf(row)}</div>
+                <div className="mt-auto flex pt-1">{actionsOf(row, "card")}</div>
               </div>
             </li>
           ))}
