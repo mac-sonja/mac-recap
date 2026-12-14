@@ -15,6 +15,10 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT ${path}`);
   }),
 }));
+const themeCookie = { current: undefined as string | undefined };
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => (themeCookie.current ? { value: themeCookie.current } : undefined) }),
+}));
 vi.mock("@/app/_lib/surface", () => ({ requireSurface: (action: string) => requireSurface(action) }));
 vi.mock("@/modules/case-study", () => ({
   list: (scope: ListScope) => list(scope),
@@ -71,6 +75,18 @@ beforeEach(() => {
 });
 
 describe("HomePage", () => {
+  it("has a top bar: a search into Case history and the theme switch from the cookie", async () => {
+    themeCookie.current = "dark";
+    requireSurface.mockResolvedValue(shell("owner_designer"));
+    list.mockResolvedValue(ok([]));
+    listActivity.mockResolvedValue(ok([]));
+    const html = await renderPage();
+    themeCookie.current = undefined;
+    expect(html).toMatch(/<form[^>]*role="search"[^>]*action="\/case-studies"/);
+    expect(html).toContain('name="q"');
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Scuro"/);
+  });
+
   it("guards on list cases and greets by first name", async () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     list.mockResolvedValue(ok([]));

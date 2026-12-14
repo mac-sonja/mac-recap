@@ -23,7 +23,6 @@ export const it = {
       organization: "Organizzazione",
       /** Every role: the collections (Story 5.10a), after the cases and the library. */
       collections: "Raccolte",
-      /** Above Nuova case history: searches the case list and opens it filtered. */
       /** After Case in the sidebar: `{n}` cases waiting for a review. */
       toReview: "{n} da approvare",
     },
@@ -45,6 +44,11 @@ export const it = {
   home: {
     greeting: "Ciao, {name}",
     lead: "Ecco a che punto sono i racconti dei vostri progetti.",
+    /** The search at the top of the Dashboard: opens Case history filtered by the text. */
+    search: {
+      label: "Cerca progetto o cliente",
+      placeholder: "Cerca…",
+    },
     stats: {
       label: "In sintesi",
       toReview: "Da approvare",

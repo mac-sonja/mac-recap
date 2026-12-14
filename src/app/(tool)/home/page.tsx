@@ -1,5 +1,6 @@
 import { ArrowRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { PRIMARY_ACTION } from "@/app/_components/button-styles";
@@ -8,12 +9,14 @@ import { StatusBadge } from "@/app/_components/status-badge";
 import { listScopeFor } from "@/app/_lib/list-scope";
 import { caseHref, caseStudiesHref } from "@/app/_lib/routes";
 import { requireSurface } from "@/app/_lib/surface";
+import { THEME_COOKIE, parseTheme } from "@/app/_lib/theme";
 import { authorize, can, type CaseStatus } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import { formatDateTime } from "@/shared/i18n/format";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { ActivityCard } from "../_components/activity-card";
+import { DashboardTopBar } from "./_components/dashboard-top-bar";
 import { EditorDashboard } from "./_components/editor-dashboard";
 import { Stat } from "./_components/stat";
 import { activityLines } from "../_lib/activity-lines";
@@ -130,7 +133,15 @@ export default async function HomePage() {
   if (scope === null || !authorize(actor, "list cases", scope).ok)
     redirect(landing);
   // Called, not rendered as an element: the page resolves it here, in one pass.
-  if (scope.status !== undefined) return await EditorDashboard({ actor, scope });
+  // The appearance switch sits in the top bar (owner 2026-12-14): its choice comes from the cookie.
+  const topBar = <DashboardTopBar theme={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />;
+  if (scope.status !== undefined)
+    return (
+      <div className="flex flex-col gap-8">
+        {topBar}
+        {await EditorDashboard({ actor, scope })}
+      </div>
+    );
 
   const [listed, activity] = await Promise.all([
     caseStudy.list(scope),
@@ -186,6 +197,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-8">
+      {topBar}
       <header className="flex flex-col gap-1.5">
         <h1 className="font-heading text-[2rem] leading-tight font-semibold tracking-[-0.025em] text-foreground-strong">
           {firstName === ""
