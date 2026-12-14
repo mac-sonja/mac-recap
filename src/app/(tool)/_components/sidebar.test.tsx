@@ -17,7 +17,6 @@ const render = (show: {
   showNewCollection?: boolean;
   showOrganization?: boolean;
   toReviewCount?: number;
-  theme?: "system" | "light" | "dark";
 }) =>
   renderToStaticMarkup(<Sidebar showClients={false} {...show} displayName="Dev Owner" roleLabel="Owner/designer" />);
 
@@ -26,13 +25,12 @@ afterEach(() => {
 });
 
 describe("Sidebar", () => {
-  it("shows the new-case action, Home, Case, the appearance switch and the profile", () => {
+  it("shows the new-case action, Home, Case and the profile", () => {
     const html = render({ showNewCaseStudy: true, showCaseStudies: true });
     expect(html).toContain('aria-label="Navigazione principale"');
     expect(html).toContain("Nuova case history");
     expect(html).toContain('href="/home"');
     expect(html.match(/<a [^>]*aria-current="page"[^>]*>/)?.[0]).toContain('href="/case-studies"');
-    expect(html).toContain('role="radiogroup" aria-label="Aspetto"');
     expect(html).toContain("Dev Owner");
     expect(html).toContain("Owner/designer");
   });
@@ -46,11 +44,11 @@ describe("Sidebar", () => {
     expect(html).not.toContain(">MAC Recap<");
   });
 
-  it("marks the active entry with surface-selected and readable text", () => {
+  it("marks the active entry in lime: primary tint fill, nav-active text (owner 2026-12-14)", () => {
     const html = render({ showNewCaseStudy: true, showCaseStudies: true });
     const active = html.match(/<a [^>]*aria-current="page"[^>]*>/)?.[0] ?? "";
-    expect(active).toContain("bg-surface-selected");
-    expect(active).toContain("text-foreground");
+    expect(active).toContain("bg-primary-tint");
+    expect(active).toContain("text-nav-active");
   });
 
   it("has no search bar (search lives on each page)", () => {
@@ -134,9 +132,9 @@ describe("Sidebar", () => {
     expect(html.match(/<a [^>]*aria-current="page"[^>]*>/)?.[0]).toContain('href="/home"');
   });
 
-  it("checks the theme from the cookie", () => {
-    const html = render({ showNewCaseStudy: true, showCaseStudies: true, theme: "dark" });
-    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Scuro"/);
+  it("has no theme switch: it moved to the Dashboard's top bar", () => {
+    const html = render({ showNewCaseStudy: true, showCaseStudies: true });
+    expect(html).not.toContain('role="radiogroup"');
   });
 
   it("keeps labels for screen readers when collapsed to icons below 1280 px", () => {

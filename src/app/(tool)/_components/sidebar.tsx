@@ -5,11 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PRESSABLE } from "@/app/_components/button-styles";
 import { caseStudiesHref } from "@/app/_lib/routes";
-import type { ThemeChoice } from "@/app/_lib/theme";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { MacWordmark } from "@/app/_components/mac-wordmark";
-import { ThemeSwitch } from "@/app/_components/theme-switch";
 import { UserMenu } from "./user-menu";
 
 export interface SidebarProps {
@@ -32,8 +30,6 @@ export interface SidebarProps {
   roleLabel: string;
   /** Cases waiting for a review, shown after Case; nothing when 0 or unknown. */
   toReviewCount?: number | null;
-  /** The appearance choice from the theme cookie. */
-  theme?: ThemeChoice;
 }
 
 /** Full labels at ≥1280 px; icons only at 1024–1279 px, labels kept for screen readers. */
@@ -66,7 +62,8 @@ function NavLink({
       title={label}
       className={cn(
         "flex h-9 items-center justify-center gap-2.5 rounded-md px-2.5 font-label text-sm text-foreground-muted transition-colors duration-150 hover:bg-surface-hover hover:text-foreground xl:justify-start",
-        active && "bg-surface-selected font-medium text-foreground hover:bg-surface-selected",
+        // Owner 2026-12-14: the current page on a lime tint; label and icon dark grey in light, lime in dark.
+        active && "bg-primary-tint font-medium text-nav-active hover:bg-primary-tint hover:text-nav-active",
       )}
     >
       <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={1.75} />
@@ -115,7 +112,6 @@ export function Sidebar({
   displayName,
   roleLabel,
   toReviewCount = null,
-  theme = "system",
 }: SidebarProps) {
   const pathname = usePathname();
   const isHome = pathname === "/home";
@@ -190,7 +186,6 @@ export function Sidebar({
         )}
       </nav>
       <div className="flex flex-col gap-4 p-2 pb-4 xl:p-4">
-        <ThemeSwitch initial={theme} />
         <UserMenu displayName={displayName} roleLabel={roleLabel} />
       </div>
     </aside>

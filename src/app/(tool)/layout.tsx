@@ -1,10 +1,8 @@
 import { Suspense } from "react";
-import { cookies } from "next/headers";
 import { DraftReadyNotifier } from "@/app/_components/draft-ready-notifier";
 import { NoActor } from "@/app/_components/no-actor";
 import { listScopeFor } from "@/app/_lib/list-scope";
 import { resolveShellActor } from "@/app/_lib/surface";
-import { THEME_COOKIE, parseTheme } from "@/app/_lib/theme";
 import { authorize, can, type Actor } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import { it } from "@/shared/i18n/it";
@@ -38,7 +36,7 @@ export default async function ToolLayout({ children }: Readonly<{ children: Reac
   const shell = await resolveShellActor();
   if (shell === null) return <NoActor />;
   const { actor } = shell;
-  const [toReview, cookieStore] = await Promise.all([toReviewCount(actor), cookies()]);
+  const toReview = await toReviewCount(actor);
 
   return (
     <div className="flex min-h-screen bg-surface text-foreground">
@@ -58,7 +56,6 @@ export default async function ToolLayout({ children }: Readonly<{ children: Reac
         displayName={actor.displayName}
         roleLabel={roleLabel(actor.role)}
         toReviewCount={toReview}
-        theme={parseTheme(cookieStore.get(THEME_COOKIE)?.value)}
       />
       <main className="min-w-0 flex-1 px-8 py-10 xl:px-12">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
