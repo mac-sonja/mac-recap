@@ -18,6 +18,7 @@ import { cn } from "@/shared/utils";
 import { ActivityCard } from "../_components/activity-card";
 import { DashboardTopBar } from "./_components/dashboard-top-bar";
 import { EditorDashboard } from "./_components/editor-dashboard";
+import { searchItems } from "./_lib/search-items";
 import { Stat } from "./_components/stat";
 import { activityLines } from "../_lib/activity-lines";
 
@@ -132,9 +133,17 @@ export default async function HomePage() {
   const scope = listScopeFor(actor);
   if (scope === null || !authorize(actor, "list cases", scope).ok)
     redirect(landing);
+  const [listed, activity] = await Promise.all([
+    caseStudy.list(scope),
+    caseStudy.listActivity(scope),
+  ]);
+  if (!listed.ok)
+    throw new Error(`Case studies could not be listed: ${listed.error.code}`);
+  // The top bar (owner 2026-12-14): the search over what this person can open, and the
+  // appearance switch, its choice from the cookie.
+  const [cookieStore, items] = await Promise.all([cookies(), searchItems(actor, listed.value)]);
+  const topBar = <DashboardTopBar theme={parseTheme(cookieStore.get(THEME_COOKIE)?.value)} items={items} />;
   // Called, not rendered as an element: the page resolves it here, in one pass.
-  // The appearance switch sits in the top bar (owner 2026-12-14): its choice comes from the cookie.
-  const topBar = <DashboardTopBar theme={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />;
   if (scope.status !== undefined)
     return (
       <div className="flex flex-col gap-8">
@@ -143,12 +152,6 @@ export default async function HomePage() {
       </div>
     );
 
-  const [listed, activity] = await Promise.all([
-    caseStudy.list(scope),
-    caseStudy.listActivity(scope),
-  ]);
-  if (!listed.ok)
-    throw new Error(`Case studies could not be listed: ${listed.error.code}`);
   const canEdit = can(actor, "edit");
   // A log that can't be read leaves the rest of the Dashboard working: Attività says so.
   // Owner 2026-12-10: a Bozza with pages opens in the configurator.
