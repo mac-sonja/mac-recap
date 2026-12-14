@@ -880,7 +880,7 @@ export function CollectionView({
               currentFormat={formatId}
               onBeforeOpen={askFirst}
             />
-            <span aria-live="polite" data-save-state={savePending ? "saving" : dirty ? "pending" : "saved"} className="min-w-0 shrink truncate font-label text-xs text-foreground-muted">
+            <span aria-live="polite" data-save-state={savePending ? "saving" : dirty ? "pending" : "saved"} className="shrink-0 font-label text-xs whitespace-nowrap text-foreground-muted">
               {savePending ? it.collection.save.saving : dirty ? it.collection.save.unsaved : it.collection.save.savedState}
             </span>
             {edits.texts.length > 0 && (
