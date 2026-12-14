@@ -1661,6 +1661,18 @@ export const it = {
       /** Client mode (Story 4.11a): the images and videos of the client's cases, below the client's own. */
       casesGroup: "Dalle sue case",
       empty: "Ancora nessuna immagine o video. Trascinali qui sotto.",
+      /** The Sostituisci dialog's list, showing one kind only, when there is none of it. */
+      emptyOfKind: {
+        image: "Ancora nessuna immagine. Caricane una da Carica.",
+        video: "Ancora nessun video. Caricane uno da Carica.",
+      },
+      /** A double-click on an image or video (owner 2026-12-14): upload a new file, or pick one from the Media. */
+      picker: {
+        title: { image: "Cambia immagine", video: "Cambia video" },
+        lead: "Carica un file nuovo o scegline uno dai Media.",
+        tabs: { label: "Da dove", upload: "Carica", media: "Dai Media" },
+        cancel: "Annulla",
+      },
       /** `{query}` is the search text. */
       noMatch: "Nessun file per “{query}”.",
       /** Read after a file's name when it is on a page of the format in view. */
@@ -1673,6 +1685,8 @@ export const it = {
       },
       drop: {
         lead: "Trascina qui immagini e video",
+        /** The drop zone in Cambia immagine / Cambia video. */
+        leadOfKind: { image: "Trascina qui un’immagine", video: "Trascina qui un video" },
         hint: "Finiscono nei Media di questa case.",
         /** Client mode (Story 4.11a): uploads go to the client. */
         clientHint: "Finiscono nei Media di questo cliente.",
@@ -1728,6 +1742,8 @@ export const it = {
       deleteLabel: "Elimina la pagina {n}",
       /** Beside the bin on a page's label (owner, 2026-12-02). */
       deleteText: "Elimina",
+      /** The confirmation when a page is deleted from Pagine's bin. */
+      deleteDescription: "La pagina sparisce da questo formato. Puoi annullare con ⌘Z.",
       /** Left of Elimina on a page from a template page: lays it out again as that page, with the generated texts. */
       restore: "Ripristina",
       /** `{n}` is the page's number. */

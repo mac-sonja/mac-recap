@@ -87,6 +87,7 @@ import {
 } from "./page-editing";
 import { isMedia, pageAssetIds, type MediaUploadRules } from "./media-files";
 import { RightPanel, type FilePagine, type RightTab } from "./right-panel";
+import { MediaPickerDialog } from "./media-picker-dialog";
 import { findElement, resolveSelection, stepOut, type Selection } from "./selection";
 import { StatusMessage, useStatusMessage } from "./status-message";
 import { ICON_BUTTON, SOON_ID } from "./styles";
@@ -628,8 +629,8 @@ export function Configurator({
   const [mediaRefresh, setMediaRefresh] = useState(0);
   const [animationDialog, setAnimationDialog] = useState<{ pageKey: string; blockId: string; elementId?: string; before?: string } | null>(null);
 
-  /** **Sostituisci dai Media** (`openMedia`, set up further down), for a double-click on an image or video. */
-  const openMediaLater = useRef<() => void>(() => {});
+  /** Cambia immagine / Cambia video (owner 2026-12-14): the image or video double-clicked, and its kind. */
+  const [mediaPicker, setMediaPicker] = useState<{ target: NonNullable<Selection>; kind: "image" | "video" } | null>(null);
 
   /** A double-click (or Enter) on an element: a text with its own words opens for typing; any other text says it can't yet; an animation opens its dialog; a mockup its generator; another image or video Sostituisci dai Media. */
   const requestEdit = useCallback(
@@ -652,7 +653,8 @@ export function Configurator({
         if (!editable) return;
         setSelection(at);
         if (target.type === "image" && target.mockup !== undefined) setMockupTarget({ pageKey, blockId: at.blockId, elementId });
-        else openMediaLater.current();
+        // Owner 2026-12-14: Cambia immagine / Cambia video, to upload a file or pick one from the Media.
+        else setMediaPicker({ target: at, kind: target.type });
         return;
       }
       const text = textElementAt(formats[formatId], pageKey, elementId);
@@ -1214,9 +1216,13 @@ export function Configurator({
     setRightTab("media");
   }, [rightOpen, rightTab]);
 
+  /** The latest placeFile: an upload in Cambia immagine places its file once done, with the document as it is then. */
+  const placeLatest = useRef(placeFile);
   useEffect(() => {
-    openMediaLater.current = openMedia;
-  }, [openMedia]);
+    placeLatest.current = placeFile;
+  });
+  /** Lowercased ids on a page of the format in view: Cambia immagine marks them, as the Media tab does. */
+  const onPageIds = useMemo(() => pageAssetIds(pages), [pages]);
 
   useEffect(() => {
     if (!focusMedia.current) return;
@@ -1336,8 +1342,11 @@ export function Configurator({
     canvasRef.current?.querySelector(`[data-canvas-page="${key}"]`)?.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
   });
 
-  /** Story 4.12a: a case's page about to be deleted from the client's file, asking first. */
-  const [confirmDelete, setConfirmDelete] = useState<{ pageKey: string; part: FilePartData } | null>(null);
+  /**
+   * A page about to be deleted, asking first: a case's page in the client's file (Story 4.12a,
+   * `part`), or any page from the Pagine bin (owner 2026-12-14; `side`).
+   */
+  const [confirmDelete, setConfirmDelete] = useState<{ pageKey: string; part: FilePartData | null; side: boolean } | null>(null);
 
   /**
    * The bin on a page's label, or **Elimina pagina**: that page out of the format in view (one
@@ -1350,7 +1359,7 @@ export function Configurator({
       if (!editable || isIntroPage(pageKey)) return;
       const part = partOfPage(pageKey);
       if (!confirmed && part?.subject.kind === "case") {
-        setConfirmDelete({ pageKey, part });
+        setConfirmDelete({ pageKey, part, side: false });
         return;
       }
       const current = formats[formatId];
@@ -1362,6 +1371,16 @@ export function Configurator({
       say(it.configurator.pages.deleted);
     },
     [commit, editable, formatId, formats, inView, partOfPage, say, selection],
+  );
+
+  /** The bin on a Pagine thumbnail (owner 2026-12-14): always asks first. */
+  const askRemovePage = useCallback(
+    (pageKey: string) => {
+      if (!editable || isIntroPage(pageKey)) return;
+      const part = partOfPage(pageKey);
+      setConfirmDelete({ pageKey, part: part?.subject.kind === "case" ? part : null, side: true });
+    },
+    [editable, partOfPage],
   );
 
   /** A Pagine thumbnail dropped on another: the page moves there, keeping its section. */
@@ -1809,12 +1828,19 @@ export function Configurator({
         {(canApprove || canUpdate) && (
           <OverflowReport template={ownPart?.template ?? template} formats={measuredFormats} assets={assets} values={valuesOf(ownPart ?? undefined)} onReport={onOverflowReport} />
         )}
-        {fileMode && (
+        {/* Outside the client's file, mounted only while asking (the Pagine bin): a closed one would still be in the page. */}
+        {(fileMode || confirmDelete !== null) && (
           <Dialog
             open={confirmDelete !== null}
             onClose={() => setConfirmDelete(null)}
             title={it.configurator.file.deleteTitle}
-            description={confirmDelete === null ? "" : fill(it.configurator.file.deleteDescription, { code: confirmDelete.part.code, name: confirmDelete.part.name })}
+            description={
+              confirmDelete === null
+                ? ""
+                : confirmDelete.part === null
+                  ? it.configurator.pages.deleteDescription
+                  : fill(it.configurator.file.deleteDescription, { code: confirmDelete.part.code, name: confirmDelete.part.name })
+            }
             actions={
               <>
                 <button type="button" data-autofocus onClick={() => setConfirmDelete(null)} className={cn(SECONDARY_ACTION, "h-9 px-4")}>
@@ -1824,16 +1850,18 @@ export function Configurator({
                   type="button"
                   onClick={() => {
                     const pageKey = confirmDelete?.pageKey;
+                    const side = confirmDelete?.side === true;
                     setConfirmDelete(null);
                     if (pageKey === undefined) return;
-                    // As the bin does: focus goes to the next page's bin, else the previous one's, else Aggiungi pagina.
+                    // As the bin does: focus goes to the next page's bin, else the previous one's, else Aggiungi pagina
+                    // (in Pagine when the bin pressed was there).
                     const at = pages.findIndex((p) => p.pageKey === pageKey);
                     const next = pages[at + 1]?.pageKey ?? pages[at - 1]?.pageKey;
                     removePage(pageKey, true);
                     requestAnimationFrame(() => {
-                      const root = canvasRef.current;
-                      const target =
-                        (next === undefined ? null : root?.querySelector<HTMLElement>(`[data-delete-page="${next}"]`)) ?? root?.querySelector<HTMLElement>("[data-add-page]");
+                      const [bin, add] = side ? ["data-thumb-delete", "data-add-page-side"] : ["data-delete-page", "data-add-page"];
+                      const root = side ? document : canvasRef.current;
+                      const target = (next === undefined ? null : root?.querySelector<HTMLElement>(`[${bin}="${next}"]`)) ?? root?.querySelector<HTMLElement>(`[${add}]`);
                       target?.focus();
                     });
                   }}
@@ -1946,13 +1974,15 @@ export function Configurator({
               if (selection?.blockId !== undefined && selection.elementId !== undefined)
                 setAnimationDialog({ pageKey: selection.pageKey, blockId: selection.blockId, elementId: selection.elementId });
             }}
-            onAnimationFit={(fit) => patchAnimation({ fit })}
+            // Owner 2026-12-14: Adatta brings Dimensione back to 100 %, as it was.
+            onAnimationFit={(fit) => patchAnimation(fit === "fit" ? { fit, size: 100 } : { fit })}
             onAnimationSize={(size) => patchAnimation({ size }, true)}
             onAnimationSizeDone={mediaDone}
             onDeletePage={() => {
               if (toolPage !== undefined) removePage(toolPage.pageKey);
             }}
             fieldsPanel={fieldsPanel}
+            selectionKey={selection === null ? "" : `${selection.pageKey}/${selection.blockId ?? ""}/${selection.elementId ?? ""}`}
             onHide={() => toggleLeft(false)}
             hideRef={hideLeft}
           />
@@ -2012,6 +2042,22 @@ export function Configurator({
               onSubmit={submitAnimation}
               onClose={() => setAnimationDialog(null)}
             />
+            <MediaPickerDialog
+              kind={mediaPicker?.kind ?? null}
+              subject={subject}
+              files={files}
+              clientFiles={clientMedia}
+              rules={mediaRules}
+              assets={assets}
+              onPage={onPageIds}
+              say={say}
+              onPick={(file) => {
+                if (mediaPicker !== null) placeLatest.current(mediaPicker.target, file.id, "end");
+              }}
+              onListed={listed}
+              onUploaded={() => setMediaRefresh((n) => n + 1)}
+              onClose={() => setMediaPicker(null)}
+            />
             <MockupDialog
               open={mockupTarget !== null}
               files={pickable}
@@ -2057,6 +2103,7 @@ export function Configurator({
             currentPageKey={selectedPage?.pageKey}
             onSelectPage={selectPage}
             onMovePage={editable ? reorderPage : undefined}
+            onDeletePage={editable ? askRemovePage : undefined}
             onAddPage={editable ? addNewPage : undefined}
             subject={subject}
             pageGroups={clientMode ? "role" : "section"}
