@@ -7,7 +7,7 @@ import * as collection from "@/modules/collection";
 import { formatDateTime } from "@/shared/i18n/format";
 import { it } from "@/shared/i18n/it";
 import { log } from "@/shared/log";
-import { clientLogos, collectionCoverOf, coverOf } from "../_lib/case-cover";
+import { collectionCoverOf } from "../_lib/case-cover";
 import { CoverArt } from "../library/_components/library-card";
 import { CollectionsTable, type CollectionRow } from "./_components/collections-table";
 import { approvedCandidates } from "./_lib/candidates";
@@ -49,15 +49,11 @@ export default async function CollectionsPage({ searchParams }: { searchParams?:
   }));
   // The Editor's Raccolte (owner 2026-12-14): tag filters, search first, the Presentazione cover.
   const editorView = !can(shell.actor, "list cases");
-  // The Galleria's covers: for the Editor each raccolta's Presentazione cover (with its own title);
-  // otherwise its first case's cover, drawn as the case Galleria draws it.
-  const logoOf = clientLogos();
+  // The Galleria's covers, for every role (owner 2026-12-14): each raccolta's Presentazione cover,
+  // with its own title.
   const coverFor = async (c: (typeof listed.value)[number]) => {
-    if (editorView) {
-      const edits = await collection.getCollectionEdits(c.id);
-      return collectionCoverOf(edits.ok ? edits.value : null);
-    }
-    return c.firstCase == null ? null : await coverOf(c.firstCase, logoOf);
+    const edits = await collection.getCollectionEdits(c.id);
+    return collectionCoverOf(edits.ok ? edits.value : null);
   };
   const covers =
     view === "gallery"
