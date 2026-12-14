@@ -281,7 +281,7 @@ export const it = {
       /** Read by screen readers before the name of a step that is a link. */
       goTo: "vai a",
     },
-    /** In stepper order: Materiale, Dettagli, Genera (material first, owner 2026-10-21). */
+    /** In stepper order: Dettagli, Materiale, Genera (details first again, owner 2026-12-14). */
     steps: {
       details: "Dettagli",
       material: "Materiale",
@@ -297,6 +297,8 @@ export const it = {
       year: "Anno",
       businessLine: "Servizi",
     },
+    /** The Anno field's buttons (owner 2026-12-14: larger than the browser's own arrows). */
+    yearStep: { down: "Anno precedente", up: "Anno successivo" },
     /** After a required field's label (case and client wizard step 1, no legend); hidden from screen readers, which read `aria-required`. */
     requiredMark: "*",
     /** The browser tab while the case wizard's Dettagli step is open; `{title}` is the live title. */

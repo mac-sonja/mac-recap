@@ -1,5 +1,6 @@
 "use client";
 
+import { Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -11,7 +12,7 @@ import {
   saveDetailsField,
   updateCaseStudyDetails,
 } from "@/app/(tool)/case-studies/actions";
-import { PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE } from "@/app/_components/button-styles";
+import { PRESSABLE, PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE } from "@/app/_components/button-styles";
 import { CARD_LABEL, FIELD, FIELD_HINT, FIELD_LABEL, STEP_HEADING, TEXTAREA } from "@/app/_components/field-styles";
 import {
   emptyStoryInputs,
@@ -326,6 +327,12 @@ export function CaseDetailsStep({
   const parsedYear = () => (/^\d+$/.test(year.trim()) ? Number(year.trim()) : Number.NaN);
   const currentInfo = (): Info => ({ name: name.trim(), clientId, year: parsedYear(), locale, businessLines });
   const yearValid = (value: number) => Number.isInteger(value) && value >= yearMin && value <= yearMax;
+  // − / + on Anno: from the typed year, or the default one when the field is empty or not a year.
+  const stepBase = () => (Number.isInteger(parsedYear()) ? parsedYear() : defaultYear);
+  const stepYear = (delta: 1 | -1) => {
+    setYear(String(Math.min(yearMax, Math.max(yearMin, stepBase() + delta))));
+    clearError("year");
+  };
   const initialClient = useRef(clientId);
 
   /** A new case with something entered: leaving would lose it (nothing autosaves before the case exists). */
@@ -591,7 +598,7 @@ export function CaseDetailsStep({
         savedInfo.current = info;
         setCaseId(id);
         // The URL names the case from now on, so a reload resumes it instead of creating another.
-        window.history.replaceState(null, "", wizardHref(id, 2));
+        window.history.replaceState(null, "", wizardHref(id, 1));
       } else if (!discardInfo && !sameInfo(savedInfo.current, info)) {
         // 1. An existing case: save the changed info fields.
         const updated = await updateCaseStudyDetails({ caseId: id, ...info });
@@ -634,7 +641,7 @@ export function CaseDetailsStep({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void saveAndGo((id) => wizardHref(id, 3), { requireReady: true });
+    void saveAndGo((id) => wizardHref(id, 2), { requireReady: true });
   }
 
   const missingLabels = [
@@ -703,6 +710,7 @@ export function CaseDetailsStep({
                 {it.wizard.fields.year}
               </label>
             </RequiredLabel>
+            <div className="relative max-w-48">
             <input
               id={ids.year}
               name="year"
@@ -720,8 +728,29 @@ export function CaseDetailsStep({
                 setYear(event.target.value);
                 clearError("year");
               }}
-              className={cn(INPUT, "max-w-48 tabular-nums")}
+              // The browser's tiny arrows are hidden; − / + below are the ones to click (owner 2026-12-14).
+              className={cn(INPUT, "w-full pr-20 tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none")}
             />
+            <span className="absolute inset-y-0 right-1.5 flex items-center gap-0.5">
+              {([-1, 1] as const).map((delta) => (
+                <button
+                  key={delta}
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={delta < 0 ? it.wizard.yearStep.down : it.wizard.yearStep.up}
+                  title={delta < 0 ? it.wizard.yearStep.down : it.wizard.yearStep.up}
+                  disabled={delta < 0 ? stepBase() <= yearMin : stepBase() >= yearMax}
+                  onClick={() => stepYear(delta)}
+                  className={cn(
+                    "flex size-8 items-center justify-center rounded-md text-foreground-muted hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40",
+                    PRESSABLE,
+                  )}
+                >
+                  {delta < 0 ? <Minus aria-hidden="true" className="size-4" /> : <Plus aria-hidden="true" className="size-4" />}
+                </button>
+              ))}
+            </span>
+            </div>
             {fieldError("year")}
           </div>
         </FieldCard>

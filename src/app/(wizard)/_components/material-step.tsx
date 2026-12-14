@@ -197,7 +197,7 @@ export function MaterialStep({
   const actions = givenActions ?? caseActions(caseId as string);
   const footer: MaterialFooterAction = footerAction ?? {
     label: it.wizard.next,
-    href: wizardHref(caseId as string, 2),
+    href: wizardHref(caseId as string, 3),
     reason: copy.nextReason,
   };
   const reasonId = useId();

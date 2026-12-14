@@ -41,9 +41,9 @@ const SAVED_TITLE = "Una casa piena di luce";
 const withTitle = (form: DetailsForm, keepEmptyTitle = false): DetailsForm => (form.title === "" && !keepEmptyTitle ? { ...form, title: SAVED_TITLE } : form);
 /** The client's limits (Story 2.21: a case's Risultati and Testimonial take them). */
 const STORY_LIMITS = { resultLabelMax: 80, resultValueMax: 20, testimonialQuoteMax: 600, testimonialAuthorMax: 120 };
-// Dettagli is step 2 and Avanti opens step 3 Genera (material first, owner 2026-10-21).
-const DETAILS = `/case-studies/new?caseId=${ID}&step=2`;
-const GENERATE = `/case-studies/new?caseId=${ID}&step=3`;
+// Dettagli is step 1 and Avanti opens Materiale, step 2 (owner 2026-12-14).
+const DETAILS = `/case-studies/new?caseId=${ID}&step=1`;
+const MATERIAL = `/case-studies/new?caseId=${ID}&step=2`;
 
 const created = (over: Partial<CaseStudy> = {}): CaseStudy => ({
   id: ID,
@@ -285,7 +285,7 @@ describe("CaseDetailsStep, a new case", () => {
     expect(avanti().hasAttribute("aria-describedby")).toBe(false);
   });
 
-  it("creates the case with trimmed values and the Servizi, names it in the URL, saves the texts, then opens step 3", async () => {
+  it("creates the case with trimmed values and the Servizi, names it in the URL, saves the texts, then opens step 2 Materiale", async () => {
     createCaseStudy.mockResolvedValue({ ok: true, value: created({ businessLines: ["social_media"] }) });
     const user = userEvent.setup();
     renderNew();
@@ -306,7 +306,7 @@ describe("CaseDetailsStep, a new case", () => {
     expect(saveDetailsField).toHaveBeenCalledTimes(2);
     expect(saveDetailsField).toHaveBeenCalledWith({ caseId: ID, field: "title", text: "Una casa piena di luce" });
     expect(saveDetailsField).toHaveBeenCalledWith({ caseId: ID, field: "context", text: "Tre marchi" });
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
     expect(updateCaseStudyDetails).not.toHaveBeenCalled();
     // Stays busy while the wizard moves on.
     expect(avanti().getAttribute("aria-busy")).toBe("true");
@@ -564,7 +564,7 @@ describe("CaseDetailsStep, a new case", () => {
     // Title, then Soluzione (failed), then Soluzione again: the saved title is not sent twice.
     expect(saveDetailsField).toHaveBeenCalledTimes(3);
     expect(saveDetailsField).toHaveBeenLastCalledWith({ caseId: ID, field: "solution", text: "Un solo logotipo" });
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
   });
 });
 
@@ -665,16 +665,16 @@ describe("CaseDetailsStep, an existing draft", () => {
     expect(screen.getByText("1 di 2 compilati")).toBeTruthy();
   });
 
-  it("Avanti with nothing changed saves nothing and goes to step 3", async () => {
+  it("Avanti with nothing changed saves nothing and goes to step 2 Materiale", async () => {
     renderExisting();
     fireEvent.click(avanti());
     await flush();
     expect(updateCaseStudyDetails).not.toHaveBeenCalled();
     expect(saveDetailsField).not.toHaveBeenCalled();
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
   });
 
-  it("Avanti saves changed name, year and Servizi (a pick adds to the list, in display order) with the stored language unchanged, then goes to step 3", async () => {
+  it("Avanti saves changed name, year and Servizi (a pick adds to the list, in display order) with the stored language unchanged, then goes to step 2 Materiale", async () => {
     updateCaseStudyDetails.mockResolvedValue({ ok: true, value: created() });
     const user = userEvent.setup();
     renderExisting({ locale: "en" });
@@ -693,7 +693,7 @@ describe("CaseDetailsStep, an existing draft", () => {
       businessLines: ["branding", "web_design"],
     });
     expect(createCaseStudy).not.toHaveBeenCalled();
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
   });
 
   it("Avanti saves a client change; a client that is gone shows on the field and stays", async () => {
@@ -726,7 +726,7 @@ describe("CaseDetailsStep, an existing draft", () => {
     await user.click(pill("Branding"));
     await user.click(avanti());
     expect(updateCaseStudyDetails).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ caseId: ID, businessLines: ["branding"] }));
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
   });
 
   it.each([
@@ -841,14 +841,14 @@ describe("CaseDetailsStep, an existing draft", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it("a year change that leaves the step goes on to step 3, which loads the new code", async () => {
+  it("a year change that leaves the step goes on to step 2, which loads the new code", async () => {
     updateCaseStudyDetails.mockResolvedValue({ ok: true, value: created({ year: 2025, code: "LUM-2025-02", number: 2 }) });
     const user = userEvent.setup();
     renderExisting();
     await user.clear(field("Anno"));
     await user.type(field("Anno"), "2025");
     await user.click(avanti());
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -995,7 +995,7 @@ describe("CaseDetailsStep, an existing draft", () => {
       expect(push).not.toHaveBeenCalled();
       await act(async () => pending.resolve({ ok: true, value: { field: "context", text: "c" } }));
       await flush();
-      expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+      expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
     });
 
     it("a stepper link clicked with unsaved text waits for the save, then navigates", async () => {
@@ -1003,7 +1003,7 @@ describe("CaseDetailsStep, an existing draft", () => {
       saveDetailsField.mockImplementationOnce(() => pending.promise);
       render(
         <>
-          <a href={`/case-studies/new?caseId=${ID}&step=1`}>Materiale</a>
+          <a href={`/case-studies/new?caseId=${ID}&step=2`}>Materiale</a>
           <CaseDetailsStep
             caseStudy={EXISTING}
             clients={[]}
@@ -1027,7 +1027,7 @@ describe("CaseDetailsStep, an existing draft", () => {
       expect(push).not.toHaveBeenCalled();
       await act(async () => pending.resolve({ ok: true, value: { field: "context", text: "c" } }));
       await flush();
-      expect(push).toHaveBeenCalledExactlyOnceWith(`/case-studies/new?caseId=${ID}&step=1`);
+      expect(push).toHaveBeenCalledExactlyOnceWith(`/case-studies/new?caseId=${ID}&step=2`);
       expect(updateCaseStudyDetails).not.toHaveBeenCalled();
     });
 
@@ -1187,7 +1187,7 @@ describe("CaseDetailsStep, Risultati and Testimonial (Story 2.21)", () => {
     renderExisting();
     await act(async () => fireEvent.click(avanti()));
     await flush();
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
     expect(saveCaseResults).not.toHaveBeenCalled();
     expect(saveCaseTestimonial).not.toHaveBeenCalled();
   });
@@ -1274,7 +1274,7 @@ describe("CaseDetailsStep, Risultati and Testimonial (Story 2.21)", () => {
     await flush();
     expect(saveCaseResults).toHaveBeenCalledExactlyOnceWith({ caseId: ID, results: [{ label: "Candidature ricevute", value: "+180%" }] });
     expect(saveCaseTestimonial).toHaveBeenCalledExactlyOnceWith({ caseId: ID, quote: "Un lavoro chiaro.", author: "" });
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
   });
 
   it("a failed save shows on the card, announces it, and keeps the step", async () => {
@@ -1307,7 +1307,7 @@ describe("CaseDetailsStep, Risultati and Testimonial (Story 2.21)", () => {
     await user.click(avanti());
     expect(saveCaseResults).toHaveBeenCalledExactlyOnceWith({ caseId: ID, results: [{ label: "Candidature ricevute", value: "+180%" }] });
     expect(saveCaseTestimonial).not.toHaveBeenCalled();
-    expect(push).toHaveBeenCalledExactlyOnceWith(GENERATE);
+    expect(push).toHaveBeenCalledExactlyOnceWith(MATERIAL);
   });
 
   it("a link clicked with a half row asks first, and stays when declined", async () => {
@@ -1395,5 +1395,28 @@ describe("CaseDetailsStep, the live title (Story 2.18)", () => {
     );
     expect(heading()).toBe("Lumen");
     expect(document.title).toBe("MAC Recap");
+  });
+});
+
+describe("CaseDetailsStep, the Anno − / + buttons (owner 2026-12-14)", () => {
+  it("step the year by one, within the accepted range, with names screen readers read", () => {
+    renderExisting();
+    const year = screen.getByRole("spinbutton", { name: /Anno/ }) as HTMLInputElement;
+    expect(year.value).toBe("2026");
+    fireEvent.click(screen.getByRole("button", { name: "Anno successivo" }));
+    expect(year.value).toBe("2027");
+    fireEvent.click(screen.getByRole("button", { name: "Anno precedente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Anno precedente" }));
+    expect(year.value).toBe("2025");
+    // An empty field steps from the default year.
+    fireEvent.change(year, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Anno successivo" }));
+    expect(year.value).toBe("2027");
+  });
+
+  it("stops at the range's ends", () => {
+    renderExisting({ year: 2100 });
+    expect((screen.getByRole("button", { name: "Anno successivo" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Anno precedente" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
