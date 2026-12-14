@@ -52,6 +52,7 @@ export default async function ToolLayout({ children }: Readonly<{ children: Reac
         showLibrary={false}
         // The editor's order: Dashboard, Raccolte, Case history, Clienti.
         collectionsFirst={!can(actor, "list cases")}
+        showNewCollection={!can(actor, "list cases") && can(actor, "manage collections")}
         showCollections={can(actor, "manage collections")}
         showOrganization={can(actor, "manage users")}
         displayName={actor.displayName}

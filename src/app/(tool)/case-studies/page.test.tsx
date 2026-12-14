@@ -81,8 +81,8 @@ describe("CaseStudiesPage", () => {
     list.mockResolvedValue(ok([caseStudy({})]));
     const html = await renderPage();
     const toggle = html.match(/<nav aria-label="Vista"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
-    const table = toggle.match(/<a ([^>]*)>Tabella<\/a>/)?.[1] ?? "";
-    const library = toggle.match(/<a ([^>]*)>Galleria<\/a>/)?.[1] ?? "";
+    const table = toggle.match(/<a ([^>]*aria-label="Tabella"[^>]*)>/)?.[1] ?? "";
+    const library = toggle.match(/<a ([^>]*aria-label="Galleria"[^>]*)>/)?.[1] ?? "";
     expect(table).toContain('href="/case-studies"');
     expect(table).toContain('aria-current="page"');
     expect(library).toContain('href="/library"');

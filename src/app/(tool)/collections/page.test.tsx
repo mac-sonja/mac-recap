@@ -91,8 +91,8 @@ describe("CollectionsPage (Story 5.10a)", () => {
     };
     mocks.listCollections.mockResolvedValue(ok([summary]));
     const gallery = await render();
-    expect(gallery).toMatch(/<a href="\/collections" aria-current="page"[^>]*>Galleria<\/a>/);
-    expect(gallery).toMatch(/<a href="\/collections\?view=table"[^>]*>Tabella<\/a>/);
+    expect(gallery).toMatch(/<a href="\/collections" aria-current="page" aria-label="Galleria"/);
+    expect(gallery).toMatch(/<a href="\/collections\?view=table"[^>]*aria-label="Tabella"/);
     expect(gallery).toContain("data-cover-placeholder");
     expect(gallery).not.toContain("<table");
     expect(gallery).toContain(">Bozza<");

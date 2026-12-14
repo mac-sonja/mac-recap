@@ -12,6 +12,8 @@ export const it = {
     nav: {
       label: "Navigazione principale",
       newCaseStudy: "Nuova case history",
+      /** The Editor's sidebar button (owner 2026-12-14). */
+      newCollection: "Nuova raccolta",
       home: "Dashboard",
       caseStudies: "Case history",
       clients: "Clienti",

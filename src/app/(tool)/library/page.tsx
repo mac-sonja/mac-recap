@@ -5,6 +5,7 @@ import { SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { CARD } from "@/app/_components/field-styles";
 import { PageHeader } from "@/app/_components/page-header";
 import { requireSurface } from "@/app/_lib/surface";
+import { listScopeFor } from "@/app/_lib/list-scope";
 import { can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
 import type { ListedCaseStudy, ListScope } from "@/modules/case-study";
@@ -75,15 +76,18 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
   if (shell === null) return null;
   const { actor } = shell;
 
-  const listed = await caseStudy.list(APPROVED);
-  if (!listed.ok) throw new Error(`Approved case studies could not be listed: ${listed.error.code}`);
+  // The Editor's Galleria (owner 2026-12-14): approved cases only, the raccolte's tags as filters.
+  // An owner's or admin's is the Case history in cards: every case, with its status.
+  const editor = !can(actor, "list cases", {});
+  const listed = await caseStudy.list(editor ? APPROVED : (listScopeFor(actor) ?? APPROVED));
+  if (!listed.ok) throw new Error(`Case studies could not be listed: ${listed.error.code}`);
   // Approved only, whatever the list returns; newest approval first.
   const approved = sortByApproval(listed.value.filter((c) => c.status === "approved"));
-  // The Editor's Galleria (owner 2026-12-14): the raccolte's tags as filters, a case by its client's industry.
-  const editor = !can(actor, "list cases", {});
+  // Every case for an owner, newest update first, as the table.
+  const shownCases = editor ? approved : [...listed.value].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   // Every role's cards show their tags over the cover; only the Editor filters by them.
-  const tagData = await editorTagFilter(approved);
-  const cases = approved.map((c) => {
+  const tagData = await editorTagFilter(shownCases);
+  const cases = shownCases.map((c) => {
     const industry = tagData.industryOf[c.id] ?? null;
     return { ...toLibraryCase(c), industries: industry === null ? [] : [industry] };
   });
@@ -92,7 +96,7 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
   const state = withKnownFacets(parseLibraryState(await searchParams), options);
   const matching = new Set(filterCases(cases, state).map((c) => c.id));
   const shown = paginate(
-    approved.filter((c) => matching.has(c.id)),
+    shownCases.filter((c) => matching.has(c.id)),
     state.page,
   );
 
@@ -105,7 +109,16 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
         ...c.businessLines.map((line) => ({ label: it.businessLines[line], industry: false })),
         ...(industry === null ? [] : [{ label: tagData.sectorLabels[industry] ?? industry, industry: true }]),
       ];
-      return { id: c.id, name: c.name, clientName: c.client.name, year: c.year, cover: await coverOf(c, logoOf), tags };
+      return {
+        id: c.id,
+        name: c.name,
+        clientName: c.client.name,
+        year: c.year,
+        cover: await coverOf(c, logoOf),
+        tags,
+        // An owner's cards say their status; only an approved one can be picked for a raccolta.
+        ...(editor ? {} : { status: c.status }),
+      };
     }),
   );
 

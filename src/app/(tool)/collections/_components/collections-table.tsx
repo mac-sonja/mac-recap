@@ -11,6 +11,7 @@ import { RowMenu } from "@/app/_components/row-menu";
 import { StatusBadge } from "@/app/_components/status-badge";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { collectionEditHref, collectionHref } from "@/app/_lib/routes";
+import { COVER_TAG, COVER_TAGS } from "../../_components/cover-tags";
 import { TagFacets } from "../../_components/tag-facets";
 import { availableTags, BUSINESS_LINE_ORDER, matchesTags, NO_TAGS, toggleTag, type TagSelection } from "../../_lib/tag-filter";
 import { CollectionExportButton } from "@/app/(wizard)/collections/[collectionId]/_components/collection-export-button";
@@ -56,6 +57,8 @@ export interface CollectionsTableProps {
    * views), and in the Galleria the tags over the cover, shown on hover.
    */
   editorView?: boolean;
+  /** Opened from the Editor's sidebar **+ Nuova raccolta** (`?nuova=1`): the create dialog starts open. */
+  startCreating?: boolean;
 }
 
 /** The sortable columns. */
@@ -138,7 +141,7 @@ const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
  * **Elimina** (after a confirmation; a soft delete). With no collection, the
  * empty card's action opens the same dialog.
  */
-export function CollectionsTable({ rows, options, candidates, view = "table", covers = {}, editorView = false }: CollectionsTableProps) {
+export function CollectionsTable({ rows, options, candidates, view = "table", covers = {}, editorView = false, startCreating = false }: CollectionsTableProps) {
   const copy = it.collections;
   const router = useRouter();
   const searchId = useId();
@@ -146,7 +149,7 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<CollectionSort>(DEFAULT_COLLECTION_SORT);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startCreating);
   // By id: after a refresh the dialog takes the row as read again (its new version).
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const renaming = renamingId === null ? null : (rows.find((r) => r.id === renamingId) ?? null);
@@ -177,7 +180,12 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
   const visible = useMemo(() => (editorView ? searched.filter((row) => matchesTags(row, tags)) : searched), [searched, tags, editorView]);
 
   // Mounted while open: each opening starts from step 1, empty.
-  const dialog = creating && <CreateCollectionDialog open onClose={() => setCreating(false)} source={{ kind: "tags", cases: candidates }} options={options} />;
+  function closeCreate() {
+    setCreating(false);
+    // Opened from the sidebar: drop `?nuova=1`, so a reload doesn't open it again.
+    if (startCreating) router.replace(view === "table" ? "/collections?view=table" : "/collections", { scroll: false });
+  }
+  const dialog = creating && <CreateCollectionDialog open onClose={closeCreate} source={{ kind: "tags", cases: candidates }} options={options} />;
 
   if (rows.length === 0) {
     return (
@@ -284,7 +292,7 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
             />
           </div>
         </div>
-        {editorView && createButton}
+        {/* The Editor creates from the sidebar's + Nuova raccolta (owner 2026-12-14). */}
       </div>
 
       {editorView && (
@@ -319,15 +327,15 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
                 {row.businessLines.length + row.industries.length > 0 && (
                   <ul
                     data-cover-tags=""
-                    className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap gap-1 bg-gradient-to-t from-scrim/45 to-transparent p-3 pt-8"
+                    className={COVER_TAGS}
                   >
                     {row.businessLines.map((line) => (
-                      <li key={line} className={cn(TAG, "bg-surface-raised")}>
+                      <li key={line} className={COVER_TAG}>
                         {it.businessLines[line]}
                       </li>
                     ))}
                     {row.industries.map((key) => (
-                      <li key={key} className={cn(TAG, "bg-surface-selected")}>
+                      <li key={key} className={cn(COVER_TAG, "bg-surface-control")}>
                         {sectorLabel(key)}
                       </li>
                     ))}

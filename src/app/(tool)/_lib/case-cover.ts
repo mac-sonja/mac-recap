@@ -13,14 +13,16 @@ export type LogoOf = (clientId: string) => Promise<string | null>;
 
 /**
  * A card's cover: page 1 of Presentazione 16:9 in the case's live (approved) revision, never
- * a working or superseded one. Signs renditions only for the assets that page uses; one not
+ * a working or superseded one; a case not approved yet (an owner's Galleria) draws its working head. Signs renditions only for the assets that page uses; one not
  * ready leaves an empty cell. `null` (a neutral placeholder) when the revision has no
  * Presentazione page; a cover that can't be read is logged and shows the placeholder too, so
  * one case never takes the library down.
  */
 export async function coverOf(c: ListedCaseStudy, logoOf: LogoOf): Promise<LibraryCover | null> {
   try {
-    const revision = await caseStudy.getLiveRevision({ kind: "case", id: c.id });
+    // An owner's Galleria shows every status (owner 2026-12-14): a case not approved draws its working head.
+    if (c.status !== "approved" && c.headRevisionId === null) return null;
+    const revision = c.status === "approved" ? await caseStudy.getLiveRevision({ kind: "case", id: c.id }) : await caseStudy.getEditableRevision({ kind: "case", id: c.id });
     if (!revision.ok) throw new Error(revision.error.code);
     const doc = revision.value?.doc;
     if (doc === undefined) return null;

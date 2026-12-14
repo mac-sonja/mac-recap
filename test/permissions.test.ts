@@ -341,7 +341,7 @@ describe("the library listing (Story 5.1)", () => {
     approvedAt: status === "approved" ? "2026-10-20T10:00:00+00:00" : null,
   });
 
-  it.each(["account_sales_social", "owner_designer", "admin"] as const)(
+  it.each(["account_sales_social"] as const)(
     "as %s lists approved cases only, and covers read only the live revision",
     async (role) => {
       session.role = role;
@@ -360,6 +360,27 @@ describe("the library listing (Story 5.1)", () => {
       expect(html).not.toContain(WAITING_ID);
       expect(getLiveRevision).toHaveBeenCalledExactlyOnceWith({ kind: "case", id: APPROVED_ID });
       expect(getEditableRevision).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["owner_designer", "admin"] as const)(
+    "as %s lists every case (owner 2026-12-14): an approved one's cover from its live revision, another's from its working head",
+    async (role) => {
+      session.role = role;
+      const list = vi.mocked(caseStudyModule.list);
+      const getLiveRevision = vi.mocked(caseStudyModule.getLiveRevision);
+      const getEditableRevision = vi.mocked(caseStudyModule.getEditableRevision);
+      list.mockClear();
+      getLiveRevision.mockClear();
+      getEditableRevision.mockClear();
+      list.mockResolvedValueOnce(ok([listed(APPROVED_ID, "approved"), listed(WAITING_ID, "in_review")]) as never);
+      const { renderToStaticMarkup } = await import("react-dom/server");
+      const html = renderToStaticMarkup(await LibraryPage({ searchParams: Promise.resolve({}) }));
+      expect(list).toHaveBeenCalledExactlyOnceWith({});
+      expect(html).toContain(`/case-studies/${APPROVED_ID}`);
+      expect(html).toContain(`/case-studies/${WAITING_ID}`);
+      expect(getLiveRevision).toHaveBeenCalledExactlyOnceWith({ kind: "case", id: APPROVED_ID });
+      expect(getEditableRevision).toHaveBeenCalledExactlyOnceWith({ kind: "case", id: WAITING_ID });
     },
   );
 });

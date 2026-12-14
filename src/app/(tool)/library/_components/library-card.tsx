@@ -1,11 +1,14 @@
 import { ImageIcon } from "lucide-react";
 import Link from "next/link";
 import { PRESSABLE } from "@/app/_components/button-styles";
+import { StatusBadge } from "@/app/_components/status-badge";
 import { CARD } from "@/app/_components/field-styles";
 import { caseViewHref } from "@/app/_lib/routes";
+import type { CaseStatus } from "@/modules/access";
 import type { Page } from "@/modules/generation";
 import { renderFormat, type BoundValues, type RenderAsset } from "@/modules/rendering";
 import { cn } from "@/shared/utils";
+import { COVER_TAG, COVER_TAGS } from "../../_components/cover-tags";
 import { CardCheckbox } from "./library-selection";
 
 /**
@@ -30,6 +33,8 @@ export interface LibraryCardProps {
   year: number;
   /** Null: the live revision has no Presentazione page, so a neutral placeholder shows. */
   cover: LibraryCover | null;
+  /** An owner's or admin's Galleria (owner 2026-12-14): the case's status, under its client and year. */
+  status?: CaseStatus;
 }
 
 /**
@@ -64,10 +69,10 @@ export function CoverArt({ cover }: { cover: LibraryCover | null }) {
  * scaled to the card's width like the configurator's Pagine thumbnails. In the selection mode
  * (Story 5.10a) a checkbox sits over the cover's corner, outside the link.
  */
-export function LibraryCard({ id, name, clientName, year, cover, tags = [] }: LibraryCardProps) {
+export function LibraryCard({ id, name, clientName, year, cover, tags = [], status }: LibraryCardProps) {
   return (
     <li className="relative min-w-0">
-      <CardCheckbox id={id} name={name} />
+      {(status === undefined || status === "approved") && <CardCheckbox id={id} name={name} />}
       <Link
         href={caseViewHref(id)}
         data-case-id={id}
@@ -76,14 +81,11 @@ export function LibraryCard({ id, name, clientName, year, cover, tags = [] }: Li
         <span className="relative block">
           <CoverArt cover={cover} />
           {tags.length > 0 && (
-            <span data-cover-tags="" className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap gap-1 bg-gradient-to-t from-scrim/45 to-transparent p-3 pt-8">
+            <span data-cover-tags="" className={COVER_TAGS}>
               {tags.map((tag) => (
                 <span
                   key={`${tag.industry ? "i" : "b"}:${tag.label}`}
-                  className={cn(
-                    "inline-flex items-center rounded-full px-2 py-0.5 font-label text-xs text-foreground",
-                    tag.industry ? "bg-surface-selected" : "bg-surface-raised",
-                  )}
+                  className={cn(COVER_TAG, tag.industry && "bg-surface-control")}
                 >
                   {tag.label}
                 </span>
@@ -96,6 +98,7 @@ export function LibraryCard({ id, name, clientName, year, cover, tags = [] }: Li
           <span className="truncate font-label text-[13px] text-foreground-muted">
             {clientName} · <span className="tabular-nums">{year}</span>
           </span>
+          {status !== undefined && <StatusBadge status={status} className="mt-1 self-start" />}
         </span>
       </Link>
     </li>

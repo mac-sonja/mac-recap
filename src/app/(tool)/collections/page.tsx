@@ -24,11 +24,12 @@ export const maxDuration = 300;
  * error boundary; without the sector list an industry shows its key and can't be picked; without
  * the approved cases the dialog finds none (logged).
  */
-export default async function CollectionsPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> } = {}) {
+export default async function CollectionsPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[]; nuova?: string | string[] }> } = {}) {
   const shell = await requireSurface("manage collections");
   if (shell === null) return null;
   // Owner 2026-12-14: Galleria by default; ?view=table for the Tabella.
-  const view = (await searchParams)?.view === "table" ? "table" : "gallery";
+  const params = await searchParams;
+  const view = params?.view === "table" ? "table" : "gallery";
 
   const [listed, sectors, candidates] = await Promise.all([collection.listCollections(shell.actor), caseStudy.listClientSectors(), approvedCandidates()]);
   if (!listed.ok) throw new Error(`Collections could not be listed: ${listed.error.code}`);
@@ -76,7 +77,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams?:
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title={it.collections.title} lead={it.collections.lead} action={toggle} />
-      <CollectionsTable rows={rows} options={options} candidates={candidates.ok ? candidates.value : []} view={view} covers={covers} editorView={editorView} />
+      <CollectionsTable rows={rows} options={options} candidates={candidates.ok ? candidates.value : []} view={view} covers={covers} editorView={editorView} startCreating={params?.nuova === "1"} />
     </div>
   );
 }

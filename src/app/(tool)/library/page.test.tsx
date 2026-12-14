@@ -332,10 +332,10 @@ describe("LibraryPage", () => {
     requireSurface.mockResolvedValue(shellFor("owner_designer"));
     list.mockResolvedValue(
       ok([
-        listedCase(1, { name: "Sito", year: 2025 }),
-        listedCase(2, { name: "Rebrand", year: 2026 }),
-        listedCase(3, { name: "Campagna", code: "ACM-2025-01", client: { id: "cccccccc-0000-4000-8000-000000000002", name: "Acme Spa", code: "ACM" }, year: 2025 }),
-        listedCase(4, { name: "Video", code: "BET-2025-01", client: { id: "cccccccc-0000-4000-8000-000000000003", name: "Beta Srl", code: "BET" }, year: 2025 }),
+        listedCase(1, { name: "Sito", year: 2025, updatedAt: "2026-10-01T10:00:00+00:00" }),
+        listedCase(2, { name: "Rebrand", year: 2026, updatedAt: "2026-10-02T10:00:00+00:00" }),
+        listedCase(3, { updatedAt: "2026-10-03T10:00:00+00:00", name: "Campagna", code: "ACM-2025-01", client: { id: "cccccccc-0000-4000-8000-000000000002", name: "Acme Spa", code: "ACM" }, year: 2025 }),
+        listedCase(4, { updatedAt: "2026-10-04T10:00:00+00:00", name: "Video", code: "BET-2025-01", client: { id: "cccccccc-0000-4000-8000-000000000003", name: "Beta Srl", code: "BET" }, year: 2025 }),
       ]),
     );
     expect(cardIds(await render({ q: "lum" }))).toEqual([idOf(2), idOf(1)]);
@@ -348,8 +348,9 @@ describe("LibraryPage", () => {
     expect(facets).toContain('aria-label="Togli Lumen Srl"');
     expect(facets).toContain('aria-label="Togli 2025"');
     expect(facets).toContain("Azzera tutto");
-    // An owner's cards carry their tags over the cover too.
+    // An owner's cards carry their tags over the cover too, and their status under client and year.
     expect(facets).toContain("data-cover-tags");
+    expect(facets).toContain('data-status="approved"');
     expect(cardIds(await render({ q: "sito", cliente: ["LUM", "ACM"], anno: "2025" }))).toEqual([idOf(1)]);
   });
 
@@ -399,10 +400,10 @@ describe("LibraryPage", () => {
     requireSurface.mockResolvedValue(shellFor("owner_designer"));
     const owner = await render();
     expect(owner).toContain('aria-label="Vista"');
-    expect(owner).toMatch(/<a href="\/case-studies"[^>]*>Tabella<\/a>/);
-    expect(owner).toMatch(/<a href="\/library" aria-current="page"[^>]*>Galleria<\/a>/);
-    // The owner sees the same approved-only list.
-    expect(list).toHaveBeenCalledWith({ status: "approved" });
+    expect(owner).toMatch(/<a href="\/case-studies"[^>]*aria-label="Tabella"/);
+    expect(owner).toMatch(/<a href="\/library" aria-current="page" aria-label="Galleria"/);
+    // The owner's Galleria is every case (owner 2026-12-14): the unscoped list.
+    expect(list).toHaveBeenCalledWith({});
     requireSurface.mockResolvedValue(shellFor("account_sales_social"));
     expect(await render()).toContain('aria-label="Vista"');
   });
