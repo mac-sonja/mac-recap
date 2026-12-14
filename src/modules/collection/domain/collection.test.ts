@@ -12,6 +12,7 @@ import {
   removeItems,
   sameOrder,
   type GroupedItem,
+  visibleTo,
 } from "./collection";
 
 const A = "client-a";
@@ -103,5 +104,18 @@ describe("copyName (Duplica, owner 2026-12-01)", () => {
   it("counts characters as the database does (code points)", () => {
     const emoji = "🎨".repeat(118);
     expect([...copyName(emoji)].length).toBe(COLLECTION_NAME_MAX);
+  });
+});
+
+describe("visibleTo (owner 2026-12-14)", () => {
+  const ME = "00000000-0000-4000-8000-00000000000A";
+  const OTHER = "00000000-0000-4000-8000-00000000000b";
+  it("shows a draft to its creator only, whatever the id's case", () => {
+    const draft = { approvedAt: null, createdBy: { id: ME, name: "A" } };
+    expect(visibleTo(draft, ME.toLowerCase())).toBe(true);
+    expect(visibleTo(draft, OTHER)).toBe(false);
+  });
+  it("shows an approved collection to everyone", () => {
+    expect(visibleTo({ approvedAt: "2026-12-14T10:00:00Z", createdBy: { id: ME, name: "A" } }, OTHER)).toBe(true);
   });
 });

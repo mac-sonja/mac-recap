@@ -138,6 +138,13 @@ export interface StoredCollection {
   createdBy: { id: string; name: string | null };
   createdAt: string;
   updatedAt: string;
+  /** When its creator pressed **Approva** (owner, 2026-12-14); null while it is their draft, seen by them only. */
+  approvedAt: string | null;
+}
+
+/** Whether `viewerId` may see a collection: everyone once it is approved, only its creator while it is a draft. */
+export function visibleTo(c: Pick<StoredCollection, "approvedAt" | "createdBy">, viewerId: string): boolean {
+  return c.approvedAt !== null || c.createdBy.id.toLowerCase() === viewerId.toLowerCase();
 }
 
 /** What a write returns: the collection's new version and, for an items change, its cases in order. */

@@ -44,10 +44,15 @@ export default async function ToolLayout({ children }: Readonly<{ children: Reac
     <div className="flex min-h-screen bg-surface text-foreground">
       <Sidebar
         showNewCaseStudy={can(actor, "create case")}
-        showCaseStudies={can(actor, "list cases")}
+        // Owner 2026-12-14: the editor (approved cases only) gets the Dashboard and Case history too, read-only.
+        showCaseStudies={can(actor, "list cases", { status: "approved" })}
         // Story 5.9b: Clienti also for a role that may only download a client's pack (read-only).
         showClients={clientsAccess(actor) !== null}
-        showLibrary={!can(actor, "list cases") && can(actor, "list cases", { status: "approved" })}
+        // Owner 2026-12-14: the Galleria leaves the editor's sidebar; Case history takes its place.
+        showLibrary={false}
+        // The editor's order: Dashboard, Raccolte, Case history, Clienti.
+        collectionsFirst={!can(actor, "list cases")}
+        showNewCollection={!can(actor, "list cases") && can(actor, "manage collections")}
         showCollections={can(actor, "manage collections")}
         showOrganization={can(actor, "manage users")}
         displayName={actor.displayName}

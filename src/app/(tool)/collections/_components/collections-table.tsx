@@ -2,13 +2,18 @@
 
 import { ArrowDown, ArrowUp, Copy, Layers, Pencil, PencilLine, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { DANGER_ACTION, PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
 import { RowMenu } from "@/app/_components/row-menu";
+import { StatusBadge } from "@/app/_components/status-badge";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { collectionEditHref, collectionHref } from "@/app/_lib/routes";
+import { COVER_TAG, COVER_TAGS } from "../../_components/cover-tags";
+import { TagFacets } from "../../_components/tag-facets";
+import { availableTags, BUSINESS_LINE_ORDER, matchesTags, NO_TAGS, toggleTag, type TagSelection } from "../../_lib/tag-filter";
 import { CollectionExportButton } from "@/app/(wizard)/collections/[collectionId]/_components/collection-export-button";
 import { isTextField, SEARCH_DEBOUNCE_MS } from "@/app/(tool)/case-studies/_components/case-studies-table";
 import { normalizeForSearch } from "@/app/(tool)/case-studies/_components/filter-sort";
@@ -33,6 +38,8 @@ export interface CollectionRow {
   updatedAt: string;
   /** `updatedAt` formatted for display (Europe/Rome, Italian). */
   updatedLabel: string;
+  /** Not approved yet (owner 2026-12-14): only its creator sees it, marked Bozza. Absent: approved. */
+  draft?: boolean;
 }
 
 export interface CollectionsTableProps {
@@ -41,6 +48,17 @@ export interface CollectionsTableProps {
   options: TagOptions;
   /** Every approved case, for **Crea raccolta** (its tags pick among them). */
   candidates: readonly CreateCandidate[];
+  /** Owner 2026-12-14: the Galleria (cards) or the Tabella; the page's default is the Galleria. */
+  view?: "table" | "gallery";
+  /** The Galleria's covers by collection id, drawn on the server. */
+  covers?: Readonly<Record<string, ReactNode>>;
+  /**
+   * The Editor's Raccolte (owner 2026-12-14): the search on the left, the tags as filters (both
+   * views), and in the Galleria the tags over the cover, shown on hover.
+   */
+  editorView?: boolean;
+  /** Opened from the Editor's sidebar **+ Nuova raccolta** (`?nuova=1`): the create dialog starts open. */
+  startCreating?: boolean;
 }
 
 /** The sortable columns. */
@@ -123,7 +141,7 @@ const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
  * **Elimina** (after a confirmation; a soft delete). With no collection, the
  * empty card's action opens the same dialog.
  */
-export function CollectionsTable({ rows, options, candidates }: CollectionsTableProps) {
+export function CollectionsTable({ rows, options, candidates, view = "table", covers = {}, editorView = false, startCreating = false }: CollectionsTableProps) {
   const copy = it.collections;
   const router = useRouter();
   const searchId = useId();
@@ -131,7 +149,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<CollectionSort>(DEFAULT_COLLECTION_SORT);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startCreating);
   // By id: after a refresh the dialog takes the row as read again (its new version).
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const renaming = renamingId === null ? null : (rows.find((r) => r.id === renamingId) ?? null);
@@ -157,10 +175,17 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const visible = useMemo(() => visibleCollections(rows, query, sort, sectors), [rows, query, sort, sectors]);
+  const [tags, setTags] = useState<TagSelection>(NO_TAGS);
+  const searched = useMemo(() => visibleCollections(rows, query, sort, sectors), [rows, query, sort, sectors]);
+  const visible = useMemo(() => (editorView ? searched.filter((row) => matchesTags(row, tags)) : searched), [searched, tags, editorView]);
 
   // Mounted while open: each opening starts from step 1, empty.
-  const dialog = creating && <CreateCollectionDialog open onClose={() => setCreating(false)} source={{ kind: "tags", cases: candidates }} options={options} />;
+  function closeCreate() {
+    setCreating(false);
+    // Opened from the sidebar: drop `?nuova=1`, so a reload doesn't open it again.
+    if (startCreating) router.replace(view === "table" ? "/collections?view=table" : "/collections", { scroll: false });
+  }
+  const dialog = creating && <CreateCollectionDialog open onClose={closeCreate} source={{ kind: "tags", cases: candidates }} options={options} />;
 
   if (rows.length === 0) {
     return (
@@ -182,6 +207,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
   function clearSearch() {
     setInput("");
     setQuery("");
+    setTags(NO_TAGS);
     searchRef.current?.focus();
   }
 
@@ -192,6 +218,34 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if ((window.getSelection()?.toString() ?? "") !== "") return;
     router.push(href);
+  }
+
+  /** Scarica, Modifica and the "⋯" menu: a table row's last cell, a Galleria card's footer. */
+  /** `card`: a Galleria card's footer, Scarica and Modifica on the left, the "⋯" menu on the right (owner 2026-12-14). */
+  function actionsOf(row: CollectionRow, layout: "row" | "card" = "row") {
+    return (
+      <div className={cn("flex items-center gap-1.5", layout === "card" ? "w-full" : "justify-end")}>
+        <CollectionExportButton collectionId={row.id} name={row.name} availableCount={row.caseCount} unavailableCount={0} wording="download" />
+        <Link
+          href={collectionEditHref(row.id)}
+          aria-label={fill(copy.editLabel, { name: row.name })}
+          className={cn(ROW_PILL, PRESSABLE)}
+        >
+          <Pencil aria-hidden="true" className="size-3.5" />
+          {copy.edit}
+        </Link>
+        <div className={cn("flex", layout === "card" && "ml-auto")}>
+          <RowMenu
+            label={fill(it.rowMenu.label, { name: row.name })}
+            items={[
+              { key: "rename", label: copy.rename.button, icon: PencilLine, onSelect: () => setRenamingId(row.id) },
+              { key: "duplicate", label: copy.duplicate.button, icon: Copy, onSelect: () => setDuplicating(row) },
+              { key: "delete", label: copy.delete.button, icon: Trash2, onSelect: () => setDeleting(row), danger: true },
+            ]}
+          />
+        </div>
+      </div>
+    );
   }
 
   function sortHeader({ key, label }: (typeof COLUMNS)[number]) {
@@ -212,14 +266,18 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
   }
 
   const sectorLabel = (key: string) => sectors.find((s) => s.key === key)?.label ?? key;
+  const createButton = (
+    <button type="button" onClick={() => setCreating(true)} className={PRIMARY_ACTION}>
+      {copy.add}
+    </button>
+  );
 
   return (
     <div className="flex flex-col gap-4">
+      {/* The Editor's search comes first, on the left, Crea raccolta on the right (owner 2026-12-14). */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={() => setCreating(true)} className={PRIMARY_ACTION}>
-          {copy.add}
-        </button>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+        {!editorView && createButton}
+        <div className={cn("flex flex-wrap items-center gap-3", !editorView && "ml-auto justify-end")}>
           <label htmlFor={searchId} className="sr-only">
             {copy.search.label}
           </label>
@@ -237,7 +295,17 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
             />
           </div>
         </div>
+        {/* The Editor creates from the sidebar's + Nuova raccolta (owner 2026-12-14). */}
       </div>
+
+      {editorView && (
+        <TagFacets
+          available={availableTags(searched, tags, BUSINESS_LINE_ORDER, sectorLabel)}
+          selected={tags}
+          onToggle={(group, key) => setTags((t) => toggleTag(t, group, key))}
+          industryLabel={sectorLabel}
+        />
+      )}
 
       {/* Always mounted, so screen readers announce the no-results message when it appears. */}
       <div role="status" className="font-body text-[15px] text-foreground empty:hidden">
@@ -250,12 +318,61 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
             {copy.clearSearch}
           </button>
         </div>
+      ) : view === "gallery" ? (
+        <ul aria-label={copy.table.caption} className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-[26px]">
+          {visible.map((row) => (
+            <li key={row.id} data-collection-id={row.id} className={cn(CARD, "group/card flex min-w-0 flex-col overflow-hidden")}>
+              <div className="relative">
+                <Link href={collectionHref(row.id)} tabIndex={-1} aria-hidden="true" className="block transition-opacity duration-150 hover:opacity-90">
+                  {covers[row.id] ?? null}
+                </Link>
+                {/* The tags over the cover, always shown, for every role (owner 2026-12-14). */}
+                {row.businessLines.length + row.industries.length > 0 && (
+                  <ul
+                    data-cover-tags=""
+                    className={COVER_TAGS}
+                  >
+                    {row.businessLines.map((line) => (
+                      <li key={line} className={COVER_TAG}>
+                        {it.businessLines[line]}
+                      </li>
+                    ))}
+                    {row.industries.map((key) => (
+                      <li key={key} className={COVER_TAG}>
+                        {sectorLabel(key)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-2.5 border-t border-border px-4 py-3.5">
+                <div className="flex min-w-0 items-center justify-between gap-3">
+                  <Link
+                    href={collectionHref(row.id)}
+                    aria-label={fill(copy.openLabel, { name: row.name })}
+                    className="truncate font-body text-[15px] font-medium text-foreground-strong underline-offset-2 hover:underline"
+                  >
+                    {row.name}
+                  </Link>
+                  {row.draft ? <StatusBadge status="draft" label={copy.status.draft} /> : <StatusBadge status="approved" label={copy.status.approved} />}
+                </div>
+                <p className="truncate font-label text-[13px] text-foreground-muted">
+                  {fill(copy.caseCount, { n: row.caseCount })} · {row.createdBy ?? copy.unknownCreator}
+                </p>
+                <div className="mt-auto flex pt-1">{actionsOf(row, "card")}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className={cn(CARD, "overflow-x-auto")}>
           <table className="w-full border-collapse text-left font-body text-sm text-foreground">
             <caption className="sr-only">{copy.table.caption}</caption>
             <thead className="border-b border-border">
               <tr>
+                <th scope="col" className={TH}>
+                  {copy.table.columns.status}
+                </th>
                 {COLUMNS.map(sortHeader)}
                 {/* Scarica, Modifica and the "⋯" menu (Rinomina, Duplica, Elimina), as on Case history: no header text. */}
                 <th scope="col" className={TH}>
@@ -273,6 +390,9 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
                     onClick={(event) => openRow(event, href)}
                     className="cursor-pointer border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-surface-hover"
                   >
+                    <td className="px-4 py-3.5">
+                      {row.draft ? <StatusBadge status="draft" label={copy.status.draft} /> : <StatusBadge status="approved" label={copy.status.approved} />}
+                    </td>
                     <td className="px-4 py-3.5 font-medium text-foreground-strong">
                       <Link href={href} aria-label={fill(copy.openLabel, { name: row.name })} className="underline-offset-2 hover:underline">
                         {row.name}
@@ -296,25 +416,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
                     <td className="px-4 py-3.5 text-foreground">{row.createdBy ?? copy.unknownCreator}</td>
                     <td className="w-0 px-4 py-2">
                       {/* Owner 2026-12-14: Scarica and Modifica, then the same "⋯" menu as a case history row. */}
-                      <div className="flex items-center justify-end gap-1.5">
-                        <CollectionExportButton collectionId={row.id} name={row.name} availableCount={row.caseCount} unavailableCount={0} wording="download" />
-                        <Link
-                          href={collectionEditHref(row.id)}
-                          aria-label={fill(copy.editLabel, { name: row.name })}
-                          className={cn(ROW_PILL, PRESSABLE)}
-                        >
-                          <Pencil aria-hidden="true" className="size-3.5" />
-                          {copy.edit}
-                        </Link>
-                        <RowMenu
-                          label={fill(it.rowMenu.label, { name: row.name })}
-                          items={[
-                            { key: "rename", label: copy.rename.button, icon: PencilLine, onSelect: () => setRenamingId(row.id) },
-                            { key: "duplicate", label: copy.duplicate.button, icon: Copy, onSelect: () => setDuplicating(row) },
-                            { key: "delete", label: copy.delete.button, icon: Trash2, onSelect: () => setDeleting(row), danger: true },
-                          ]}
-                        />
-                      </div>
+                      {actionsOf(row)}
                     </td>
                   </tr>
                 );

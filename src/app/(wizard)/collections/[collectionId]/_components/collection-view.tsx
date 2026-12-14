@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, Eye, Pencil, RefreshCw, RotateCcw, Tag } from "lucide-react";
+import { ArrowLeft, Check, Eye, Pencil, RefreshCw, RotateCcw, Tag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
-import { DANGER_ACTION, PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, SECONDARY_ACTION } from "@/app/_components/button-styles";
+import { DANGER_ACTION, PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
 import type { ActionResult } from "@/app/_lib/action-result";
 import { collectionsHref } from "@/app/_lib/routes";
@@ -79,7 +79,12 @@ export interface CollectionActions {
   setPageOrder: (input: Omit<PageInput, "pageKey"> & { pageKeys: string[] }) => Promise<EditWrite>;
   /** **Rigenera post**, **Riprova**: a new summary post, its text edits dropped (owner, 2026-12-01). */
   requestPost: (input: { collectionId: string; expectedVersion: number }) => Promise<EditWrite>;
+  /** **Approva** (owner 2026-12-14): the creator's draft becomes visible to everyone. */
+  approve: (input: { collectionId: string }) => Promise<ActionResult<{ collectionId: string; approvedAt: string }>>;
 }
+
+/** How long after the last change the page saves by itself (owner 2026-12-14, as a case's autosave). */
+const AUTOSAVE_MS = 800;
 
 export interface CollectionViewProps {
   id: string;
@@ -104,6 +109,10 @@ export interface CollectionViewProps {
    * it is being written.
    */
   post: ViewPost;
+  /** Whether its creator approved it (everyone sees it); false while it is their draft. */
+  approved: boolean;
+  /** How long after the last change it saves, in ms (tests shorten it). */
+  autosaveDelay?: number;
 }
 
 const noop = () => {};
@@ -227,6 +236,8 @@ export function CollectionView({
   actions,
   exportCounts,
   post,
+  approved: initialApproved,
+  autosaveDelay = AUTOSAVE_MS,
 }: CollectionViewProps) {
   const router = useRouter();
   const [message, say] = useStatusMessage();
@@ -272,6 +283,12 @@ export function CollectionView({
   /** Leaving was confirmed: nothing asks again on the way out. */
   const leaveNow = useRef(false);
   const [tagDraft, setTagDraft] = useState<TagsValue | null>(null);
+  const [approved, setApproved] = useState(initialApproved);
+  const [approvePending, setApprovePending] = useState(false);
+  /** The autosave's timer, restarted by every change. */
+  const autosave = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The latest `saveAll`, for the timer (it closes over an older render otherwise). */
+  const saveAllRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
   const [resetting, setResetting] = useState(false);
 
   const summaryKey = summaryPartKey(id);
@@ -298,7 +315,27 @@ export function CollectionView({
     if (next.edits !== undefined) setEdits(next.edits);
     drafts.current = [...drafts.current, { next: shown, save, failed }];
     setUnsaved(drafts.current.length);
+    scheduleAutosave();
   };
+
+  /**
+   * Autosave (owner 2026-12-14): the changes write themselves shortly after the last one. A text
+   * still being typed in waits: its words become a change, and a save, when it ends.
+   */
+  function scheduleAutosave() {
+    if (autosave.current !== null) clearTimeout(autosave.current);
+    autosave.current = setTimeout(() => {
+      autosave.current = null;
+      if (session.current !== null) return;
+      void saveAllRef.current();
+    }, autosaveDelay);
+  }
+  useEffect(
+    () => () => {
+      if (autosave.current !== null) clearTimeout(autosave.current);
+    },
+    [],
+  );
 
   /**
    * **Salva**: writes the unsaved changes in order, each with the version the one before returned.
@@ -337,10 +374,10 @@ export function CollectionView({
           router.refresh();
           return false;
         }
-        // Changes made while it ran wait for the next Salva.
+        // Changes made while it ran are saved next.
         drafts.current = drafts.current.slice(batch.length);
         setUnsaved(drafts.current.length);
-        say(it.collection.save.saved);
+        if (drafts.current.length > 0) scheduleAutosave();
         return true;
       } finally {
         saving.current = null;
@@ -349,6 +386,34 @@ export function CollectionView({
     })();
     saving.current = run;
     return run;
+  };
+
+  useEffect(() => {
+    saveAllRef.current = saveAll;
+  });
+
+  /** **Approva**: saves what is pending, then makes the collection visible to everyone. */
+  const approve = async () => {
+    if (approved || approvePending) return;
+    setApprovePending(true);
+    try {
+      if (!(await saveAll())) return;
+      let result: Awaited<ReturnType<CollectionActions["approve"]>> | null;
+      try {
+        result = await actions.approve({ collectionId: id });
+      } catch {
+        result = null;
+      }
+      if (result?.ok === true) {
+        setApproved(true);
+        say(it.collection.approve.done);
+        router.refresh();
+      } else {
+        say(result?.ok === false && isStale(result.error.code) ? it.collections.stale : it.collection.approve.failed);
+      }
+    } finally {
+      setApprovePending(false);
+    }
   };
 
   /**
@@ -538,6 +603,7 @@ export function CollectionView({
     setEdits(next);
     drafts.current = [...drafts.current, ...added];
     setUnsaved(drafts.current.length);
+    scheduleAutosave();
   };
 
   /** **Nascondi** (`hidden`) or **Mostra** on a page of a run (MAC's pages too); a part keeps at least one page. */
@@ -814,11 +880,9 @@ export function CollectionView({
               currentFormat={formatId}
               onBeforeOpen={askFirst}
             />
-            {dirty && (
-              <span title={it.collection.save.unsaved} className="min-w-0 shrink truncate font-label text-xs text-foreground-muted">
-                {it.collection.save.unsaved}
-              </span>
-            )}
+            <span aria-live="polite" data-save-state={savePending ? "saving" : dirty ? "pending" : "saved"} className="shrink-0 font-label text-xs whitespace-nowrap text-foreground-muted">
+              {savePending ? it.collection.save.saving : dirty ? it.collection.save.unsaved : it.collection.save.savedState}
+            </span>
             {edits.texts.length > 0 && (
               // Icon only where the bar is narrow; its name stays the same.
               <button
@@ -832,15 +896,23 @@ export function CollectionView({
                 <span className="hidden 2xl:inline">{it.collection.resetTexts.button}</span>
               </button>
             )}
-            <button
-              type="button"
-              aria-disabled={!dirty || savePending || undefined}
-              aria-busy={savePending || undefined}
-              onClick={() => void saveAll()}
-              className={cn(PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, "h-8 shrink-0 px-4")}
-            >
-              {it.collection.save.button}
-            </button>
+            {approved ? (
+              <span data-approved className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-surface-control px-3 font-label text-xs font-medium text-foreground">
+                <Check aria-hidden="true" className="size-3.5" />
+                {it.collection.approve.approved}
+              </span>
+            ) : (
+              <button
+                type="button"
+                title={it.collection.approve.hint}
+                aria-disabled={approvePending || undefined}
+                aria-busy={approvePending || undefined}
+                onClick={() => void approve()}
+                className={cn(PRIMARY_ACTION, "h-8 shrink-0 px-4 aria-disabled:opacity-60")}
+              >
+                {it.collection.approve.button}
+              </button>
+            )}
           </div>
         </header>
 

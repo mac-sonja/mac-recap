@@ -12,6 +12,8 @@ export const it = {
     nav: {
       label: "Navigazione principale",
       newCaseStudy: "Nuova case history",
+      /** The Editor's sidebar button (owner 2026-12-14). */
+      newCollection: "Nuova raccolta",
       home: "Dashboard",
       caseStudies: "Case history",
       clients: "Clienti",
@@ -81,6 +83,27 @@ export const it = {
       body: "Carica il materiale e scrivi due righe: al racconto pensiamo insieme.",
       action: "Inizia ora",
     },
+    /** The editor's Dashboard (owner 2026-12-14): totals, its raccolte to approve, and a start on a presentation. */
+    editor: {
+      lead: "Le case history approvate, i clienti e le raccolte del team.",
+      stats: {
+        cases: "Case history",
+        clients: "Clienti",
+        collections: "Raccolte",
+      },
+      /** Its own raccolte not approved yet; the card shows only while there is one (owner 2026-12-14). */
+      review: {
+        heading: "A metà strada",
+        seeAll: "Tutte le raccolte",
+        /** A raccolta's line: `{n}` cases. */
+        count: "{n} case",
+      },
+      start: {
+        heading: "Devi presentare a un cliente?",
+        body: "Scegli le case giuste e mettile in una raccolta. Crea la tua presentazione, pronta da scaricare.",
+        action: "Crea presentazione",
+      },
+    },
   },
   caseStudies: {
     heading: "Case history",
@@ -98,6 +121,8 @@ export const it = {
         updated: "Aggiornata",
         /** Read by screen readers only: the column of Scarica, Modifica, Duplica and Rinomina. */
         actions: "Azioni",
+        /** Read by screen readers only: the Editor's Scarica column. */
+        download: "Scarica",
         /** Read by screen readers only: the tick boxes for a new collection. */
         select: "Seleziona",
       },
@@ -501,8 +526,6 @@ export const it = {
     empty: "Ancora nessun cliente. Aggiungi il primo e partiamo.",
     /** The empty state where clients can't be added: below 1024 px, or without `manage clients`. */
     emptyReadOnly: "Ancora nessun cliente.",
-    /** The read-only list's empty state (Story 5.9b): it shows only clients with an approved case. */
-    emptyNoApproved: "Nessun cliente con case history approvate.",
     /** Read by screen readers while the table loads. */
     loading: "Un attimo…",
     add: "Aggiungi cliente",
@@ -717,6 +740,8 @@ export const it = {
     caseLabel: "Scarica {name}",
     /** Read by screen readers on a client card's button; `{name}` is the client name. */
     packLabel: "Scarica il pack di {name}",
+    /** The client page's button, top right (owner 2026-12-14), for every role. */
+    packAction: "Scarica case history",
     packTitle: "Pack di {name}",
     /** `{n}` approved cases of the client. */
     packDescription: "Intro e {n} case approvate in un solo file.",
@@ -977,6 +1002,8 @@ export const it = {
     table: {
       caption: "Elenco delle raccolte",
       columns: {
+        /** Owner 2026-12-14: Bozza (its creator's only) or Approvata, in the first column. */
+        status: "Stato",
         name: "Raccolta",
         tags: "Tag",
         cases: "Case",
@@ -984,6 +1011,11 @@ export const it = {
         createdBy: "Creata da",
         actions: "Azioni",
       },
+    },
+    /** A raccolta's status in the list: Bozza until its creator approves it. */
+    status: {
+      draft: "Bozza",
+      approved: "Approvata",
     },
     /** `{n}` cases in the collection. */
     caseCount: "{n} case",
@@ -1002,6 +1034,17 @@ export const it = {
       back: "Torna alle raccolte",
       /** The cases in it, each a link to its own page. */
       casesHeading: "Case history nella raccolta",
+      /** Its *Attività* (owner 2026-12-14): `{actor}` who, `{name}` the raccolta (in bold), `{n}` cases. */
+      activity: {
+        empty: "Ancora nessuna attività.",
+        created: "{actor} ha creato {name}.",
+        approved: "{actor} ha approvato {name}.",
+        itemsAdded: "{actor} ha aggiunto {n} case a {name}.",
+        itemsRemoved: "{actor} ha tolto {n} case da {name}.",
+        renamed: "{actor} ha rinominato {name}.",
+        retagged: "{actor} ha cambiato i tag di {name}.",
+        exported: "{actor} ha scaricato {name}.",
+      },
       /** A case with no approved revision any more. */
       unavailable: "Non disponibile",
       /** The preview with no page in the format shown (a summary post not ready yet). */
@@ -1056,7 +1099,7 @@ export const it = {
       /** Step 1 from Raccolte: the tags pick the cases. */
       descriptionTags: "Dai un nome e scegli i tag: poi ti mostriamo le case che li hanno.",
       /** Step 2. */
-      descriptionCases: "Togli le case che non vuoi. Le case di un cliente restano insieme.",
+      descriptionCases: "Togli le case che non vuoi.",
       /** `{n}` is the step, out of 2. */
       step: "Passo {n} di 2",
       next: "Avanti",
@@ -1204,10 +1247,11 @@ export const it = {
       /** A page row: its place `{n}` and its `{name}`. */
       pageRow: "{n} · {name}",
     },
-    /** The page's changes wait for **Salva** (owner 2026-12-01). */
+    /** The page's changes save by themselves (owner 2026-12-14, as a case's); the questions below show only while a save is still due. */
     save: {
-      button: "Salva",
-      /** Next to Salva while something is unsaved. */
+      /** The save state in the top bar. */
+      saving: "Salvataggio…",
+      savedState: "Salvato",
       unsaved: "Modifiche non salvate",
       saved: "Modifiche salvate.",
       /** Before an action that reads the page again (Aggiungi, Rimuovi, Salva tag, Esporta). */
@@ -1217,6 +1261,18 @@ export const it = {
       /** Leaving the page (the back arrow, a link). */
       leaveTitle: "Hai modifiche non salvate. Uscire senza salvarle?",
       leave: "Esci senza salvare",
+    },
+    /**
+     * **Approva** (owner 2026-12-14): a new collection is its creator's draft until approved, then
+     * every person in the workspace sees it.
+     */
+    approve: {
+      button: "Approva",
+      /** Shown instead of Approva once it is approved. */
+      approved: "Approvata",
+      hint: "Finché non la approvi, la vedi solo tu.",
+      done: "Raccolta approvata. Ora la vede tutto il team.",
+      failed: "Non siamo riusciti ad approvarla. Riprova.",
     },
     /** **Ripristina tutti i testi**: every text back to its original, as an unsaved change. */
     resetTexts: {
@@ -1253,6 +1309,11 @@ export const it = {
    * The owner/designer's switch between the Case history table and the library (Story 5.1),
    * in both pages' headers.
    */
+  /** The Editor's tag filters (owner 2026-12-14) on Case history and Raccolte: the raccolte's tags. */
+  tagFilters: {
+    businessLines: "Servizi",
+    industries: "Settori",
+  },
   caseViews: {
     label: "Vista",
     table: "Tabella",
@@ -1895,7 +1956,7 @@ export const it = {
     back: "Torna alle case history",
     /** Opens the configurator. */
     edit: "Modifica",
-    /** The collections the case appears in (filled by Story 5.10; empty until then). */
+    /** The raccolte the case is in that the person can see (owner 2026-12-14), each a link to its page. */
     collections: {
       heading: "Raccolte",
       empty: "Non è in nessuna raccolta.",

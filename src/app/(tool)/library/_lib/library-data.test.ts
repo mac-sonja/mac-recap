@@ -61,11 +61,11 @@ describe("parseLibraryState / libraryHref", () => {
   });
 
   it("writes the state back in a stable order, leaving out empty values and page 1", () => {
-    expect(libraryHref(EMPTY_STATE)).toBe("/library");
+    expect(libraryHref(EMPTY_STATE)).toBe("/case-studies?view=gallery");
     expect(libraryHref({ q: "città d", clients: ["LUM", "ACM"], years: [2025], page: 3 })).toBe(
-      "/library?q=citt%C3%A0+d&cliente=LUM&cliente=ACM&anno=2025&pagina=3",
+      "/case-studies?view=gallery&q=citt%C3%A0+d&cliente=LUM&cliente=ACM&anno=2025&pagina=3",
     );
-    expect(libraryHref({ ...EMPTY_STATE, q: "  ", page: 1 })).toBe("/library");
+    expect(libraryHref({ ...EMPTY_STATE, q: "  ", page: 1 })).toBe("/case-studies?view=gallery");
   });
 
   it("round-trips", () => {

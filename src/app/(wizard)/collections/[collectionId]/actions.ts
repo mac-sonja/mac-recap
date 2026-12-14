@@ -1,7 +1,8 @@
 "use server";
 
 import { failure, type ActionResult } from "@/app/_lib/action-result";
-import { authorize, getActor } from "@/modules/access";
+import type { AppError } from "@/shared/result";
+import { authorize, getActor, type Actor } from "@/modules/access";
 import * as collection from "@/modules/collection";
 import * as rendering from "@/modules/rendering/server";
 import type { ExportTicket, PreparedExport } from "@/modules/rendering/server";
@@ -177,6 +178,8 @@ export async function requestCollectionExport(input: unknown): Promise<ActionRes
   // What is exported is always approved: the module checks every part has an approved revision.
   const approved = authorize(actor.value, "export", { status: "approved" });
   if (!approved.ok) return failure(approved.error);
+  const hidden = await draftOfAnother(actor.value, input);
+  if (hidden !== null) return failure(hidden);
   const requested = await rendering.requestCollection(actor.value, input);
   return requested.ok ? requested : failure(requested.error);
 }
@@ -194,6 +197,8 @@ export async function getCollectionExportStatus(input: unknown): Promise<ActionR
   if (!decision.ok) return failure(decision.error);
   const approved = authorize(actor.value, "export", { status: "approved" });
   if (!approved.ok) return failure(approved.error);
+  const hidden = await draftOfAnother(actor.value, input);
+  if (hidden !== null) return failure(hidden);
   const status = await rendering.collectionStatus(actor.value, input);
   return status.ok ? status : failure(status.error);
 }
@@ -210,6 +215,30 @@ export async function prepareCollectionExport(input: unknown): Promise<ActionRes
   if (!decision.ok) return failure(decision.error);
   const approved = authorize(actor.value, "export", { status: "approved" });
   if (!approved.ok) return failure(approved.error);
+  const hidden = await draftOfAnother(actor.value, input);
+  if (hidden !== null) return failure(hidden);
   const prepared = await rendering.prepareCollection(input);
   return prepared.ok ? prepared : failure(prepared.error);
+}
+
+/** Another person's draft collection (owner, 2026-12-14) is not exported: `COLLECTION_NOT_FOUND`, or null to go on. */
+async function draftOfAnother(actor: Actor, input: unknown): Promise<AppError | null> {
+  const id = typeof input === "object" && input !== null && "collectionId" in input ? input.collectionId : null;
+  const seen = await collection.canSeeCollection(actor, id);
+  if (!seen.ok) return seen.error;
+  return seen.value === false ? { code: "COLLECTION_NOT_FOUND", message: "No collection with this id." } : null;
+}
+
+/**
+ * **Approva** in a collection's configurator (owner, 2026-12-14): input `{ collectionId }`. The
+ * creator's draft becomes visible to everyone in the workspace. Returns `{ collectionId,
+ * approvedAt }`. 403 `FORBIDDEN`; 400 `INVALID_INPUT`; 404 `COLLECTION_NOT_FOUND`.
+ */
+export async function approveCollection(input: unknown): Promise<ActionResult<{ collectionId: string; approvedAt: string }>> {
+  const actor = await getActor();
+  if (!actor.ok) return failure(actor.error);
+  const decision = authorize(actor.value, "manage collections");
+  if (!decision.ok) return failure(decision.error);
+  const approved = await collection.approveCollection(actor.value, input);
+  return approved.ok ? { ok: true, value: approved.value } : failure(approved.error);
 }

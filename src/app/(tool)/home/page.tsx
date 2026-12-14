@@ -14,6 +14,8 @@ import { formatDateTime } from "@/shared/i18n/format";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { ActivityCard } from "../_components/activity-card";
+import { EditorDashboard } from "./_components/editor-dashboard";
+import { Stat } from "./_components/stat";
 import { activityLines } from "../_lib/activity-lines";
 
 /** How many cases each list on the Dashboard shows before *Vedi tutte*. */
@@ -30,43 +32,6 @@ interface HomeCase {
   inReviewSince: string | null;
   /** Where the row opens (`caseHref`): the wizard, the configurator, the detail page, or nothing. */
   href: string | null;
-}
-
-/** A number and what it counts; the first tile carries the brand colour. */
-function Stat({
-  label,
-  value,
-  index,
-  accent = false,
-}: {
-  label: string;
-  value: number;
-  index: number;
-  accent?: boolean;
-}) {
-  return (
-    <li
-      style={{ animationDelay: `${index * 50}ms` }}
-      className={cn(
-        "flex motion-safe:animate-enter flex-col justify-between gap-6 rounded-xl p-5",
-        accent
-          ? "bg-primary text-primary-foreground"
-          : "bg-surface-raised shadow-card",
-      )}
-    >
-      <span
-        className={cn(
-          "font-label text-[13px] font-medium",
-          accent ? "text-primary-foreground/70" : "text-foreground-muted",
-        )}
-      >
-        {label}
-      </span>
-      <span className="font-display text-4xl leading-none font-semibold tracking-[-0.03em] tabular-nums">
-        {value}
-      </span>
-    </li>
-  );
 }
 
 /** A titled card with a short list of cases, or a friendly line when it is empty. */
@@ -156,13 +121,16 @@ function CaseList({
  * log: who did what, when). Same scope and policy as the Case page (`list cases`).
  */
 export default async function HomePage() {
-  const shell = await requireSurface("list cases");
+  // Owner 2026-12-14: the editor (approved cases only) gets a Dashboard of its own.
+  const shell = await requireSurface("list cases", { status: "approved" });
   if (shell === null) return null;
   const { actor, landing } = shell;
 
   const scope = listScopeFor(actor);
   if (scope === null || !authorize(actor, "list cases", scope).ok)
     redirect(landing);
+  // Called, not rendered as an element: the page resolves it here, in one pass.
+  if (scope.status !== undefined) return await EditorDashboard({ actor, scope });
 
   const [listed, activity] = await Promise.all([
     caseStudy.list(scope),

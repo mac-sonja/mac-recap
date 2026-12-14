@@ -49,6 +49,7 @@ vi.mock("../actions", () => ({
   setCollectionPageHidden: vi.fn(),
   setCollectionPageOrder: vi.fn(),
   regenerateCollectionPost: vi.fn(),
+  approveCollection: vi.fn(),
 }));
 vi.mock("@/modules/collection", async () => {
   const actual = await vi.importActual<typeof import("@/modules/collection")>("@/modules/collection");
@@ -97,6 +98,7 @@ function detail(items: CollectionDetail["items"]): CollectionDetail {
     version: 4,
     tags: { businessLines: ["video", "branding"], industries: ["moda"] },
     createdBy: { id: "u", name: "Giulia" },
+    approvedAt: "2026-11-10T10:00:00Z",
     createdAt: "2026-11-10T10:00:00Z",
     updatedAt: "2026-11-10T10:00:00Z",
     items,

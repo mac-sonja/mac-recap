@@ -1,5 +1,6 @@
 import { matchesCaseSearch, type SearchableCase } from "@/app/(tool)/case-studies/_components/filter-sort";
 import type { BusinessLine } from "@/modules/case-study";
+import { matchesTags } from "../../_lib/tag-filter";
 
 /** One approved case as the library lists it (Story 5.1). */
 export interface LibraryCase extends SearchableCase {
@@ -11,6 +12,8 @@ export interface LibraryCase extends SearchableCase {
   clientCode: string;
   year: number;
   businessLines: readonly BusinessLine[];
+  /** Its client's industry, as a one-item list (the Editor's Settori filter); none without one. */
+  industries?: readonly string[];
   /** When the case was approved (its latest `approve` event); null without that event. */
   approvedAt: string | null;
   updatedAt: string;
@@ -31,6 +34,9 @@ export interface LibraryState {
   years: number[];
   /** 1-based; clamped to the pages there are when paginating. */
   page: number;
+  /** The Editor's tag filters (owner 2026-12-14): `?servizio=` business lines, `?settore=` industries. */
+  businessLines?: string[];
+  industries?: string[];
 }
 
 export const EMPTY_STATE: LibraryState = { q: "", clients: [], years: [], page: 1 };
@@ -56,7 +62,11 @@ export function parseLibraryState(params: SearchParams | undefined): LibraryStat
   );
   const rawPage = all(params?.pagina)[0]?.trim() ?? "";
   const page = /^\d+$/.test(rawPage) && Number(rawPage) >= 1 ? Number(rawPage) : 1;
-  return { q: q.slice(0, MAX_QUERY), clients, years, page };
+  const tags = (name: string) => unique(all(params?.[name]).map((v) => v.trim()).filter((v) => v !== ""));
+  const businessLines = tags("servizio");
+  const industries = tags("settore");
+  // Only when picked, so a state without them reads as before.
+  return { q: q.slice(0, MAX_QUERY), clients, years, page, ...(businessLines.length > 0 ? { businessLines } : {}), ...(industries.length > 0 ? { industries } : {}) };
 }
 
 /** `/library` with `state` in its address, in a stable order; empty values and page 1 are left out. */
@@ -65,9 +75,12 @@ export function libraryHref(state: LibraryState): string {
   if (state.q.trim() !== "") params.set("q", state.q);
   for (const code of state.clients) params.append("cliente", code);
   for (const year of state.years) params.append("anno", String(year));
+  for (const line of state.businessLines ?? []) params.append("servizio", line);
+  for (const industry of state.industries ?? []) params.append("settore", industry);
   if (state.page > 1) params.set("pagina", String(state.page));
+  // Owner 2026-12-14: the Galleria is a view of Case history, `?view=gallery`.
   const query = params.toString();
-  return query === "" ? "/library" : `/library?${query}`;
+  return query === "" ? "/case-studies?view=gallery" : `/case-studies?view=gallery&${query}`;
 }
 
 /**
@@ -75,13 +88,18 @@ export function libraryHref(state: LibraryState): string {
  * any selected value matches (OR), facets and search all apply (AND). An empty facet
  * keeps every case.
  */
-export function filterCases<T extends LibraryCase>(cases: readonly T[], state: Pick<LibraryState, "q" | "clients" | "years">): T[] {
+export function filterCases<T extends LibraryCase>(
+  cases: readonly T[],
+  state: Pick<LibraryState, "q" | "clients" | "years"> & Partial<Pick<LibraryState, "businessLines" | "industries">>,
+): T[] {
   const clients = new Set(state.clients);
   const years = new Set(state.years);
+  const tags = { businessLines: state.businessLines ?? [], industries: state.industries ?? [] };
   return cases.filter(
     (c) =>
       (clients.size === 0 || clients.has(c.clientCode)) &&
       (years.size === 0 || years.has(c.year)) &&
+      matchesTags({ businessLines: c.businessLines, industries: c.industries ?? [] }, tags) &&
       matchesCaseSearch(c, state.q),
   );
 }

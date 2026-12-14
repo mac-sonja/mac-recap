@@ -79,7 +79,7 @@ describe("collections (Story 5.10a)", () => {
     expect(await itemsOf(made.collectionId)).toEqual([a1, a2, b1]);
 
     const { listCollections, renameCollection, retagCollection, deleteCollection, getCollection } = await collection();
-    const listed = await listCollections();
+    const listed = await listCollections(await actor());
     if (!listed.ok) throw new Error(listed.error.code);
     const row = listed.value.find((c) => c.id === made.collectionId);
     expect(row).toMatchObject({ name: "Pitch moda", caseCount: 3, tags, version: 1 });
@@ -108,7 +108,7 @@ describe("collections (Story 5.10a)", () => {
 
     expect(await deleteCollection(await actor(), { collectionId: made.collectionId })).toEqual({ ok: true, value: undefined });
     expect(await getCollection(made.collectionId)).toMatchObject({ ok: false, error: { code: "COLLECTION_NOT_FOUND" } });
-    const after = await listCollections();
+    const after = await listCollections(await actor());
     expect(after.ok && after.value.some((c) => c.id === made.collectionId)).toBe(false);
   });
 
@@ -166,7 +166,7 @@ describe("collections (Story 5.10a)", () => {
     expect(detail.value.items.map((i) => i.case.id)).toEqual([a1, a2]);
     // No approved revision was ever written for these test cases: each is "Non disponibile".
     expect(detail.value.items.every((i) => i.revision === null)).toBe(true);
-    const listed = await listCollections();
+    const listed = await listCollections(await actor());
     expect(listed.ok && listed.value.find((c) => c.id === made.collectionId)?.caseCount).toBe(2);
     // The next write leaves the deleted case out.
     expect(await moveCollectionItem(await actor(), { collectionId: made.collectionId, expectedVersion: 1, caseId: a2, to: 0 })).toMatchObject({ ok: true, value: { caseIds: [a2, a1] } });

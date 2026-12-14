@@ -31,6 +31,7 @@ const stored: StoredCollection = {
   tags: { businessLines: ["branding"], industries: ["moda"] },
   caseIds: [A1, A2, B1],
   createdBy: { id: actor.id, name: "A" },
+  approvedAt: "2026-11-10T10:00:00Z",
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: "2026-12-01T10:00:00Z",
 };
@@ -52,6 +53,7 @@ function setup({ post = null as StoredCollectionPost | null, enqueue = vi.fn(asy
     rename: vi.fn(),
     setTags: vi.fn(),
     softDelete: vi.fn(),
+    approve: vi.fn(),
     recordExported: vi.fn(),
     edits: vi.fn(),
     setTextEdit: vi.fn(),

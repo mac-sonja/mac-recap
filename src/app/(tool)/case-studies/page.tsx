@@ -9,6 +9,9 @@ import { formatDateTime } from "@/shared/i18n/format";
 import { kickAiJobs } from "@/server/ai-jobs";
 import { candidateOf } from "../collections/_lib/candidates";
 import { CaseStudiesTable } from "./_components/case-studies-table";
+import { editorTagFilter } from "../_lib/editor-tag-filter";
+import { LibraryGallery } from "../library/library-gallery";
+import type { SearchParams } from "../library/_lib/library-data";
 import { CaseViewsToggle } from "./_components/case-views-toggle";
 import { parseStatusFilter, type CaseStudyRow } from "./_components/filter-sort";
 
@@ -26,14 +29,17 @@ export const maxDuration = 300;
  */
 export default async function CaseStudiesPage({
   searchParams,
-}: { searchParams?: Promise<{ q?: string | string[]; stato?: string | string[]; approvata?: string | string[] }> } = {}) {
+}: { searchParams?: Promise<{ q?: string | string[]; stato?: string | string[]; approvata?: string | string[]; view?: string | string[] } & SearchParams> } = {}) {
   const params = await searchParams;
+  // Owner 2026-12-14: Tabella / Galleria change the view, not the page.
+  if (params?.view === "gallery") return LibraryGallery({ searchParams: Promise.resolve(params) });
   const q = params?.q;
   const initialStatus = parseStatusFilter(params?.stato);
   const justApproved = params?.approvata === "1";
   // The sidebar search lands here with `?q=`; the key restarts the table's search when it changes.
   const initialQuery = typeof q === "string" ? q.slice(0, 200) : "";
-  const shell = await requireSurface("list cases");
+  // Owner 2026-12-14: the editor reaches it too, with the approved cases only (to view, download and collect).
+  const shell = await requireSurface("list cases", { status: "approved" });
   if (shell === null) return null;
   const { actor, landing } = shell;
 
@@ -72,13 +78,16 @@ export default async function CaseStudiesPage({
       }
     : undefined;
 
+  // The Editor's list (owner 2026-12-14): the raccolte's tags as filters, each case by its client's industry.
+  const tagFilter = scope.status !== undefined ? await editorTagFilter(listed.value) : undefined;
+
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
         title={it.caseStudies.heading}
         lead={it.caseStudies.lead}
         // Tabella / Galleria (Story 5.1): for the roles that see every status, the owner/designer's.
-        action={can(actor, "list cases", {}) ? <CaseViewsToggle current="table" /> : undefined}
+        action={<CaseViewsToggle current="table" />}
       />
       {justApproved && (
         <p role="status" className="rounded-xl bg-surface-raised px-4 py-3 font-label text-[13.5px] font-medium text-foreground-strong shadow-card">
@@ -97,6 +106,11 @@ export default async function CaseStudiesPage({
         initialQuery={initialQuery}
         initialStatus={initialStatus}
         statusInUrl
+        // Only Approvato for a role that lists approved cases only: no status to filter by.
+        showStatusFilter={scope.status === undefined}
+        // Owner 2026-12-14: the Editor downloads a case straight from its row.
+        tagFilter={tagFilter}
+        showDownload={scope.status !== undefined && can(actor, "export", { status: "approved" })}
         selection={selection}
       />
     </div>

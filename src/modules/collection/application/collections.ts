@@ -51,6 +51,10 @@ export interface CollectionSummary {
   createdBy: { id: string; name: string | null };
   createdAt: string;
   updatedAt: string;
+  /** Null while it is its creator's draft (owner, 2026-12-14). */
+  approvedAt: string | null;
+  /** Its first case in order (the Galleria card's cover, owner 2026-12-14); null when it holds none. */
+  firstCase: ListedCaseStudy | null;
 }
 
 /**
@@ -181,10 +185,15 @@ export function makeCollectionUseCases({ collections, listCases, liveRevision, b
       if (!stored.ok) return stored;
       if (!cases.ok) return cases;
       return ok(
-        stored.value.map(({ caseIds, ...rest }) => ({
-          ...rest,
-          caseCount: caseIds.filter((id) => cases.value.has(id.toLowerCase())).length,
-        })),
+        stored.value.map((c) => {
+          const { caseIds, ...rest } = c;
+          const first = groupedOf(c, cases.value)[0];
+          return {
+            ...rest,
+            caseCount: caseIds.filter((id) => cases.value.has(id.toLowerCase())).length,
+            firstCase: first === undefined ? null : (cases.value.get(first.caseId) ?? null),
+          };
+        }),
       );
     },
 

@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, FolderOpen, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
 import { PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { StatusBadge } from "@/app/_components/status-badge";
@@ -12,6 +12,9 @@ import type { TagOptions } from "@/app/(tool)/collections/_components/collection
 import { CreateCollectionDialog } from "@/app/(tool)/collections/_components/create-collection-dialog";
 import { casesOfIds, type CreateCandidate } from "@/app/(tool)/collections/_components/create-steps";
 import { PickedCasesBar, RowSelectBox, usePickedCases } from "@/app/(tool)/collections/_components/selection";
+import { TagFacets } from "../../_components/tag-facets";
+import { availableTags, BUSINESS_LINE_ORDER, matchesTags, NO_TAGS, toggleTag, type Tagged, type TagSelection } from "../../_lib/tag-filter";
+import { CaseRowDownload } from "./case-row-download";
 import { CaseRowActions } from "./case-row-actions";
 import { caseEditHref, caseHref } from "@/app/_lib/routes";
 import { CASE_STATUSES, GENERATING_REFRESH_MS } from "@/shared/case-status";
@@ -67,6 +70,15 @@ export interface CaseStudiesTableProps {
   initialStatus?: StatusFilter;
   /** Keeps `?stato=` in the address in step with the filter (the Case page only), so reload and back keep it. */
   statusInUrl?: boolean;
+  /** The status segments; off where every row is Approvato (owner 2026-12-14, the editor's list). */
+  showStatusFilter?: boolean;
+  /** Owner 2026-12-14: a **Scarica** column after Anno (the Editor's list, approved cases only). */
+  showDownload?: boolean;
+  /**
+   * The Editor's list (owner 2026-12-14): the search on the left and the raccolte's tags as
+   * filters under it, each case's industry by its id and each sector's label.
+   */
+  tagFilter?: { industryOf: Readonly<Record<string, string | null>>; sectorLabels: Readonly<Record<string, string>> };
   /**
    * With `manage collections` (the Case history page): Approvato rows get a tick box, shown on
    * hover, and the ticked cases go into a new collection with **Crea raccolta**, as in the Galleria.
@@ -203,6 +215,9 @@ export function CaseStudiesTable({
   initialQuery = "",
   initialStatus = "all",
   statusInUrl = false,
+  showStatusFilter = true,
+  showDownload = false,
+  tagFilter,
   selection,
 }: CaseStudiesTableProps) {
   const router = useRouter();
@@ -269,7 +284,21 @@ export function CaseStudiesTable({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const visible = useMemo(() => sortRows(filterRows(rows, query, status), sort), [rows, query, status, sort]);
+  const [tags, setTags] = useState<TagSelection>(NO_TAGS);
+  const taggedOf = useCallback(
+    (row: CaseStudyRow): Tagged => {
+      const industry = tagFilter?.industryOf[row.id] ?? null;
+      return { businessLines: row.businessLines, industries: industry === null ? [] : [industry] };
+    },
+    [tagFilter],
+  );
+  const industryLabel = (key: string) => tagFilter?.sectorLabels[key] ?? key;
+  const searched = useMemo(() => filterRows(rows, query, status), [rows, query, status]);
+  const availableTagsNow = tagFilter === undefined ? NO_TAGS : availableTags(searched.map(taggedOf), tags, BUSINESS_LINE_ORDER, industryLabel);
+  const visible = useMemo(
+    () => sortRows(tagFilter === undefined ? searched : searched.filter((row) => matchesTags(taggedOf(row), tags)), sort),
+    [searched, sort, tags, taggedOf, tagFilter],
+  );
   const counts = useMemo(() => {
     const matching = filterRows(rows, query, "all");
     const byStatus: Record<StatusFilter, number> = { all: matching.length, draft: 0, generating: 0, in_review: 0, approved: 0 };
@@ -297,6 +326,7 @@ export function CaseStudiesTable({
     setInput("");
     setQuery("");
     setStatus("all");
+    setTags(NO_TAGS);
     searchRef.current?.focus();
   }
 
@@ -342,14 +372,15 @@ export function CaseStudiesTable({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* The Editor's list puts its search first, on the left (owner 2026-12-14). */}
         {showCreate ? (
           <Link href={newHref} className={cn(PRIMARY_ACTION, "hidden lg:inline-flex")}>
             {it.caseStudies.add}
           </Link>
-        ) : (
+        ) : tagFilter !== undefined ? null : (
           <span />
         )}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+        <div className={cn("flex flex-wrap items-center gap-3", tagFilter === undefined ? "ml-auto justify-end" : "justify-start")}>
           <label htmlFor={searchId} className="sr-only">
             {it.caseStudies.search.label}
           </label>
@@ -366,9 +397,11 @@ export function CaseStudiesTable({
               className={SEARCH_FIELD}
             />
           </div>
-          <StatusSegments value={status} onChange={setStatus} counts={counts} />
+          {showStatusFilter && <StatusSegments value={status} onChange={setStatus} counts={counts} />}
         </div>
       </div>
+
+      {tagFilter !== undefined && <TagFacets available={availableTagsNow} selected={tags} onToggle={(group, key) => setTags((t) => toggleTag(t, group, key))} industryLabel={industryLabel} />}
 
       {selection !== undefined && picked.ids.length > 0 && (
         <PickedCasesBar count={picked.ids.length} full={picked.full} onClear={picked.clear} onCreate={() => setCreating(true)} />
@@ -413,6 +446,11 @@ export function CaseStudiesTable({
                   </th>
                 )}
                 {COLUMNS.map(sortHeader)}
+                {showDownload && (
+                  <th scope="col" className={TH}>
+                    <span className="sr-only">{it.caseStudies.table.columns.download}</span>
+                  </th>
+                )}
                 {/* Modifica and the "⋯" menu: the buttons speak for themselves, so the header stays empty (owner, 2026-10-21). */}
                 <th scope="col" className={TH}>
                   <span className="sr-only">{it.caseStudies.table.columns.actions}</span>
@@ -467,6 +505,9 @@ export function CaseStudiesTable({
                     </td>
                     <td className="px-4 py-3.5 text-foreground">{row.clientName}</td>
                     <td className="px-4 py-3.5 text-foreground-muted tabular-nums">{row.year}</td>
+                    {showDownload && (
+                      <td className="w-0 px-4 py-2">{row.status === "approved" && <CaseRowDownload caseId={row.id} name={row.name} />}</td>
+                    )}
                     <td className="w-0 px-4 py-2">
                       {/* Owner 2026-12-14: Modifica, then the "⋯" menu (Rinomina, Duplica, Elimina); no Scarica. */}
                       <CaseRowActions

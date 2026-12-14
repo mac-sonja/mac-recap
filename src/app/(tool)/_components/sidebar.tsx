@@ -20,8 +20,12 @@ export interface SidebarProps {
   showClients: boolean;
   /** Account/sales/social: the Galleria item (approved cases only). */
   showLibrary?: boolean;
+  /** The Editor's **+ Nuova raccolta** above Dashboard (owner 2026-12-14): opens Raccolte's create dialog. */
+  showNewCollection?: boolean;
   /** `manage collections` (every role, Story 5.10a): the Raccolte item, after Clienti (after Galleria without it). */
   showCollections?: boolean;
+  /** Owner 2026-12-14, the editor: Raccolte right after the Dashboard, before Case history and Clienti. */
+  collectionsFirst?: boolean;
   /** `manage users` (admin): the Organizzazione item, right after Clienti. */
   showOrganization?: boolean;
   displayName: string;
@@ -104,7 +108,9 @@ export function Sidebar({
   showCaseStudies,
   showClients,
   showLibrary = false,
+  showNewCollection = false,
   showCollections = false,
+  collectionsFirst = false,
   showOrganization = false,
   displayName,
   roleLabel,
@@ -113,11 +119,12 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const isHome = pathname === "/home";
-  // The list and every approved case's page.
-  const isCaseStudies = pathname === "/case-studies" || pathname.startsWith("/case-studies/");
+  // The list and every approved case's page; without a Galleria link, its view too (the Tabella / Galleria switch, owner 2026-12-14).
+  const isCaseStudies = pathname === "/case-studies" || pathname.startsWith("/case-studies/") || (!showLibrary && pathname === "/library");
   // The list and every client's page.
   const isClients = pathname === "/clients" || pathname.startsWith("/clients/");
   const isCollections = pathname === "/collections" || pathname.startsWith("/collections/");
+  const collectionsLink = <NavLink href="/collections" icon={Layers} label={it.shell.nav.collections} active={isCollections} />;
 
   return (
     <aside className="sticky top-0 flex h-dvh w-16 shrink-0 flex-col border-r bg-surface-sidebar xl:w-64">
@@ -134,7 +141,7 @@ export function Sidebar({
             href="/case-studies/new"
             title={it.shell.nav.newCaseStudy}
             className={cn(
-              "mb-8 flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 font-label text-sm font-semibold text-primary-foreground shadow-primary hover:bg-primary-hover xl:justify-start",
+              "mb-4 flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 font-label text-sm font-semibold text-primary-foreground shadow-primary hover:bg-primary-hover xl:justify-start",
               PRESSABLE,
             )}
           >
@@ -142,7 +149,21 @@ export function Sidebar({
             <span className={LABEL}>{it.shell.nav.newCaseStudy}</span>
           </Link>
         )}
+        {showNewCollection && (
+          <Link
+            href="/collections?nuova=1"
+            title={it.shell.nav.newCollection}
+            className={cn(
+              "mb-4 flex h-10 items-center justify-center gap-2 rounded-md bg-surface-hover px-3 font-label text-sm font-semibold text-foreground hover:bg-surface-selected xl:justify-start",
+              PRESSABLE,
+            )}
+          >
+            <Plus aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={2.25} />
+            <span className={LABEL}>{it.shell.nav.newCollection}</span>
+          </Link>
+        )}
         {showCaseStudies && <NavLink href="/home" icon={LayoutDashboard} label={it.shell.nav.home} active={isHome} />}
+        {showCollections && collectionsFirst && collectionsLink}
         {showCaseStudies && (
           <NavLink
             href="/case-studies"
@@ -158,7 +179,7 @@ export function Sidebar({
           <NavLink href="/library" icon={Library} label={it.shell.nav.library} active={pathname === "/library"} />
         )}
         {showClients && <NavLink href="/clients" icon={Building2} label={it.shell.nav.clients} active={isClients} />}
-        {showCollections && <NavLink href="/collections" icon={Layers} label={it.shell.nav.collections} active={isCollections} />}
+        {showCollections && !collectionsFirst && collectionsLink}
         {showOrganization && (
           <NavLink
             href="/organization"

@@ -13,6 +13,8 @@ const render = (show: {
   showClients?: boolean;
   showLibrary?: boolean;
   showCollections?: boolean;
+  collectionsFirst?: boolean;
+  showNewCollection?: boolean;
   showOrganization?: boolean;
   toReviewCount?: number;
   theme?: "system" | "light" | "dark";
@@ -179,5 +181,28 @@ describe("Sidebar", () => {
     expect(html).not.toContain('href="/home"');
     expect(html).not.toContain('href="/clients"');
     expect(html).not.toMatch(/ disabled=""|aria-disabled="true"/);
+  });
+});
+
+describe("Sidebar for the editor (owner 2026-12-14)", () => {
+  it("puts Raccolte second, after the Dashboard, then Case history and Clienti", () => {
+    const html = render({ showNewCaseStudy: false, showCaseStudies: true, showClients: true, showCollections: true, collectionsFirst: true });
+    const order = ['href="/home"', 'href="/collections"', 'href="/case-studies"', 'href="/clients"'].map((href) => html.indexOf(href));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html.split('href="/collections"').length).toBe(2);
+  });
+
+  it("puts + Nuova raccolta before the Dashboard, opening Raccolte's create dialog; none for the owner", () => {
+    const html = render({ showNewCaseStudy: false, showCaseStudies: true, showCollections: true, collectionsFirst: true, showNewCollection: true });
+    expect(html).toContain('href="/collections?nuova=1"');
+    expect(html.indexOf('href="/collections?nuova=1"')).toBeLessThan(html.indexOf('href="/home"'));
+    expect(html).toContain(">Nuova raccolta<");
+    expect(render({ showNewCaseStudy: true, showCaseStudies: true, showCollections: true })).not.toContain("nuova=1");
+  });
+
+  it("keeps Raccolte after Clienti for the owner", () => {
+    const html = render({ showNewCaseStudy: true, showCaseStudies: true, showClients: true, showCollections: true });
+    expect(html.indexOf('href="/collections"')).toBeGreaterThan(html.indexOf('href="/clients"'));
   });
 });

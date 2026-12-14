@@ -211,7 +211,7 @@ beforeAll(async () => {
   seed.pageKey = page.pageKey;
   seed.elementId = page.blocks.flatMap((b) => all(b.elements)).find((el) => el.type === "text" && el.text !== undefined)!.elementId;
 
-  const { createCollection } = await import("@/modules/collection");
+  const { approveCollection, createCollection } = await import("@/modules/collection");
   const made = await createCollection(await ownerActor(), {
     name: "Pitch permessi",
     businessLines: ["branding"],
@@ -220,6 +220,9 @@ beforeAll(async () => {
   });
   if (!made.ok) throw new Error(`setup collection failed: ${made.error.code}`);
   seed.collectionId = made.value.collectionId;
+  // Owner 2026-12-14: a new collection is its creator's draft; approved, every role sees it.
+  const approved = await approveCollection(await ownerActor(), { collectionId: seed.collectionId });
+  if (!approved.ok) throw new Error(`setup collection approval failed: ${approved.error.code}`);
 });
 
 afterAll(async () => {
@@ -377,7 +380,7 @@ describe("NFR3 guardrail: the permission matrix end to end, signed in per role (
 
     it.each([
       ["owner_designer", "/home"],
-      ["account_sales_social", "/library"],
+      ["account_sales_social", "/home"],
     ] as const)("sends %s to its landing (%s) instead", async (role, landing) => {
       signInAs(role);
       const { landingFor } = await import("@/modules/access");
@@ -388,6 +391,33 @@ describe("NFR3 guardrail: the permission matrix end to end, signed in per role (
   });
 
   describe("as account_sales_social, for real on seeded data", () => {
+    it("never sees another person's draft collection: not listed, read, edited or exported (owner 2026-12-14)", async () => {
+      const { createCollection, getCollection, listCollections } = await import("@/modules/collection");
+      const draft = await createCollection(await ownerActor(), { name: "Bozza del owner", businessLines: ["branding"], industries: [TEST_INDUSTRY], caseIds: [seed.approvedCaseId] });
+      if (!draft.ok) throw new Error(draft.error.code);
+      const draftId = draft.value.collectionId;
+      signInAs("account_sales_social");
+      const { getActor } = await import("@/modules/access");
+      const editor = await getActor();
+      if (!editor.ok) throw new Error(editor.error.code);
+      const listed = await listCollections(editor.value);
+      expect(listed.ok && listed.value.map((c) => c.id)).toEqual(expect.not.arrayContaining([draftId]));
+      expect(listed.ok && listed.value.map((c) => c.id)).toEqual(expect.arrayContaining([seed.collectionId]));
+      expect(await getCollection(draftId, editor.value)).toMatchObject({ ok: false, error: { code: "COLLECTION_NOT_FOUND" } });
+      expect(await action("collection.retagCollection")({ collectionId: draftId, expectedVersion: 1, businessLines: ["video"], industries: [TEST_INDUSTRY] })).toMatchObject({
+        ok: false,
+        error: { code: "COLLECTION_NOT_FOUND" },
+      });
+      expect(await action("collection.approveCollection")({ collectionId: draftId })).toMatchObject({ ok: false, error: { code: "COLLECTION_NOT_FOUND" } });
+      expect(await action("collection.prepareCollectionExport")({ collectionId: draftId, formats: ["presentazione_16_9"] })).toMatchObject({
+        ok: false,
+        error: { code: "COLLECTION_NOT_FOUND" },
+      });
+      // Its creator still sees it, as a draft.
+      const owner = await ownerActor();
+      expect(await getCollection(draftId, owner)).toMatchObject({ ok: true, value: { approvedAt: null } });
+    });
+
     it("exports the approved case: an export job is enqueued, and its status answers", async () => {
       signInAs("account_sales_social");
       const requested = await action("export.requestCaseExport")({ caseId: seed.approvedCaseId, format: F });
@@ -440,13 +470,13 @@ describe("NFR3 guardrail: the permission matrix end to end, signed in per role (
       expect(await snapshot()).toEqual(before);
     });
 
-    it("lists on Clienti only the clients with an approved case", async () => {
+    it("lists on Clienti every client, also one with drafts only (owner 2026-12-14)", async () => {
       signInAs("account_sales_social");
       const { default: ClientsPage } = await import("@/app/(tool)/clients/page");
       const { renderToStaticMarkup } = await import("react-dom/server");
       const html = renderToStaticMarkup((await ClientsPage({ searchParams: Promise.resolve({}) }))!);
       expect(html).toContain(seed.client.name);
-      expect(html).not.toContain(seed.draftOnlyClient.name);
+      expect(html).toContain(seed.draftOnlyClient.name);
     });
 
     it("edits a collection's text: saved, with no revision, case, client or intro row changed", async () => {

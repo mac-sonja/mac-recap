@@ -437,13 +437,12 @@ describe("ClientPage", () => {
       expect(listClientMaterial).not.toHaveBeenCalled();
     });
 
-    it("goes back to /clients for a client with no approved case", async () => {
+    it("opens a client with no approved case too, with no Scarica (owner 2026-12-14)", async () => {
       account();
       list.mockResolvedValue(ok([]));
-      await expect(renderPage()).rejects.toThrow("REDIRECT /clients");
-      // Nothing more about the client is read before the redirect.
-      expect(getClientIntro).not.toHaveBeenCalled();
-      expect(listClientSectors).not.toHaveBeenCalled();
+      const html = await renderPage();
+      expect(html).toContain(dict.clients.detail.noCases);
+      expect(html).not.toContain(dict.download.packAction);
     });
   });
 

@@ -47,7 +47,8 @@ describe("ClientsTable", () => {
     const code = within(lumen).getByText("LUM");
     expect(code.className).toContain("font-mono");
     expect(within(lumen).getByText(fill(dict.clients.caseCount, { n: 2 }))).toBeTruthy();
-    expect(within(lumen).getByText(dict.clients.complete)).toBeTruthy();
+    // Owner 2026-12-14: a complete profile has no tag; only an incomplete one does.
+    expect(within(lumen).queryByText(dict.clients.complete)).toBeNull();
     expect(within(card("Acme")).getByText(fill(dict.clients.caseCount, { n: 0 }))).toBeTruthy();
     expect(within(card("Acme")).getByText(dict.clients.incomplete)).toBeTruthy();
     expect(within(card("Città di Torino")).getByText(fill(dict.clients.caseCount, { n: 10 }))).toBeTruthy();

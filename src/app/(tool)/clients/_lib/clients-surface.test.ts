@@ -32,7 +32,7 @@ describe("CLIENTS_SURFACE against the real policy (Story 5.9b)", () => {
   it.each([
     ["owner_designer", "/home"],
     ["admin", "/home"],
-    ["account_sales_social", "/library"],
+    ["account_sales_social", "/home"],
   ] as const)("lets %s in", async (role, landing) => {
     getActor.mockResolvedValue(ok(actor(role)));
     expect(await requireSurface(CLIENTS_SURFACE)).toEqual({ actor: actor(role), landing });
@@ -46,9 +46,9 @@ describe("CLIENTS_SURFACE against the real policy (Story 5.9b)", () => {
   it("redirects to the landing when the policy allows neither use", async () => {
     getActor.mockResolvedValue(ok(actor("account_sales_social")));
     // Only the full use: account/sales/social may not `list clients`.
-    await expect(requireSurface(CLIENTS_SURFACE.slice(0, 1))).rejects.toThrow("REDIRECT /library");
+    await expect(requireSurface(CLIENTS_SURFACE.slice(0, 1))).rejects.toThrow("REDIRECT /home");
     // Only the pack on a status it may not download.
-    await expect(requireSurface([{ action: "download client pack", resource: { status: "draft" } }])).rejects.toThrow("REDIRECT /library");
+    await expect(requireSurface([{ action: "download client pack", resource: { status: "draft" } }])).rejects.toThrow("REDIRECT /home");
   });
 });
 

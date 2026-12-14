@@ -393,14 +393,14 @@ isOneToOne: false
                   ]
                 },"collection": {
                   Row: {
-                    "created_at": string,"created_by": string,"deleted_at": string | null,"id": string,"name": string,"updated_at": string,"version": number
+                    "approved_at": string | null,"created_at": string,"created_by": string,"deleted_at": string | null,"id": string,"name": string,"updated_at": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"deleted_at"?: string | null,"id"?: string,"name": string,"updated_at"?: string,"version"?: number
+                    "approved_at"?: string | null,"created_at"?: string,"created_by": string,"deleted_at"?: string | null,"id"?: string,"name": string,"updated_at"?: string,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"deleted_at"?: string | null,"id"?: string,"name"?: string,"updated_at"?: string,"version"?: number
+                    "approved_at"?: string | null,"created_at"?: string,"created_by"?: string,"deleted_at"?: string | null,"id"?: string,"name"?: string,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -740,6 +740,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"approve_collection":
+{ Args: { "p_actor_id": string,"p_collection_id": string }; Returns: string
+                           },
 "approve_revision":
 { Args: { "p_actor_id": string,"p_case_id": string,"p_expected_head_version": number,"p_expected_revision_version": number,"p_revision_id": string }; Returns: {
               "case_id": string | null,

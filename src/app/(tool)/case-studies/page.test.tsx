@@ -20,6 +20,7 @@ vi.mock("@/modules/case-study", () => ({
   list: (scope: ListScope) => list(scope),
   BUSINESS_LINES: ["branding"],
   listClientSectors: async () => ok([{ key: "moda", label: "Moda" }]),
+  listClientIndustries: async () => ok({}),
 }));
 const kickAiJobs = vi.hoisted(() => vi.fn());
 vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
@@ -80,11 +81,12 @@ describe("CaseStudiesPage", () => {
     list.mockResolvedValue(ok([caseStudy({})]));
     const html = await renderPage();
     const toggle = html.match(/<nav aria-label="Vista"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
-    const table = toggle.match(/<a ([^>]*)>Tabella<\/a>/)?.[1] ?? "";
-    const library = toggle.match(/<a ([^>]*)>Galleria<\/a>/)?.[1] ?? "";
+    const table = toggle.match(/<a ([^>]*aria-label="Tabella"[^>]*)>/)?.[1] ?? "";
+    const library = toggle.match(/<a ([^>]*aria-label="Galleria"[^>]*)>/)?.[1] ?? "";
     expect(table).toContain('href="/case-studies"');
     expect(table).toContain('aria-current="page"');
-    expect(library).toContain('href="/library"');
+    // Owner 2026-12-14: a view of this page, not another page.
+    expect(library).toContain('href="/case-studies?view=gallery"');
     expect(library).not.toContain("aria-current");
   });
 
@@ -179,5 +181,20 @@ describe("Loading", () => {
     // Pulses only without reduced motion.
     expect(html).toContain("motion-safe:animate-pulse");
     expect(html).not.toMatch(/(^|[\s"])animate-pulse/);
+  });
+});
+
+describe("CaseStudiesPage for the editor (owner 2026-12-14)", () => {
+  it("lists the approved cases only, read-only: no status filter, no Modifica, no new case, ticks for a raccolta", async () => {
+    requireSurface.mockResolvedValue(shell("account_sales_social", "/home"));
+    list.mockResolvedValue(ok([caseStudy({ status: "approved", headRevisionId: "r1", approvedRevisionId: "r1" })]));
+    const html = await renderPage();
+    expect(list).toHaveBeenCalledExactlyOnceWith({ status: "approved" });
+    expect(html).toContain("Rebrand");
+    expect(html).toContain('href="/case-studies/aaaaaaaa-0000-4000-8000-000000000001"');
+    expect(html).not.toContain(dict.caseStudies.table.edit);
+    expect(html).not.toContain(dict.caseStudies.add);
+    expect(html).not.toContain(dict.caseStudies.filter.statuses.draft);
+    expect(html).toContain('type="checkbox"');
   });
 });

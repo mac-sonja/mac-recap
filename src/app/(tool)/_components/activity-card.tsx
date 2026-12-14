@@ -1,8 +1,13 @@
 import {
   Check,
   CircleAlert,
+  Download,
   FilePlus2,
+  ListMinus,
+  ListPlus,
+  PencilLine,
   Sparkles,
+  Tag,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
@@ -14,19 +19,31 @@ import { it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import type { ActivityKind, ActivityLine } from "../_lib/activity-lines";
 
-/** An *Attività* line and where it opens; `null` draws it without a link. */
-export interface ActivityCardLine extends ActivityLine {
+/** What a raccolta's *Attività* line says (owner 2026-12-14); `created` and `approved` are shared with cases. */
+export type CollectionActivityKind = "created" | "approved" | "itemsAdded" | "itemsRemoved" | "renamed" | "retagged" | "exported";
+
+/**
+ * An *Attività* line and where it opens; `null` draws it without a link. `caseName` is the name
+ * in bold: a case's, or a raccolta's on its own page.
+ */
+export interface ActivityCardLine extends Pick<ActivityLine, "id" | "template" | "caseName" | "at"> {
+  kind: ActivityKind | CollectionActivityKind;
   href: string | null;
 }
 
 /** The icon in front of each *Attività* line, by what happened (owner, 2026-10-21). */
-const ACTIVITY_ICON: Readonly<Record<ActivityKind, LucideIcon>> = {
+const ACTIVITY_ICON: Readonly<Record<ActivityKind | CollectionActivityKind, LucideIcon>> = {
   created: FilePlus2,
   generate: Sparkles,
   generated: Sparkles,
   generationFailed: CircleAlert,
   approved: Check,
   backToDraft: Undo2,
+  itemsAdded: ListPlus,
+  itemsRemoved: ListMinus,
+  renamed: PencilLine,
+  retagged: Tag,
+  exported: Download,
 };
 
 /** An *Attività* sentence with the case name in bold where the template says `{name}`. */

@@ -7,7 +7,8 @@ import type { Role } from "./actor";
  */
 const LANDING: Readonly<Record<Role, string | null>> = {
   owner_designer: "/home",
-  account_sales_social: "/library",
+  // Owner 2026-12-14: the editor lands on its own Dashboard too (Case history, Clienti, Raccolte).
+  account_sales_social: "/home",
   admin: "/home",
   system: null,
 };

@@ -5,7 +5,7 @@ import { landingFor } from "./landing";
 describe("landingFor", () => {
   it.each([
     ["owner_designer", "/home"],
-    ["account_sales_social", "/library"],
+    ["account_sales_social", "/home"],
     ["admin", "/home"],
     ["system", null],
   ] as const)("%s lands on %s", (role, path) => {

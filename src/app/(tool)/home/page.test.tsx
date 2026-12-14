@@ -19,7 +19,11 @@ vi.mock("@/app/_lib/surface", () => ({ requireSurface: (action: string) => requi
 vi.mock("@/modules/case-study", () => ({
   list: (scope: ListScope) => list(scope),
   listActivity: (scope: ListScope) => listActivity(scope),
+  listClients: () => listClients(),
 }));
+const listClients = vi.fn();
+const listCollections = vi.fn();
+vi.mock("@/modules/collection", () => ({ listCollections: (viewer: unknown) => listCollections(viewer) }));
 
 const { default: HomePage } = await import("./page");
 
@@ -60,6 +64,10 @@ beforeEach(() => {
   list.mockReset();
   listActivity.mockReset();
   listActivity.mockResolvedValue(ok([]));
+  listClients.mockReset();
+  listClients.mockResolvedValue(ok([]));
+  listCollections.mockReset();
+  listCollections.mockResolvedValue(ok([]));
 });
 
 describe("HomePage", () => {
@@ -200,5 +208,69 @@ describe("HomePage", () => {
   it("renders nothing without an actor", async () => {
     requireSurface.mockResolvedValue(null);
     expect(await HomePage()).toBeNull();
+  });
+});
+
+describe("HomePage for the editor (owner 2026-12-14)", () => {
+  const ME = "00000000-0000-4000-8000-000000000002";
+  const raccolta = (over: Record<string, unknown>) => ({
+    id: "c0c0c0c0-0000-4000-8000-000000000001",
+    name: "Pitch lusso",
+    version: 1,
+    tags: { businessLines: ["branding"], industries: ["moda"] },
+    caseCount: 3,
+    createdBy: { id: ME, name: "Sonja Castillo" },
+    createdAt: "2026-12-01T10:00:00Z",
+    updatedAt: "2026-12-02T10:00:00Z",
+    approvedAt: null,
+    ...over,
+  });
+
+  it("totals the approved case histories, every client and the raccolte it sees", async () => {
+    listClients.mockResolvedValue(ok([1, 2, 3, 4].map((i) => ({ id: `c${i}`, name: `C${i}`, code: `C${i}` }))));
+    requireSurface.mockResolvedValue(shell("account_sales_social"));
+    list.mockResolvedValue(
+      ok([
+        caseStudy({ status: "approved" }),
+        caseStudy({ status: "approved" }),
+        caseStudy({ status: "approved", client: { id: "cccccccc-0000-4000-8000-000000000002", name: "Beta", code: "BET" } }),
+      ]),
+    );
+    listCollections.mockResolvedValue(ok([raccolta({}), raccolta({ id: "c0c0c0c0-0000-4000-8000-000000000002", approvedAt: "2026-12-03T10:00:00Z" })]));
+    const html = await renderPage();
+    expect(list).toHaveBeenCalledWith({ status: "approved" });
+    const stats = html.slice(html.indexOf(`aria-label="${dict.home.stats.label}"`));
+    const values = [...stats.matchAll(/tabular-nums">(\d+)</g)].slice(0, 3).map((m) => m[1]);
+    // Clienti counts every client (owner 2026-12-14), not only those with an approved case.
+    expect(values).toEqual(["3", "4", "2"]);
+    expect(html).toContain(dict.home.editor.stats.cases);
+    expect(html).not.toContain(dict.home.stats.generating);
+    expect(html).not.toContain("home-drafts");
+  });
+
+  it("lists only its own raccolte still to approve, each opening its configurator", async () => {
+    requireSurface.mockResolvedValue(shell("account_sales_social"));
+    list.mockResolvedValue(ok([]));
+    listCollections.mockResolvedValue(
+      ok([
+        raccolta({}),
+        raccolta({ id: "c0c0c0c0-0000-4000-8000-000000000002", name: "Già approvata", approvedAt: "2026-12-03T10:00:00Z" }),
+      ]),
+    );
+    const html = await renderPage();
+    expect(html).toContain(dict.home.editor.review.heading);
+    expect(html).toContain("Pitch lusso");
+    expect(html).toContain('href="/collections/c0c0c0c0-0000-4000-8000-000000000001/configurator"');
+    expect(html).not.toContain("Già approvata");
+  });
+
+  it("hides A metà strada with nothing to approve, and offers a presentation that opens Raccolte", async () => {
+    requireSurface.mockResolvedValue(shell("account_sales_social"));
+    list.mockResolvedValue(ok([]));
+    const html = await renderPage();
+    expect(html).not.toContain(dict.home.editor.review.heading);
+    expect(html).toContain(dict.home.editor.start.action);
+    expect(html).not.toContain(dict.home.start.heading);
+    expect(html).toMatch(/<a [^>]*href="\/collections"[^>]*>[^<]*Crea presentazione/);
   });
 });

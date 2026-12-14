@@ -7,6 +7,7 @@ import * as collection from "@/modules/collection";
 import { it } from "@/shared/i18n/it";
 import { collectionGroupsOf, exportCountsOf, viewEditsOf, viewPostOf } from "@/app/(wizard)/collections/[collectionId]/collection-data";
 import { CollectionDetail } from "../_components/collection-detail";
+import { collectionActivityLines } from "../_lib/activity-lines";
 
 export interface CollectionDetailPageProps {
   params: Promise<{ collectionId: string }>;
@@ -25,7 +26,7 @@ export default async function CollectionDetailPage({ params }: CollectionDetailP
   const { actor } = shell;
 
   const { collectionId } = await params;
-  const found = await collection.getCollection(collectionId);
+  const found = await collection.getCollection(collectionId, actor);
   if (!found.ok) {
     if (found.error.code === "COLLECTION_NOT_FOUND") redirect(collectionsHref());
     throw new Error(`Collection could not be loaded: ${found.error.code}`);
@@ -33,18 +34,19 @@ export default async function CollectionDetailPage({ params }: CollectionDetailP
   const detail = found.value;
   const sectors = await caseStudy.listClientSectors();
   const sectorList = sectors.ok ? sectors.value : [];
-  const [drawn, edits, post] = await Promise.all([
+  const [drawn, edits, post, activity] = await Promise.all([
     collectionGroupsOf(detail, sectorList),
     collection.getCollectionEdits(detail.id),
     collection.getCollectionPost(detail.id),
+    collection.listCollectionActivity(actor, detail.id),
   ]);
   if (!drawn.ok) throw new Error(`Collection cases could not be loaded: ${drawn.error.code}`);
   if (!edits.ok) throw new Error(`Collection edits could not be loaded: ${edits.error.code}`);
   if (!post.ok) throw new Error(`Collection post could not be loaded: ${post.error.code}`);
 
   const tags = [
-    ...caseStudy.BUSINESS_LINES.filter((line) => detail.tags.businessLines.includes(line)).map((line) => it.businessLines[line]),
-    ...detail.tags.industries.map((key) => sectorList.find((s) => s.key === key)?.label ?? key),
+    ...caseStudy.BUSINESS_LINES.filter((line) => detail.tags.businessLines.includes(line)).map((line) => ({ label: it.businessLines[line], industry: false })),
+    ...detail.tags.industries.map((key) => ({ label: sectorList.find((s) => s.key === key)?.label ?? key, industry: true })),
   ];
   // Every case shown is approved: its page opens for a role that may view an Approvato.
   const canView = can(actor, "view", { status: "approved" });
@@ -63,6 +65,9 @@ export default async function CollectionDetailPage({ params }: CollectionDetailP
       exportCounts={exportCountsOf(detail)}
       editHref={collectionEditHref(detail.id)}
       caseHrefs={caseHrefs}
+      // A log that can't be read leaves the page working: Attività says so.
+      activity={activity.ok ? collectionActivityLines(activity.value, detail.name) : null}
+      now={new Date().toISOString()}
     />
   );
 }

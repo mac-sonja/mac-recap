@@ -45,7 +45,7 @@ describe("LibraryFilters", () => {
   it("pushes a chip's value on page 1, keeping the other facets", () => {
     show({ years: [2025], page: 3 });
     fireEvent.click(chip("Lumen Srl"));
-    expect(push).toHaveBeenCalledExactlyOnceWith("/library?cliente=LUM&anno=2025", NO_SCROLL);
+    expect(push).toHaveBeenCalledExactlyOnceWith("/case-studies?view=gallery&cliente=LUM&anno=2025", NO_SCROLL);
     expect(chip("Lumen Srl")).toBeTruthy();
   });
 
@@ -53,7 +53,7 @@ describe("LibraryFilters", () => {
     show({ clients: ["LUM", "ACM"] });
     const lumen = screen.getByRole("button", { name: "Lumen Srl", pressed: true });
     fireEvent.click(lumen);
-    expect(push).toHaveBeenCalledExactlyOnceWith("/library?cliente=ACM", NO_SCROLL);
+    expect(push).toHaveBeenCalledExactlyOnceWith("/case-studies?view=gallery&cliente=ACM", NO_SCROLL);
   });
 
   it("replaces the address with the search only after the debounce, on page 1", () => {
@@ -62,7 +62,7 @@ describe("LibraryFilters", () => {
     act(() => vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1));
     expect(replace).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/library?q=lum", NO_SCROLL);
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/case-studies?view=gallery&q=lum", NO_SCROLL);
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -70,7 +70,7 @@ describe("LibraryFilters", () => {
     show();
     fireEvent.change(search(), { target: { value: "lum" } });
     fireEvent.click(chip("Acme Spa"));
-    expect(push).toHaveBeenCalledExactlyOnceWith("/library?q=lum&cliente=ACM", NO_SCROLL);
+    expect(push).toHaveBeenCalledExactlyOnceWith("/case-studies?view=gallery&q=lum&cliente=ACM", NO_SCROLL);
     act(() => vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS * 2));
     expect(replace).not.toHaveBeenCalled();
     expect((search() as HTMLInputElement).value).toBe("lum");
@@ -107,13 +107,13 @@ describe("LibraryFilters", () => {
   it("removes an active filter, and Azzera tutto clears everything", () => {
     show({ q: "lum", clients: ["LUM", "ACM"], years: [2025], page: 2 });
     fireEvent.click(screen.getByRole("button", { name: fill(dict.library.active.remove, { value: "Lumen Srl" }) }));
-    expect(push).toHaveBeenLastCalledWith("/library?q=lum&cliente=ACM&anno=2025", NO_SCROLL);
+    expect(push).toHaveBeenLastCalledWith("/case-studies?view=gallery&q=lum&cliente=ACM&anno=2025", NO_SCROLL);
     fireEvent.click(screen.getByRole("button", { name: fill(dict.library.active.remove, { value: "2025" }) }));
-    expect(push).toHaveBeenLastCalledWith("/library?q=lum&cliente=LUM&cliente=ACM", NO_SCROLL);
+    expect(push).toHaveBeenLastCalledWith("/case-studies?view=gallery&q=lum&cliente=LUM&cliente=ACM", NO_SCROLL);
     fireEvent.click(screen.getByRole("button", { name: fill(dict.library.active.remove, { value: "“lum”" }) }));
-    expect(push).toHaveBeenLastCalledWith("/library?cliente=LUM&cliente=ACM&anno=2025", NO_SCROLL);
+    expect(push).toHaveBeenLastCalledWith("/case-studies?view=gallery&cliente=LUM&cliente=ACM&anno=2025", NO_SCROLL);
     fireEvent.click(screen.getByRole("button", { name: dict.library.active.clearAll }));
-    expect(push).toHaveBeenLastCalledWith("/library", NO_SCROLL);
+    expect(push).toHaveBeenLastCalledWith("/case-studies?view=gallery", NO_SCROLL);
     expect((search() as HTMLInputElement).value).toBe("");
   });
 

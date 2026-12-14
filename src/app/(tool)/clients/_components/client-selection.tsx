@@ -57,6 +57,8 @@ export function ClientCheckbox({ id, name }: { id: string; name: string }) {
       label={fill(it.clients.select.card, { name })}
       className="top-3 right-3"
       data={{ "data-select-client": id }}
+      // Owner 2026-12-14: shown on the card's hover only, until something is ticked.
+      hoverOnly={{ shown: selection.ids.length > 0 }}
     />
   );
 }

@@ -41,6 +41,8 @@ export interface CaseViewProps {
   activity: readonly ActivityCardLine[] | null;
   /** The server's "now" (ISO): the relative times read the same on the server and after hydration. */
   now: string;
+  /** The raccolte holding this case that the person can see (owner 2026-12-14), each to its page; `draft` marks their own Bozza. */
+  collections?: readonly { id: string; name: string; href: string; draft: boolean }[];
 }
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -89,6 +91,7 @@ export function CaseView({
   exportCaseId = null,
   activity,
   now,
+  collections = [],
 }: CaseViewProps) {
   const [formatId, setFormatId] = useState<FormatId>(FORMAT_IDS[0]);
   const [slide, setSlide] = useState(0);
@@ -187,7 +190,20 @@ export function CaseView({
         <h2 id="case-collections-heading" className="font-heading text-lg font-semibold tracking-[-0.01em] text-foreground-strong">
           {it.caseView.collections.heading}
         </h2>
-        <p className="font-body text-[15px] text-foreground-muted">{it.caseView.collections.empty}</p>
+        {collections.length === 0 ? (
+          <p className="font-body text-[15px] text-foreground-muted">{it.caseView.collections.empty}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-surface">
+            {collections.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                <Link href={c.href} className="min-w-0 truncate font-medium text-foreground-strong underline-offset-2 hover:underline">
+                  {c.name}
+                </Link>
+                {c.draft && <StatusBadge status="draft" />}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <ActivityCard headingId="case-activity-heading" empty={it.caseView.activityEmpty} lines={activity} now={now} />

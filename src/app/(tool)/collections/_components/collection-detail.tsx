@@ -4,6 +4,7 @@ import { ChevronLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { PRIMARY_ACTION } from "@/app/_components/button-styles";
+import { ActivityCard, type ActivityCardLine } from "@/app/(tool)/_components/activity-card";
 import { CaseViewer } from "@/app/(tool)/case-studies/_components/case-viewer";
 import { CollectionExportButton } from "@/app/(wizard)/collections/[collectionId]/_components/collection-export-button";
 import {
@@ -16,12 +17,13 @@ import {
 import type { Page } from "@/modules/generation";
 import { CASE_TEMPLATE, NO_BOUND_VALUES, type FormatId, type RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
+import { cn } from "@/shared/utils";
 
 export interface CollectionDetailProps {
   id: string;
   name: string;
-  /** Its tags, already as labels (business lines, then industries). */
-  tags: readonly string[];
+  /** Its tags, already as labels (business lines, then industries), drawn as pills as in the Raccolte list (owner 2026-12-14). */
+  tags: readonly { label: string; industry: boolean }[];
   groups: readonly CollectionGroup[];
   edits: ViewEdits;
   assets: Readonly<Record<string, RenderAsset>>;
@@ -32,7 +34,14 @@ export interface CollectionDetailProps {
   editHref: string;
   /** Each case's own page by its id; a case left out has no link. */
   caseHrefs: Readonly<Record<string, string>>;
+  /** Its *Attività* (owner 2026-12-14), newest first; null when the log could not be read. */
+  activity?: readonly ActivityCardLine[] | null;
+  /** The server's clock, so "how long ago" reads the same on the server and in the browser. */
+  now?: string;
 }
+
+/** A tag's pill, as in the Raccolte list; an industry's on the selected tint. */
+const TAG_PILL = "inline-flex items-center rounded-full bg-surface-control px-2.5 py-0.5 font-label text-xs text-foreground";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 function subscribeReducedMotion(onChange: () => void) {
@@ -60,7 +69,7 @@ const typing = (target: EventTarget | null) =>
  * at a time (← →), Video and Carosello showing the summary post. Then the cases in it, each a
  * link to its own page ("Non disponibile" when it has no approved revision any more).
  */
-export function CollectionDetail({ id, name, tags, groups, edits, assets, post, exportCounts, editHref, caseHrefs }: CollectionDetailProps) {
+export function CollectionDetail({ id, name, tags, groups, edits, assets, post, exportCounts, editHref, caseHrefs, activity = [], now }: CollectionDetailProps) {
   const [formatId, setFormatId] = useState<FormatId>("presentazione_16_9");
   const [slide, setSlide] = useState(0);
   const still = useReducedMotion();
@@ -115,9 +124,16 @@ export function CollectionDetail({ id, name, tags, groups, edits, assets, post, 
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="flex min-w-0 flex-col gap-2">
           <h1 className="min-w-0 font-heading text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] break-words text-foreground-strong">{name}</h1>
-          <p className="font-body text-sm text-foreground-muted">
-            {[fill(it.collections.caseCount, { n: cases.length }), ...tags].join(" · ")}
-          </p>
+          <p className="font-body text-sm text-foreground-muted">{fill(it.collections.caseCount, { n: cases.length })}</p>
+          {tags.length > 0 && (
+            <ul aria-label={it.collections.table.columns.tags} className="flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <li key={`${tag.industry ? "i" : "b"}:${tag.label}`} className={cn(TAG_PILL, tag.industry && "bg-surface-selected")}>
+                  {tag.label}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <CollectionExportButton
@@ -156,6 +172,8 @@ export function CollectionDetail({ id, name, tags, groups, edits, assets, post, 
           reducedMotion={still}
         />
       )}
+
+      <ActivityCard headingId="collection-activity-heading" empty={copy.activity.empty} lines={activity} now={now} />
 
       <section className="flex flex-col gap-4" aria-labelledby="collection-cases-heading">
         <h2 id="collection-cases-heading" className="font-heading text-lg font-semibold tracking-[-0.01em] text-foreground-strong">

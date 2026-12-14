@@ -129,8 +129,6 @@ export function ClientsTable({ rows, canManage, readOnly = false }: ClientsTable
               <span className="lg:hidden">{it.clients.emptyReadOnly}</span>
               <span className="hidden lg:inline">{it.clients.empty}</span>
             </>
-          ) : readOnly ? (
-            it.clients.emptyNoApproved
           ) : (
             it.clients.emptyReadOnly
           )}
@@ -219,7 +217,7 @@ function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
   const href = rowHref(row);
   const tickable = useClientTickable(row.id);
   return (
-    <li data-client-id={row.id} className="relative">
+    <li data-client-id={row.id} className="group/card relative">
       <Link
         href={href}
         className={cn(
@@ -227,7 +225,7 @@ function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
           "group flex h-full flex-col gap-4 p-4 transition-[box-shadow,transform] duration-200 ease-out hover:shadow-popover active:scale-[0.99]",
         )}
       >
-        {/* Room for the tick box, which sits over the card's top right. */}
+        {/* Room for the tick box, which shows over the card's top right on hover. */}
         <span className={cn("flex min-w-0 items-center gap-3", tickable && "pr-9")}>
           <ClientMark row={row} />
           <span className="flex min-w-0 flex-col">
@@ -242,16 +240,10 @@ function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
           <span className="inline-flex items-center rounded-full bg-surface-control px-2 py-0.5 font-label text-badge font-medium text-foreground-muted tabular-nums">
             {row.caseCount === 1 ? it.clients.caseCountOne : fill(it.clients.caseCount, { n: row.caseCount })}
           </span>
-          {!readOnly && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-1.5 font-label text-badge font-medium before:size-1.5 before:rounded-full before:content-['']",
-                row.complete
-                  ? "bg-status-approved-tint text-status-approved-foreground before:bg-status-approved"
-                  : "bg-status-review-tint text-status-review-foreground before:bg-status-review",
-              )}
-            >
-              {row.complete ? it.clients.complete : it.clients.incomplete}
+          {/* Owner 2026-12-14: only an incomplete profile gets a tag; a complete one says nothing. */}
+          {!readOnly && !row.complete && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-status-review-tint py-0.5 pr-2 pl-1.5 font-label text-badge font-medium text-status-review-foreground before:size-1.5 before:rounded-full before:bg-status-review before:content-['']">
+              {it.clients.incomplete}
             </span>
           )}
         </span>

@@ -61,22 +61,22 @@ describe("requireSurface", () => {
 
   it("redirects an account/sales/social actor away from the case list", async () => {
     getActor.mockResolvedValue(ok(actor("account_sales_social")));
-    await expect(requireSurface("list cases")).rejects.toThrow("REDIRECT /library");
+    await expect(requireSurface("list cases")).rejects.toThrow("REDIRECT /home");
   });
 
   it("checks the policy against a resource when given one (an approved case's detail page)", async () => {
     getActor.mockResolvedValue(ok(actor("account_sales_social")));
-    expect(await requireSurface("list cases", { status: "approved" })).toMatchObject({ landing: "/library" });
-    await expect(requireSurface("list cases", { status: "draft" })).rejects.toThrow("REDIRECT /library");
+    expect(await requireSurface("list cases", { status: "approved" })).toMatchObject({ landing: "/home" });
+    await expect(requireSurface("list cases", { status: "draft" })).rejects.toThrow("REDIRECT /home");
   });
 
   it("lets the actor in when the policy allows any one of a list of uses (Story 5.9b)", async () => {
     const uses = [{ action: "list clients" }, { action: "download client pack", resource: { status: "approved" } }] as const;
     getActor.mockResolvedValue(ok(actor("account_sales_social")));
-    expect(await requireSurface(uses)).toMatchObject({ landing: "/library" });
-    await expect(requireSurface([{ action: "list clients" }])).rejects.toThrow("REDIRECT /library");
-    await expect(requireSurface([{ action: "download client pack", resource: { status: "draft" } }])).rejects.toThrow("REDIRECT /library");
-    await expect(requireSurface([])).rejects.toThrow("REDIRECT /library");
+    expect(await requireSurface(uses)).toMatchObject({ landing: "/home" });
+    await expect(requireSurface([{ action: "list clients" }])).rejects.toThrow("REDIRECT /home");
+    await expect(requireSurface([{ action: "download client pack", resource: { status: "draft" } }])).rejects.toThrow("REDIRECT /home");
+    await expect(requireSurface([])).rejects.toThrow("REDIRECT /home");
   });
 
   it("returns null when the profile can't be read, without redirecting", async () => {

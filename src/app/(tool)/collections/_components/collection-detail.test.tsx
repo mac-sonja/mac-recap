@@ -56,7 +56,10 @@ function detail() {
     <CollectionDetail
       id="c1"
       name="Pitch moda"
-      tags={["Branding", "Moda"]}
+      tags={[
+        { label: "Branding", industry: false },
+        { label: "Moda", industry: true },
+      ]}
       groups={GROUPS}
       edits={NO_EDITS}
       assets={{}}
@@ -72,7 +75,9 @@ describe("a collection's detail page (owner 2026-12-14)", () => {
   it("shows the name and tags, with Scarica then Modifica to the editor, and goes back to Raccolte", () => {
     render(detail());
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Pitch moda");
-    expect(screen.getByText(`${fill(dict.collections.caseCount, { n: 2 })} · Branding · Moda`)).toBeTruthy();
+    expect(screen.getByText(fill(dict.collections.caseCount, { n: 2 }))).toBeTruthy();
+    const tags = screen.getByRole("list", { name: dict.collections.table.columns.tags });
+    expect([...tags.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Branding", "Moda"]);
     const download = screen.getByRole("button", { name: fill(dict.download.collectionDownloadLabel, { name: "Pitch moda" }) });
     const edit = screen.getByRole("link", { name: dict.collections.edit });
     expect(edit.getAttribute("href")).toBe("/collections/c1/configurator");

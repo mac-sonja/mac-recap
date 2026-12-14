@@ -60,17 +60,18 @@ describe("ToolLayout", () => {
     expect(html).toContain("content");
   });
 
-  it("shows account/sales/social (Editor) Galleria and Clienti, but not Nuova case or Case (Story 5.9b)", async () => {
+  it("shows account/sales/social (Editor) Dashboard, Raccolte, Case history and Clienti in that order, no Galleria or Nuova case (owner 2026-12-14)", async () => {
     getActor.mockResolvedValue(ok(actor("account_sales_social")));
     const html = await renderLayout();
     expect(html).not.toContain("Nuova case");
-    expect(html).not.toContain('href="/case-studies"');
-    expect(html).toContain('href="/library"');
-    expect(html).toContain('href="/clients"');
+    expect(html).not.toContain('href="/library"');
+    const order = ['href="/home"', 'href="/collections"', 'href="/case-studies"', 'href="/clients"'].map((href) => html.indexOf(href));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toContain("Editor");
   });
 
-  it("shows the admin every owner page plus Organizzazione, and Galleria only to account/sales/social", async () => {
+  it("shows the admin every owner page plus Organizzazione, and Galleria to nobody", async () => {
     getActor.mockResolvedValue(ok(actor("admin")));
     const admin = await renderLayout();
     expect(admin).toContain("Nuova case history");
@@ -81,7 +82,7 @@ describe("ToolLayout", () => {
     expect(admin).not.toContain('href="/library"');
     getActor.mockResolvedValue(ok(actor("account_sales_social")));
     const account = await renderLayout();
-    expect(account).toContain('href="/library"');
+    expect(account).not.toContain('href="/library"');
     expect(account).not.toContain('href="/organization"');
     // Story 5.10a: Raccolte for every role, admin included.
     expect(admin).toContain('href="/collections"');
@@ -144,8 +145,8 @@ describe("Root page", () => {
 });
 
 describe("CaseStudiesPage", () => {
-  it("redirects account/sales/social to /library", async () => {
-    getActor.mockResolvedValue(ok(actor("account_sales_social")));
-    await expect(CaseStudiesPage()).rejects.toThrow("REDIRECT /library");
+  it("redirects a role that may list no case to its landing", async () => {
+    getActor.mockResolvedValue(ok(actor("system")));
+    await expect(CaseStudiesPage()).resolves.toBeNull();
   });
 });
