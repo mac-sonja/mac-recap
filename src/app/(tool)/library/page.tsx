@@ -5,17 +5,15 @@ import { SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { CARD } from "@/app/_components/field-styles";
 import { PageHeader } from "@/app/_components/page-header";
 import { requireSurface } from "@/app/_lib/surface";
-import { boundValuesOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
 import { can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
-import { referencedAssetIds, type ListedCaseStudy, type ListScope } from "@/modules/case-study";
-import * as material from "@/modules/material";
+import type { ListedCaseStudy, ListScope } from "@/modules/case-study";
 import { fill, it } from "@/shared/i18n/it";
-import { log } from "@/shared/log";
 import { cn } from "@/shared/utils";
 import { CaseViewsToggle } from "../case-studies/_components/case-views-toggle";
 import { candidateOf } from "../collections/_lib/candidates";
-import type { LibraryCardProps, LibraryCover } from "./_components/library-card";
+import type { LibraryCardProps } from "./_components/library-card";
+import { clientLogos, coverOf } from "../_lib/case-cover";
 import { LibraryFilters } from "./_components/library-filters";
 import { LibraryGrid } from "./_components/library-grid";
 import { LibrarySelection } from "./_components/library-selection";
@@ -35,49 +33,6 @@ export const maxDuration = 300;
 
 /** The library lists approved cases only, for every role: the `list cases` scope it asks for. */
 const APPROVED: ListScope = { status: "approved" };
-
-/** A client's logo link, read once per client per request (several cards share a client). */
-type LogoOf = (clientId: string) => Promise<string | null>;
-
-/**
- * A card's cover: page 1 of Presentazione 16:9 in the case's live (approved) revision, never
- * a working or superseded one. Signs renditions only for the assets that page uses; one not
- * ready leaves an empty cell. `null` (a neutral placeholder) when the revision has no
- * Presentazione page; a cover that can't be read is logged and shows the placeholder too, so
- * one case never takes the library down.
- */
-async function coverOf(c: ListedCaseStudy, logoOf: LogoOf): Promise<LibraryCover | null> {
-  try {
-    const revision = await caseStudy.getLiveRevision({ kind: "case", id: c.id });
-    if (!revision.ok) throw new Error(revision.error.code);
-    const doc = revision.value?.doc;
-    if (doc === undefined) return null;
-    const page = pagesOfDocument(doc.formats).presentazione_16_9[0];
-    if (page === undefined) return null;
-
-    const used = referencedAssetIds(page);
-    const [info, form, listed] = await Promise.all([
-      caseStudy.getClientInfoForCase(c.id),
-      material.getDetailsForm({ caseId: c.id }),
-      used.size === 0 ? Promise.resolve({ ok: true as const, value: [] }) : material.listAssets({ caseId: c.id }),
-    ]);
-    if (!info.ok) throw new Error(info.error.code);
-    if (!form.ok) throw new Error(form.error.code);
-    if (!listed.ok) throw new Error(listed.error.code);
-    const [logoUrl, assets] = await Promise.all([
-      logoOf(info.value.clientId),
-      renderAssetsOf(
-        listed.value.filter((asset) => used.has(asset.id.toLowerCase())),
-        (assetId, spec) => material.getRendition(assetId, spec),
-        material.getVideoOriginal,
-      ),
-    ]);
-    return { template: doc.template, page, assets, values: boundValuesOf(c, info.value, logoUrl, form.value) };
-  } catch (error) {
-    log.warn(`library cover could not be read: ${error instanceof Error ? error.message : "unknown"}`, { caseId: c.id });
-    return null;
-  }
-}
 
 const toLibraryCase = (c: ListedCaseStudy): LibraryCase => ({
   id: c.id,
@@ -132,28 +87,13 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
     state.page,
   );
 
-  const logos = new Map<string, Promise<string | null>>();
-  const logoOf: LogoOf = (clientId) => {
-    let logo = logos.get(clientId);
-    if (logo === undefined) {
-      // A failed lookup draws the covers without the logo; it never blanks them.
-      logo = caseStudy.getClient(clientId).then(
-        (client) => {
-          if (client.ok) return client.value.logoUrl;
-          log.warn(`library logo could not be read: ${client.error.code}`, { clientId });
-          return null;
-        },
-        () => null,
-      );
-      logos.set(clientId, logo);
-    }
-    return logo;
-  };
+  const logoOf = clientLogos();
   const cards: LibraryCardProps[] = await Promise.all(
     shown.items.map(async (c) => ({ id: c.id, name: c.name, clientName: c.client.name, year: c.year, cover: await coverOf(c, logoOf) })),
   );
 
-  const toggle = can(actor, "list cases", {}) ? <CaseViewsToggle current="library" /> : undefined;
+  // Owner 2026-12-14: the Tabella / Galleria switch for every role (the Editor's Galleria is only reached here).
+  const toggle = <CaseViewsToggle current="library" />;
   const query = state.q.trim();
   // Story 5.10a: cards can be picked for a collection by a role that may manage them (every role).
   // The industry list is a read `manage collections` allows; without it the dialog offers none.

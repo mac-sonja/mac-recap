@@ -305,7 +305,7 @@ describe("intros, client packs and collections for account/sales/social (Story 6
     expect(contentModules().filter((fn) => fn.mock.calls.length > 0)).toEqual([]);
   });
 
-  it("sees only the clients with an approved case on Clienti, counted by approved cases", async () => {
+  it("sees every client on Clienti, counted by approved cases (owner 2026-12-14)", async () => {
     session.role = "account_sales_social";
     const WITH = { id: CLIENT_ID, code: "LUM", name: "Lumen Srl", caseCount: 3, complete: true, logoUrl: null };
     const WITHOUT = { id: "cccccccc-0000-4000-8000-000000000002", code: "ACM", name: "Acme Bozze", caseCount: 2, complete: true, logoUrl: null };
@@ -322,7 +322,7 @@ describe("intros, client packs and collections for account/sales/social (Story 6
     // Only approved cases are read, whatever else exists.
     expect(list).toHaveBeenCalledExactlyOnceWith({ status: "approved" });
     expect(html).toContain("Lumen Srl");
-    expect(html).not.toContain("Acme Bozze");
+    expect(html).toContain("Acme Bozze");
   });
 });
 

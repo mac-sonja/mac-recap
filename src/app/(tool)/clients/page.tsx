@@ -25,8 +25,8 @@ export interface ClientsPageProps {
 /**
  * The Clients page (Story 2.13), for `list clients` (owner/designer, admin); any other
  * role goes to its landing, except one that may `download client pack` (Story 5.9b,
- * account/sales/social), which gets a read-only list: only the clients with an approved
- * case, counted by approved cases, without the profile's status. Every client with its
+ * account/sales/social), which gets a read-only list: every client (owner 2026-12-14),
+ * counted by approved cases, without the profile's status. Every client with its
  * non-deleted case count loads once; search and sort run in the browser. **Aggiungi
  * cliente** exists only with `manage clients`. The cards have no **Scarica** (owner,
  * 2026-12-10): the client pack is downloaded from the client's page.
@@ -64,8 +64,8 @@ export default async function ClientsPage({ searchParams }: ClientsPageProps = {
     }
   }
 
-  // Read-only: only clients with an approved case, counted by approved cases (no draft counts).
-  const summaries = readOnly ? listed.value.filter(({ id }) => approved.has(id)) : listed.value;
+  // Every client, for every role (owner 2026-12-14); read-only counts approved cases only (no draft counts).
+  const summaries = listed.value;
   const rows: ClientRow[] = summaries.map(({ id, code, name, caseCount, complete, logoUrl }) => ({
     id,
     code,

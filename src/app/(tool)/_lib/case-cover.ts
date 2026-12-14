@@ -1,0 +1,70 @@
+import { boundValuesOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
+import * as caseStudy from "@/modules/case-study";
+import { referencedAssetIds, type ListedCaseStudy } from "@/modules/case-study";
+import * as material from "@/modules/material";
+import { log } from "@/shared/log";
+import type { LibraryCover } from "../library/_components/library-card";
+
+/** A client's logo link, read once per client per request (several cards share a client). */
+export type LogoOf = (clientId: string) => Promise<string | null>;
+
+/**
+ * A card's cover: page 1 of Presentazione 16:9 in the case's live (approved) revision, never
+ * a working or superseded one. Signs renditions only for the assets that page uses; one not
+ * ready leaves an empty cell. `null` (a neutral placeholder) when the revision has no
+ * Presentazione page; a cover that can't be read is logged and shows the placeholder too, so
+ * one case never takes the library down.
+ */
+export async function coverOf(c: ListedCaseStudy, logoOf: LogoOf): Promise<LibraryCover | null> {
+  try {
+    const revision = await caseStudy.getLiveRevision({ kind: "case", id: c.id });
+    if (!revision.ok) throw new Error(revision.error.code);
+    const doc = revision.value?.doc;
+    if (doc === undefined) return null;
+    const page = pagesOfDocument(doc.formats).presentazione_16_9[0];
+    if (page === undefined) return null;
+
+    const used = referencedAssetIds(page);
+    const [info, form, listed] = await Promise.all([
+      caseStudy.getClientInfoForCase(c.id),
+      material.getDetailsForm({ caseId: c.id }),
+      used.size === 0 ? Promise.resolve({ ok: true as const, value: [] }) : material.listAssets({ caseId: c.id }),
+    ]);
+    if (!info.ok) throw new Error(info.error.code);
+    if (!form.ok) throw new Error(form.error.code);
+    if (!listed.ok) throw new Error(listed.error.code);
+    const [logoUrl, assets] = await Promise.all([
+      logoOf(info.value.clientId),
+      renderAssetsOf(
+        listed.value.filter((asset) => used.has(asset.id.toLowerCase())),
+        (assetId, spec) => material.getRendition(assetId, spec),
+        material.getVideoOriginal,
+      ),
+    ]);
+    return { template: doc.template, page, assets, values: boundValuesOf(c, info.value, logoUrl, form.value) };
+  } catch (error) {
+    log.warn(`library cover could not be read: ${error instanceof Error ? error.message : "unknown"}`, { caseId: c.id });
+    return null;
+  }
+}
+
+/** A logo lookup for one request: each client's logo is read once, however many covers share it. */
+export function clientLogos(): LogoOf {
+  const logos = new Map<string, Promise<string | null>>();
+  return (clientId) => {
+    let logo = logos.get(clientId);
+    if (logo === undefined) {
+      // A failed lookup draws the covers without the logo; it never blanks them.
+      logo = caseStudy.getClient(clientId).then(
+        (client) => {
+          if (client.ok) return client.value.logoUrl;
+          log.warn(`library logo could not be read: ${client.error.code}`, { clientId });
+          return null;
+        },
+        () => null,
+      );
+      logos.set(clientId, logo);
+    }
+    return logo;
+  };
+}

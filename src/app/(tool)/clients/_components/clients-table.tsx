@@ -129,8 +129,6 @@ export function ClientsTable({ rows, canManage, readOnly = false }: ClientsTable
               <span className="lg:hidden">{it.clients.emptyReadOnly}</span>
               <span className="hidden lg:inline">{it.clients.empty}</span>
             </>
-          ) : readOnly ? (
-            it.clients.emptyNoApproved
           ) : (
             it.clients.emptyReadOnly
           )}

@@ -116,8 +116,8 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const isHome = pathname === "/home";
-  // The list and every approved case's page.
-  const isCaseStudies = pathname === "/case-studies" || pathname.startsWith("/case-studies/");
+  // The list and every approved case's page; without a Galleria link, its view too (the Tabella / Galleria switch, owner 2026-12-14).
+  const isCaseStudies = pathname === "/case-studies" || pathname.startsWith("/case-studies/") || (!showLibrary && pathname === "/library");
   // The list and every client's page.
   const isClients = pathname === "/clients" || pathname.startsWith("/clients/");
   const isCollections = pathname === "/collections" || pathname.startsWith("/collections/");

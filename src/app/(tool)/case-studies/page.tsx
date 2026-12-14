@@ -79,7 +79,7 @@ export default async function CaseStudiesPage({
         title={it.caseStudies.heading}
         lead={it.caseStudies.lead}
         // Tabella / Galleria (Story 5.1): for the roles that see every status, the owner/designer's.
-        action={can(actor, "list cases", {}) ? <CaseViewsToggle current="table" /> : undefined}
+        action={<CaseViewsToggle current="table" />}
       />
       {justApproved && (
         <p role="status" className="rounded-xl bg-surface-raised px-4 py-3 font-label text-[13.5px] font-medium text-foreground-strong shadow-card">

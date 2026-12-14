@@ -19,7 +19,9 @@ vi.mock("@/app/_lib/surface", () => ({ requireSurface: (action: string) => requi
 vi.mock("@/modules/case-study", () => ({
   list: (scope: ListScope) => list(scope),
   listActivity: (scope: ListScope) => listActivity(scope),
+  listClients: () => listClients(),
 }));
+const listClients = vi.fn();
 const listCollections = vi.fn();
 vi.mock("@/modules/collection", () => ({ listCollections: (viewer: unknown) => listCollections(viewer) }));
 
@@ -62,6 +64,8 @@ beforeEach(() => {
   list.mockReset();
   listActivity.mockReset();
   listActivity.mockResolvedValue(ok([]));
+  listClients.mockReset();
+  listClients.mockResolvedValue(ok([]));
   listCollections.mockReset();
   listCollections.mockResolvedValue(ok([]));
 });
@@ -222,7 +226,8 @@ describe("HomePage for the editor (owner 2026-12-14)", () => {
     ...over,
   });
 
-  it("totals the approved case histories, their clients and the raccolte it sees", async () => {
+  it("totals the approved case histories, every client and the raccolte it sees", async () => {
+    listClients.mockResolvedValue(ok([1, 2, 3, 4].map((i) => ({ id: `c${i}`, name: `C${i}`, code: `C${i}` }))));
     requireSurface.mockResolvedValue(shell("account_sales_social"));
     list.mockResolvedValue(
       ok([
@@ -236,7 +241,8 @@ describe("HomePage for the editor (owner 2026-12-14)", () => {
     expect(list).toHaveBeenCalledWith({ status: "approved" });
     const stats = html.slice(html.indexOf(`aria-label="${dict.home.stats.label}"`));
     const values = [...stats.matchAll(/tabular-nums">(\d+)</g)].slice(0, 3).map((m) => m[1]);
-    expect(values).toEqual(["3", "2", "2"]);
+    // Clienti counts every client (owner 2026-12-14), not only those with an approved case.
+    expect(values).toEqual(["3", "4", "2"]);
     expect(html).toContain(dict.home.editor.stats.cases);
     expect(html).not.toContain(dict.home.stats.generating);
     expect(html).not.toContain("home-drafts");

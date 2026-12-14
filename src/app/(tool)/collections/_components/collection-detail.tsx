@@ -17,12 +17,13 @@ import {
 import type { Page } from "@/modules/generation";
 import { CASE_TEMPLATE, NO_BOUND_VALUES, type FormatId, type RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
+import { cn } from "@/shared/utils";
 
 export interface CollectionDetailProps {
   id: string;
   name: string;
-  /** Its tags, already as labels (business lines, then industries). */
-  tags: readonly string[];
+  /** Its tags, already as labels (business lines, then industries), drawn as pills as in the Raccolte list (owner 2026-12-14). */
+  tags: readonly { label: string; industry: boolean }[];
   groups: readonly CollectionGroup[];
   edits: ViewEdits;
   assets: Readonly<Record<string, RenderAsset>>;
@@ -38,6 +39,9 @@ export interface CollectionDetailProps {
   /** The server's clock, so "how long ago" reads the same on the server and in the browser. */
   now?: string;
 }
+
+/** A tag's pill, as in the Raccolte list; an industry's on the selected tint. */
+const TAG_PILL = "inline-flex items-center rounded-full bg-surface-control px-2.5 py-0.5 font-label text-xs text-foreground";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 function subscribeReducedMotion(onChange: () => void) {
@@ -120,9 +124,16 @@ export function CollectionDetail({ id, name, tags, groups, edits, assets, post, 
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="flex min-w-0 flex-col gap-2">
           <h1 className="min-w-0 font-heading text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] break-words text-foreground-strong">{name}</h1>
-          <p className="font-body text-sm text-foreground-muted">
-            {[fill(it.collections.caseCount, { n: cases.length }), ...tags].join(" · ")}
-          </p>
+          <p className="font-body text-sm text-foreground-muted">{fill(it.collections.caseCount, { n: cases.length })}</p>
+          {tags.length > 0 && (
+            <ul aria-label={it.collections.table.columns.tags} className="flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <li key={`${tag.industry ? "i" : "b"}:${tag.label}`} className={cn(TAG_PILL, tag.industry && "bg-surface-selected")}>
+                  {tag.label}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <CollectionExportButton

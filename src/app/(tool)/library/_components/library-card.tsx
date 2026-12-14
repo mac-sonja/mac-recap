@@ -31,6 +31,31 @@ export interface LibraryCardProps {
 }
 
 /**
+ * A card's 16:9 cover, decoration only: the page drawn still and read-only, or a neutral
+ * placeholder. Shared with the Raccolte Galleria (owner 2026-12-14).
+ */
+export function CoverArt({ cover }: { cover: LibraryCover | null }) {
+  return (
+    <span aria-hidden="true" inert className="pointer-events-none relative block aspect-video w-full overflow-hidden bg-surface-control">
+      {cover === null ? (
+        <span data-cover-placeholder="" className="absolute inset-0 flex items-center justify-center text-foreground-muted">
+          <ImageIcon className="size-6" strokeWidth={1.5} />
+        </span>
+      ) : (
+        <span data-cover="" className="block w-full">
+          {renderFormat(cover.template, "presentazione_16_9", {
+            pages: [cover.page],
+            assets: cover.assets,
+            values: cover.values,
+            options: { still: true, startPage: 1 },
+          })}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * One approved case in the library (Story 5.1): its cover, name, client and year. The whole
  * card is a link to the case view, so Tab reaches it and Enter opens it; the cover is
  * decoration (hidden from screen readers), drawn still and read-only by the shared renderer,
@@ -46,22 +71,7 @@ export function LibraryCard({ id, name, clientName, year, cover }: LibraryCardPr
         data-case-id={id}
         className={cn(CARD, PRESSABLE, "group flex h-full flex-col overflow-hidden hover:bg-surface-hover")}
       >
-        <span aria-hidden="true" inert className="pointer-events-none relative block aspect-video w-full overflow-hidden bg-surface-control">
-          {cover === null ? (
-            <span data-cover-placeholder="" className="absolute inset-0 flex items-center justify-center text-foreground-muted">
-              <ImageIcon className="size-6" strokeWidth={1.5} />
-            </span>
-          ) : (
-            <span data-cover="" className="block w-full">
-              {renderFormat(cover.template, "presentazione_16_9", {
-                pages: [cover.page],
-                assets: cover.assets,
-                values: cover.values,
-                options: { still: true, startPage: 1 },
-              })}
-            </span>
-          )}
-        </span>
+        <CoverArt cover={cover} />
         <span className="flex min-w-0 flex-col gap-1 border-t border-border px-4 py-3.5">
           <span className="truncate font-body text-[15px] font-medium text-foreground-strong">{name}</span>
           <span className="truncate font-label text-[13px] text-foreground-muted">

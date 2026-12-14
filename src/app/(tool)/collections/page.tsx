@@ -1,10 +1,13 @@
 import { PageHeader } from "@/app/_components/page-header";
+import { ViewsToggle } from "@/app/_components/views-toggle";
 import { requireSurface } from "@/app/_lib/surface";
 import * as caseStudy from "@/modules/case-study";
 import * as collection from "@/modules/collection";
 import { formatDateTime } from "@/shared/i18n/format";
 import { it } from "@/shared/i18n/it";
 import { log } from "@/shared/log";
+import { clientLogos, coverOf } from "../_lib/case-cover";
+import { CoverArt } from "../library/_components/library-card";
 import { CollectionsTable, type CollectionRow } from "./_components/collections-table";
 import { approvedCandidates } from "./_lib/candidates";
 
@@ -20,9 +23,11 @@ export const maxDuration = 300;
  * error boundary; without the sector list an industry shows its key and can't be picked; without
  * the approved cases the dialog finds none (logged).
  */
-export default async function CollectionsPage() {
+export default async function CollectionsPage({ searchParams }: { searchParams?: Promise<{ view?: string | string[] }> } = {}) {
   const shell = await requireSurface("manage collections");
   if (shell === null) return null;
+  // Owner 2026-12-14: Galleria by default; ?view=table for the Tabella.
+  const view = (await searchParams)?.view === "table" ? "table" : "gallery";
 
   const [listed, sectors, candidates] = await Promise.all([collection.listCollections(shell.actor), caseStudy.listClientSectors(), approvedCandidates()]);
   if (!listed.ok) throw new Error(`Collections could not be listed: ${listed.error.code}`);
@@ -40,12 +45,31 @@ export default async function CollectionsPage() {
     updatedLabel: formatDateTime(c.updatedAt, now),
     draft: c.approvedAt === null,
   }));
+  // The Galleria's covers: each raccolta's first case, drawn as the case Galleria draws it.
+  const logoOf = clientLogos();
+  const covers =
+    view === "gallery"
+      ? Object.fromEntries(
+          await Promise.all(
+            listed.value.map(async (c) => [c.id, <CoverArt key={c.id} cover={c.firstCase == null ? null : await coverOf(c.firstCase, logoOf)} />] as const),
+          ),
+        )
+      : {};
+  const toggle = (
+    <ViewsToggle
+      current={view}
+      views={[
+        { key: "table", href: "/collections?view=table", label: it.caseViews.table },
+        { key: "gallery", href: "/collections", label: it.caseViews.library },
+      ]}
+    />
+  );
   const options = { businessLines: caseStudy.BUSINESS_LINES, sectors: sectors.ok ? sectors.value : [], sectorsFailed: !sectors.ok };
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title={it.collections.title} lead={it.collections.lead} />
-      <CollectionsTable rows={rows} options={options} candidates={candidates.ok ? candidates.value : []} />
+      <PageHeader title={it.collections.title} lead={it.collections.lead} action={toggle} />
+      <CollectionsTable rows={rows} options={options} candidates={candidates.ok ? candidates.value : []} view={view} covers={covers} />
     </div>
   );
 }

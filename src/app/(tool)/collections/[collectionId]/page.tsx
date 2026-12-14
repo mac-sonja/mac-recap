@@ -45,8 +45,8 @@ export default async function CollectionDetailPage({ params }: CollectionDetailP
   if (!post.ok) throw new Error(`Collection post could not be loaded: ${post.error.code}`);
 
   const tags = [
-    ...caseStudy.BUSINESS_LINES.filter((line) => detail.tags.businessLines.includes(line)).map((line) => it.businessLines[line]),
-    ...detail.tags.industries.map((key) => sectorList.find((s) => s.key === key)?.label ?? key),
+    ...caseStudy.BUSINESS_LINES.filter((line) => detail.tags.businessLines.includes(line)).map((line) => ({ label: it.businessLines[line], industry: false })),
+    ...detail.tags.industries.map((key) => ({ label: sectorList.find((s) => s.key === key)?.label ?? key, industry: true })),
   ];
   // Every case shown is approved: its page opens for a role that may view an Approvato.
   const canView = can(actor, "view", { status: "approved" });

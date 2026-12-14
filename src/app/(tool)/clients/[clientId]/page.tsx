@@ -54,7 +54,7 @@ export interface ClientPageProps {
  * Story 5.9b: a role that may only `download client pack` (account/sales/social) gets it
  * read-only: the profile, the approved cases (each opens its approved case page) and
  * **Scarica**; no intro status, no edit, layout or new-case controls. A client with no
- * approved case goes back to `/clients`.
+ * approved case opens too, with its empty list (owner 2026-12-14).
  */
 export default async function ClientPage({ params, searchParams }: ClientPageProps) {
   const shell = await requireSurface(CLIENTS_SURFACE);
@@ -76,7 +76,6 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
   if (scope === null || !authorize(actor, "list cases", scope).ok) redirect(landing);
   const listed = await caseStudy.list({ ...scope, clientId: client.id });
   if (!listed.ok) throw new Error(`Case studies could not be listed: ${listed.error.code}`);
-  if (readOnly && !listed.value.some((c) => c.status === "approved")) redirect("/clients");
 
   // Story 3.11's client intro is set aside (owner, 2026-12-09, `CLIENT_INTRO_ENABLED`): while it is
   // off, nothing is read or started and the page shows no intro status. Read-only (5.9b), the status

@@ -364,10 +364,11 @@ describe("LibraryPage", () => {
     expect(html).toContain("Ancora nessuna case history approvata.");
     expect(html).not.toContain("<button");
     expect(html).not.toContain('type="search"');
-    expect(html).not.toMatch(/<a [^>]*href="\/library/);
+    // Only the Tabella / Galleria switch links here (owner 2026-12-14).
+    expect(html.match(/<a [^>]*href="\/library/g)).toHaveLength(1);
   });
 
-  it("shows the Tabella / Galleria switch to an owner/designer, and none to account/sales/social", async () => {
+  it("shows the Tabella / Galleria switch to every role (owner 2026-12-14)", async () => {
     requireSurface.mockResolvedValue(shellFor("owner_designer"));
     const owner = await render();
     expect(owner).toContain('aria-label="Vista"');
@@ -376,7 +377,7 @@ describe("LibraryPage", () => {
     // The owner sees the same approved-only list.
     expect(list).toHaveBeenCalledWith({ status: "approved" });
     requireSurface.mockResolvedValue(shellFor("account_sales_social"));
-    expect(await render()).not.toContain('aria-label="Vista"');
+    expect(await render()).toContain('aria-label="Vista"');
   });
 
   it("sends a role that may not list approved cases to its landing", async () => {

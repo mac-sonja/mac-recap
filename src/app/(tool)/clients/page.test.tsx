@@ -233,14 +233,14 @@ describe("ClientsPage", () => {
       );
     };
 
-    it("lists only the clients with an approved case, counted by approved cases, without Scarica", async () => {
+    it("lists every client, also one without an approved case, counted by approved cases, without Scarica (owner 2026-12-14)", async () => {
       account();
       const html = await renderPage();
       // Approved cases only: for the cards, and for picking clients for a collection.
       expect(list.mock.calls.every(([scope]) => JSON.stringify(scope) === JSON.stringify({ status: "approved" }))).toBe(true);
-      expect(html.match(/<li data-client-id=/g)).toHaveLength(1);
+      expect(html.match(/<li data-client-id=/g)).toHaveLength(2);
       expect(html).toContain(`href="/clients/${LUMEN.id}"`);
-      expect(html).not.toContain(ACME.id);
+      expect(html).toContain(`href="/clients/${ACME.id}"`);
       expect(html).toMatch(new RegExp(`<span class="[^"]*tabular-nums[^"]*">${fill(dict.clients.caseCount, { n: 2 })}</span>`));
       expect(html).not.toContain(fill(dict.clients.caseCount, { n: 5 }));
       expect(html).not.toContain(`aria-label="${fill(dict.download.packLabel, { name: LUMEN.name })}"`);
@@ -256,14 +256,13 @@ describe("ClientsPage", () => {
       expect(html).not.toContain(dict.clients.add);
     });
 
-    it("says no client has an approved case when clients exist but none has one", async () => {
+    it("still lists the clients when none has an approved case, each counted at 0", async () => {
       account();
       list.mockResolvedValue(ok([]));
       const html = await renderPage();
-      expect(html).toContain(dict.clients.emptyNoApproved);
-      expect(html).not.toContain(dict.clients.emptyReadOnly);
+      expect(html.match(/<li data-client-id=/g)).toHaveLength(2);
+      expect(html).toContain(fill(dict.clients.caseCount, { n: 0 }));
       expect(html).not.toContain(dict.clients.add);
-      expect(html).not.toContain("<li data-client-id=");
     });
   });
 

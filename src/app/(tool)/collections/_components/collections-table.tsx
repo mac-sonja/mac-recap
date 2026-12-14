@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowUp, Copy, Layers, Pencil, PencilLine, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import { DANGER_ACTION, PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
@@ -44,6 +45,10 @@ export interface CollectionsTableProps {
   options: TagOptions;
   /** Every approved case, for **Crea raccolta** (its tags pick among them). */
   candidates: readonly CreateCandidate[];
+  /** Owner 2026-12-14: the Galleria (cards) or the Tabella; the page's default is the Galleria. */
+  view?: "table" | "gallery";
+  /** The Galleria's covers by collection id, drawn on the server (its first case's cover). */
+  covers?: Readonly<Record<string, ReactNode>>;
 }
 
 /** The sortable columns. */
@@ -126,7 +131,7 @@ const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
  * **Elimina** (after a confirmation; a soft delete). With no collection, the
  * empty card's action opens the same dialog.
  */
-export function CollectionsTable({ rows, options, candidates }: CollectionsTableProps) {
+export function CollectionsTable({ rows, options, candidates, view = "table", covers = {} }: CollectionsTableProps) {
   const copy = it.collections;
   const router = useRouter();
   const searchId = useId();
@@ -197,6 +202,31 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
     router.push(href);
   }
 
+  /** Scarica, Modifica and the "⋯" menu: a table row's last cell, a Galleria card's footer. */
+  function actionsOf(row: CollectionRow) {
+    return (
+      <div className="flex items-center justify-end gap-1.5">
+        <CollectionExportButton collectionId={row.id} name={row.name} availableCount={row.caseCount} unavailableCount={0} wording="download" />
+        <Link
+          href={collectionEditHref(row.id)}
+          aria-label={fill(copy.editLabel, { name: row.name })}
+          className={cn(ROW_PILL, PRESSABLE)}
+        >
+          <Pencil aria-hidden="true" className="size-3.5" />
+          {copy.edit}
+        </Link>
+        <RowMenu
+          label={fill(it.rowMenu.label, { name: row.name })}
+          items={[
+            { key: "rename", label: copy.rename.button, icon: PencilLine, onSelect: () => setRenamingId(row.id) },
+            { key: "duplicate", label: copy.duplicate.button, icon: Copy, onSelect: () => setDuplicating(row) },
+            { key: "delete", label: copy.delete.button, icon: Trash2, onSelect: () => setDeleting(row), danger: true },
+          ]}
+        />
+      </div>
+    );
+  }
+
   function sortHeader({ key, label }: (typeof COLUMNS)[number]) {
     const active = sort.key === key;
     const Arrow = sort.direction === "asc" ? ArrowUp : ArrowDown;
@@ -253,6 +283,46 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
             {copy.clearSearch}
           </button>
         </div>
+      ) : view === "gallery" ? (
+        <ul aria-label={copy.table.caption} className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-[26px]">
+          {visible.map((row) => (
+            <li key={row.id} data-collection-id={row.id} className={cn(CARD, "flex min-w-0 flex-col overflow-hidden")}>
+              <Link href={collectionHref(row.id)} tabIndex={-1} aria-hidden="true" className="block transition-opacity duration-150 hover:opacity-90">
+                {covers[row.id] ?? null}
+              </Link>
+              <div className="flex min-w-0 flex-1 flex-col gap-2.5 border-t border-border px-4 py-3.5">
+                <div className="flex min-w-0 items-center justify-between gap-3">
+                  <Link
+                    href={collectionHref(row.id)}
+                    aria-label={fill(copy.openLabel, { name: row.name })}
+                    className="truncate font-body text-[15px] font-medium text-foreground-strong underline-offset-2 hover:underline"
+                  >
+                    {row.name}
+                  </Link>
+                  {row.draft ? <StatusBadge status="draft" label={copy.status.draft} /> : <StatusBadge status="approved" label={copy.status.approved} />}
+                </div>
+                <p className="truncate font-label text-[13px] text-foreground-muted">
+                  {fill(copy.caseCount, { n: row.caseCount })} · {row.createdBy ?? copy.unknownCreator}
+                </p>
+                {row.businessLines.length + row.industries.length > 0 && (
+                  <ul className="flex flex-wrap gap-1">
+                    {row.businessLines.map((line) => (
+                      <li key={line} className={TAG}>
+                        {it.businessLines[line]}
+                      </li>
+                    ))}
+                    {row.industries.map((key) => (
+                      <li key={key} className={cn(TAG, "bg-surface-selected")}>
+                        {sectorLabel(key)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-auto flex justify-end pt-1">{actionsOf(row)}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className={cn(CARD, "overflow-x-auto")}>
           <table className="w-full border-collapse text-left font-body text-sm text-foreground">
@@ -305,25 +375,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
                     <td className="px-4 py-3.5 text-foreground">{row.createdBy ?? copy.unknownCreator}</td>
                     <td className="w-0 px-4 py-2">
                       {/* Owner 2026-12-14: Scarica and Modifica, then the same "⋯" menu as a case history row. */}
-                      <div className="flex items-center justify-end gap-1.5">
-                        <CollectionExportButton collectionId={row.id} name={row.name} availableCount={row.caseCount} unavailableCount={0} wording="download" />
-                        <Link
-                          href={collectionEditHref(row.id)}
-                          aria-label={fill(copy.editLabel, { name: row.name })}
-                          className={cn(ROW_PILL, PRESSABLE)}
-                        >
-                          <Pencil aria-hidden="true" className="size-3.5" />
-                          {copy.edit}
-                        </Link>
-                        <RowMenu
-                          label={fill(it.rowMenu.label, { name: row.name })}
-                          items={[
-                            { key: "rename", label: copy.rename.button, icon: PencilLine, onSelect: () => setRenamingId(row.id) },
-                            { key: "duplicate", label: copy.duplicate.button, icon: Copy, onSelect: () => setDuplicating(row) },
-                            { key: "delete", label: copy.delete.button, icon: Trash2, onSelect: () => setDeleting(row), danger: true },
-                          ]}
-                        />
-                      </div>
+                      {actionsOf(row)}
                     </td>
                   </tr>
                 );

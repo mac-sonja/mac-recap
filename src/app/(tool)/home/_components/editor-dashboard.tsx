@@ -26,7 +26,7 @@ const LIST_SIZE = 5;
  * approved case histories, the clients they belong to, the raccolte the editor can see), the
  * editor's own raccolte still to approve (each opens its configurator, where **Approva** is), the
  * latest activity on approved cases, and a start on a presentation for a client (to Raccolte).
- * Clienti counts what the editor's read-only Clienti list shows: clients with an approved case.
+ * Clienti counts what the editor's read-only Clienti list shows: every client.
  * A raccolte list that can't be read leaves the rest working, counted as none.
  */
 export async function EditorDashboard({
@@ -38,16 +38,18 @@ export async function EditorDashboard({
 }) {
   const canCollect = can(actor, "manage collections");
 
-  const [listed, activity, collections] = await Promise.all([
+  const [listed, activity, clients, collections] = await Promise.all([
     caseStudy.list(scope),
     caseStudy.listActivity(scope),
+    caseStudy.listClients(),
     canCollect ? collection.listCollections(actor) : Promise.resolve(null),
   ]);
   if (!listed.ok)
     throw new Error(`Case studies could not be listed: ${listed.error.code}`);
 
   const approved = listed.value.filter((c) => c.status === "approved");
-  const clientCount = new Set(approved.map((c) => c.client.id)).size;
+  // Every client (owner 2026-12-14), as the Clienti list shows them; a failed read counts those with an approved case.
+  const clientCount = clients.ok ? clients.value.length : new Set(approved.map((c) => c.client.id)).size;
   const visible = collections?.ok === true ? collections.value : [];
   const toApprove = visible
     .filter((c) => c.approvedAt === null && c.createdBy.id === actor.id)
