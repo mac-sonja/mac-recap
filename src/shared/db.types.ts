@@ -716,9 +716,6 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
-"approve_collection":
-{ Args: { "p_actor_id": string,"p_collection_id": string }; Returns: string
-                           },
 "approve_client_intro":
 { Args: { "p_actor_id": string,"p_client_intro_id": string,"p_expected_head_version": number,"p_expected_revision_version": number,"p_revision_id": string }; Returns: {
               "case_id": string | null,
@@ -743,6 +740,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"approve_collection":
+{ Args: { "p_actor_id": string,"p_collection_id": string }; Returns: string
+                           },
 "approve_revision":
 { Args: { "p_actor_id": string,"p_case_id": string,"p_expected_head_version": number,"p_expected_revision_version": number,"p_revision_id": string }; Returns: {
               "case_id": string | null,
