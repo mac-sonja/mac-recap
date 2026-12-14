@@ -141,7 +141,7 @@ export function Sidebar({
             href="/case-studies/new"
             title={it.shell.nav.newCaseStudy}
             className={cn(
-              "mb-4 flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 font-label text-sm font-semibold text-primary-foreground shadow-primary hover:bg-primary-hover xl:justify-start",
+              "mb-4 flex h-10 items-center justify-center gap-2 rounded-md bg-surface-hover px-3 font-label text-sm font-semibold text-foreground hover:bg-surface-selected xl:justify-start",
               PRESSABLE,
             )}
           >
