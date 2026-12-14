@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BRAND_INTRO_KEY, BRAND_OUTRO_KEY, BRAND_TITLE_ELEMENT_ID, FORMAT_IDS, layouts, starterPages, type BoundValues, type FormatId } from "@/modules/rendering";
+import { FORMAT_IDS, layouts, starterPages, type BoundValues, type FormatId } from "@/modules/rendering";
 import {
   buildTestDraft,
   caseHistoryV2,
@@ -207,13 +207,16 @@ describe("Configurator", () => {
     expect(screen.getByText(dict.configurator.narrowScreen)).toBeTruthy();
   });
 
-  it("draws Presentazione's pages grouped Intro, Output, Risultati and labelled by number, between MAC's intro and outro", () => {
+  it("draws Presentazione's pages grouped Intro, Output, Risultati and labelled by number from 1, without MAC's pages (owner 2026-12-14)", () => {
     setup();
     const text = canvas().textContent ?? "";
-    expect(text).toMatch(/Apertura MAC.*1Pagina fissa di MAC\..*Intro.*2.*Output.*3.*Risultati.*4.*Chiusura MAC.*5Pagina fissa di MAC\./s);
+    expect(text).toMatch(/Intro.*1.*Output.*2.*Risultati.*3/s);
+    expect(text).not.toContain("Apertura MAC");
+    expect(text).not.toContain("Chiusura MAC");
     // Owner, 2026-12-02: the labels show the number only, never the page's name.
     expect(text).not.toContain("· Contenuti");
-    expect(canvas().querySelectorAll(".mr-page")).toHaveLength(5);
+    expect(canvas().querySelectorAll(".mr-page")).toHaveLength(3);
+    expect(canvas().querySelector("[data-brand-page]")).toBeNull();
   });
 
   it("a new selection on the canvas scrolls the left panel back to its top (owner 2026-12-14)", () => {
@@ -235,21 +238,9 @@ describe("Configurator", () => {
     expect(canvas().querySelector("[data-canvas-page]")).toBeNull();
   });
 
-  it("shows MAC's pages read-only: no selection, no typing, no bin; none in Carosello", () => {
+  it("shows only the case's own pages; every one has Elimina but the intro", () => {
     setup();
-    const brand = [...canvas().querySelectorAll<HTMLElement>("[data-brand-page]")];
-    expect(brand.map((b) => b.dataset.brandPage)).toEqual([BRAND_INTRO_KEY, BRAND_OUTRO_KEY]);
-    // The document's pages are the case's only.
     expect([...canvas().querySelectorAll<HTMLElement>("[data-canvas-page]")].map((n) => n.dataset.canvasPage)).toEqual(formats.presentazione_16_9.map((pg) => pg.pageKey));
-    const title = brand[0]!.querySelector<HTMLElement>(`[data-element-id="${BRAND_TITLE_ELEMENT_ID}"]`)!;
-    expect(title.textContent).toBe("Our projects");
-    fireEvent.click(title);
-    fireEvent.doubleClick(title);
-    fireEvent.keyDown(title, { key: "Enter" });
-    expect(title.hasAttribute("contenteditable")).toBe(false);
-    expect(canvas().querySelector("[contenteditable]")).toBeNull();
-    expect(canvas().querySelector("[data-selected], [data-frame]")).toBeNull();
-    expect(brand[0]!.querySelector("[data-delete-page]")).toBeNull();
     // Every page of the case has Elimina, but its intro (owner, 2026-12-02).
     expect([...canvas().querySelectorAll<HTMLElement>("[data-delete-page]")].map((b) => b.dataset.deletePage)).toEqual(
       formats.presentazione_16_9.map((pg) => pg.pageKey).filter((key) => key !== "intro"),
@@ -303,10 +294,10 @@ describe("Configurator", () => {
     setup();
     const page = formats.presentazione_16_9[2];
     const thumb = rightPanel().querySelector<HTMLElement>(`[data-thumb="${page.pageKey}"]`)!;
-    // Numbered as on the canvas: MAC's intro is page 1.
-    expect(thumb.querySelector("small")?.textContent).toBe("4");
+    // Numbered as on the canvas, from 1: a case shows no MAC page (owner 2026-12-14).
+    expect(thumb.querySelector("small")?.textContent).toBe("3");
     // Read with its name: the number alone says little.
-    expect(thumb.textContent).toContain(fill(dict.configurator.canvas.pageName, { n: 4, name: page.name }));
+    expect(thumb.textContent).toContain(fill(dict.configurator.canvas.pageName, { n: 3, name: page.name }));
     fireEvent.click(thumb);
     expect(thumb.getAttribute("aria-current")).toBe("true");
     expect(pageNode(page.pageKey).hasAttribute("data-selected")).toBe(true);
@@ -477,7 +468,8 @@ describe("Configurator · Anteprima (Story 4.2b)", () => {
     const pages = [...canvas().querySelectorAll<HTMLElement>("[data-canvas-page]")];
     expect(pages.map((p) => p.dataset.canvasPage)).toEqual(formats.presentazione_16_9.map((p) => p.pageKey));
     for (const page of pages) expect(page.className).toContain("max-w-[1600px]");
-    expect(canvas().textContent).toMatch(/Apertura MAC.*1Pagina fissa di MAC\..*Intro.*2.*Output.*3.*Risultati.*4.*Chiusura MAC/s);
+    expect(canvas().textContent).toMatch(/Intro.*1.*Output.*2.*Risultati.*3/s);
+    expect(canvas().querySelector("[data-brand-page]")).toBeNull();
     expect(canvas().querySelector("[data-slideshow]")).toBeNull();
   });
 
@@ -3195,8 +3187,7 @@ describe("Configurator pages (Story 4.13)", () => {
     expect(now).toHaveLength(keys.length + 1);
     expect(now[0]).toBe(keys[0]);
     expect(pageNode(now[1]!).hasAttribute("data-selected")).toBe(true);
-    // Numbered after MAC's intro.
-    expect(pageNode(now[1]!).previousElementSibling?.textContent).toContain(fill(dict.configurator.canvas.pageLabel, { n: 3 }));
+    expect(pageNode(now[1]!).previousElementSibling?.textContent).toContain(fill(dict.configurator.canvas.pageLabel, { n: 2 }));
     await settle();
     expect(savedKeys(onSave)).toHaveLength(keys.length + 1);
     expect(validateNewDocument(lastDoc(onSave))).toMatchObject({ ok: true });
@@ -3228,8 +3219,7 @@ describe("Configurator pages (Story 4.13)", () => {
     const onSave = vi.fn(savedOk);
     setup(false, formats, { onSave });
     const keys = formats.presentazione_16_9.map((pg) => pg.pageKey);
-    // The case's second page is page 3: MAC's intro is page 1.
-    fireEvent.click(button(fill(p.deleteLabel, { n: 3 }), canvas()));
+    fireEvent.click(button(fill(p.deleteLabel, { n: 2 }), canvas()));
     expect(status().textContent).toBe(p.deleted);
     expect(pagesNow()).toEqual(keys.filter((_, i) => i !== 1));
     await settle();
@@ -3245,13 +3235,13 @@ describe("Configurator pages (Story 4.13)", () => {
     setup(false, formats, { onSave });
     const keys = formats.presentazione_16_9.map((pg) => pg.pageKey);
     expect(rightPanel().querySelector('[data-thumb-delete="intro"]')).toBeNull();
-    fireEvent.click(button(fill(p.deleteLabel, { n: 3 }), rightPanel()));
+    fireEvent.click(button(fill(p.deleteLabel, { n: 2 }), rightPanel()));
     const ask = () => document.querySelector<HTMLElement>("dialog");
     expect(ask()?.textContent).toContain(p.deleteDescription);
     fireEvent.click(button(dict.configurator.file.deleteCancel, ask()!));
     expect(ask()).toBeNull();
     expect(pagesNow()).toEqual(keys);
-    fireEvent.click(button(fill(p.deleteLabel, { n: 3 }), rightPanel()));
+    fireEvent.click(button(fill(p.deleteLabel, { n: 2 }), rightPanel()));
     fireEvent.click(button(dict.configurator.file.deleteConfirm, ask()!));
     expect(pagesNow()).toEqual(keys.filter((_, i) => i !== 1));
     expect(status().textContent).toBe(p.deleted);

@@ -78,6 +78,8 @@ export interface RightPanelProps {
   /** Hidden from its own bar; kept mounted so its state survives. */
   hidden?: boolean;
   formatId: FormatId;
+  /** MAC's opening page comes first on the canvas, so the pages are numbered from 2 (as the canvas's `brand`). */
+  brand?: boolean;
   template: string;
   pages: readonly Page[];
   assets: Readonly<Record<string, RenderAsset>>;
@@ -148,7 +150,7 @@ const Thumbnail = memo(function Thumbnail({
   values: BoundValues;
 }) {
   return (
-    <span aria-hidden="true" className={cn("pointer-events-none block w-full overflow-hidden rounded-md bg-surface-raised shadow-card", ASPECT[formatId])}>
+    <span aria-hidden="true" className={cn("pointer-events-none isolate block w-full overflow-hidden rounded-md bg-surface-raised shadow-card", ASPECT[formatId])}>
       {renderFormat(template, formatId, { pages: [page], assets, values, options: { still: true, startPage: number } })}
     </span>
   );
@@ -164,6 +166,7 @@ const Thumbnail = memo(function Thumbnail({
 export function RightPanel({
   hidden = false,
   formatId,
+  brand = false,
   template,
   pages,
   assets,
@@ -196,7 +199,7 @@ export function RightPanel({
   const [view, setView] = useState<"grid" | "list">("grid");
   const searchId = useId();
   // As the canvas numbers them: in Presentazione MAC's intro is page 1, so the pages run on from 2.
-  const offset = hasBrandPages(formatId) && pages.length > 0 ? 1 : 0;
+  const offset = brand && hasBrandPages(formatId) && pages.length > 0 ? 1 : 0;
   const shown = pages.map((page, i) => ({ page, number: i + 1 + offset }));
   const onPage = useMemo(() => pageAssetIds(pages), [pages]);
   /** The thumbnail a dragged page would land on (marked with an accent line). */
@@ -285,7 +288,8 @@ export function RightPanel({
                       aria-label={fill(it.configurator.pages.deleteLabel, { n: number })}
                       title={fill(it.configurator.pages.deleteLabel, { n: number })}
                       className={cn(
-                        "absolute inline-flex size-7 items-center justify-center rounded-full bg-surface-raised text-foreground-muted opacity-0 shadow-card transition-opacity duration-150 group-hover/thumb:opacity-100 hover:text-danger focus-visible:opacity-100",
+                        // Dark on any page (a white one hid it, owner 2026-12-14), above the thumbnail's own layers.
+                        "absolute z-10 inline-flex size-7 items-center justify-center rounded-full bg-surface-inverse text-surface-inverse-foreground opacity-0 shadow-card transition-[opacity,background-color] duration-150 group-hover/thumb:opacity-100 hover:bg-danger hover:text-danger-foreground focus-visible:opacity-100",
                         PRESSABLE,
                         view === "grid" ? "top-2.5 right-2.5" : "top-1/2 right-1.5 -translate-y-1/2",
                       )}

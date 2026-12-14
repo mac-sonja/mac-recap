@@ -465,9 +465,10 @@ describe("ConfiguratorPage", () => {
     getEditableRevision.mockResolvedValue(ok(null));
     const html = await render();
     expect(html).toContain("Bozza di prova");
-    // Presentazione's starter pages, grouped Intro, Output, Risultati, after MAC's intro (page 1); labels show the number only.
+    // Presentazione's starter pages, grouped Intro, Output, Risultati, numbered from 1 with no MAC page (owner 2026-12-14); labels show the number only.
     for (const key of ["intro", "content", "results"]) expect(html).toContain(`data-canvas-page="${key}"`);
-    expect(html).toContain('<span class="truncate" aria-hidden="true">4</span>');
+    expect(html).toContain('<span class="truncate" aria-hidden="true">3</span>');
+    expect(html).not.toContain("data-brand-page");
     // The bound values: the client's sector, the case's year and services.
     expect(html).toContain("Illuminazione");
     expect(html).toContain("Web design");

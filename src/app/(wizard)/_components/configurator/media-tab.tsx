@@ -21,7 +21,8 @@ const copy = it.configurator.media;
 /** A stable empty list, so the default keeps its identity across renders. */
 const NO_FILES: readonly ListedAsset[] = [];
 
-const listClass = (view: "grid" | "list") => (view === "grid" ? "grid grid-cols-2 gap-2" : "flex flex-col gap-0.5");
+const listClass = (view: "grid" | "list", columns: 2 | 3) =>
+  view === "grid" ? cn("grid gap-2", columns === 3 ? "grid-cols-3" : "grid-cols-2") : "flex flex-col gap-0.5";
 
 /** A video's display copy, whose metadata gives its length. */
 const videoUrlOf = (assets: Readonly<Record<string, RenderAsset>>, id: string) => (assets[id]?.kind === "video" ? assets[id]?.url : undefined);
@@ -231,6 +232,8 @@ export interface MediaTabProps {
   part?: "list" | "upload";
   /** The files an upload just added, once listed (the Sostituisci dialog places the first). */
   onUploaded?: (files: readonly ListedAsset[]) => void;
+  /** Tiles per row in the grid view: 3 in the Cambia immagine dialog (owner 2026-12-14), else 2. */
+  columns?: 2 | 3;
 }
 
 /**
@@ -276,6 +279,7 @@ export function MediaTab({
   kind,
   part,
   onUploaded,
+  columns = 2,
 }: MediaTabProps) {
   const [files, setFiles] = useState<readonly ListedAsset[]>(initialFiles);
   /** The ids listed now: an upload tells the files it added from those it found. */
@@ -597,7 +601,7 @@ export function MediaTab({
                   {copy.clientGroup}
                 </h3>
               )}
-              <ul {...(clientMode ? { "aria-labelledby": ownHeadingId } : { "aria-label": copy.label })} className={listClass(view)}>
+              <ul {...(clientMode ? { "aria-labelledby": ownHeadingId } : { "aria-label": copy.label })} className={listClass(view, columns)}>
                 {shown.map((file) => (
                   <MediaTile
                     key={file.id}
@@ -625,7 +629,7 @@ export function MediaTab({
               <h3 id={clientHeadingId} className={EYEBROW}>
                 {clientMode ? copy.casesGroup : copy.clientGroup}
               </h3>
-              <ul aria-labelledby={clientHeadingId} className={listClass(view)}>
+              <ul aria-labelledby={clientHeadingId} className={listClass(view, columns)}>
                 {clientShown.map((file) => (
                   <MediaTile
                     key={file.id}
