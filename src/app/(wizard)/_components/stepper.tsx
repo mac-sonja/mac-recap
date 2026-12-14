@@ -4,8 +4,8 @@ import { wizardHref } from "@/app/_lib/routes";
 import { it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 
-/** The wizard's steps, in order: Materiale, Dettagli, Genera (material first, owner 2026-10-21). */
-export const WIZARD_STEPS = [it.wizard.steps.material, it.wizard.steps.details, it.wizard.steps.generate] as const;
+/** The wizard's steps, in order: Dettagli, Materiale, Genera (details first again, owner 2026-12-14). */
+export const WIZARD_STEPS = [it.wizard.steps.details, it.wizard.steps.material, it.wizard.steps.generate] as const;
 
 /** A wizard step number: the stepper segments 1–3. */
 export type WizardStep = 1 | 2 | 3;

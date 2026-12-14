@@ -159,12 +159,12 @@ const pill = (html: string, label: string) =>
   html.match(new RegExp(`<button [^>]*aria-pressed="(?:true|false)"[^>]*>(?:<svg.*?</svg>)?${label}</button>`))?.[0] ?? "";
 
 describe("NewCaseStudyPage", () => {
-  it("guards on create case and opens the new-case dialog: client only, over Materiale (material first)", async () => {
+  it("guards on create case and opens the new-case dialog: client only, over Dettagli (details first, owner 2026-12-14)", async () => {
     const html = await render();
     expect(requireSurface).toHaveBeenCalledWith("create case");
     expect(get).not.toHaveBeenCalled();
     expect(html).toMatch(/<h1 class="[^"]*">Nuova case history<\/h1>/);
-    expect(html).toMatch(/<li data-step="1" aria-current="step"[^>]*>.*Materiale/);
+    expect(html).toMatch(/<li data-step="1" aria-current="step"[^>]*>.*Dettagli/);
     expect(html).not.toMatch(/<a [^>]*href="\/case-studies\/new\?caseId/);
     expect(html).toMatch(/<dialog [^>]*>.*Cliente.*<\/dialog>/);
     expect(html).toMatch(/<button type="submit"[^>]*>Avanti<\/button>/);
@@ -226,12 +226,12 @@ describe("NewCaseStudyPage", () => {
   });
 
   it("does not list clients when reopening a case on Materiale", async () => {
-    await render({ caseId: ID, step: "1" });
+    await render({ caseId: ID, step: "2" });
     expect(listClients).not.toHaveBeenCalled();
   });
 
   it("shows the larger-screen message below lg and hides the form there", async () => {
-    const html = await render({ caseId: ID, step: "2" });
+    const html = await render({ caseId: ID, step: "1" });
     expect(html).toMatch(/<p class="[^"]*\blg:hidden\b[^"]*">Questa pagina dà il meglio su uno schermo più grande\.<\/p>/);
     expect(html).toMatch(/<div class="hidden lg:block">.*<form/);
     // The title shows at every width.
@@ -259,9 +259,9 @@ describe("NewCaseStudyPage", () => {
     it.each([
       ["without material", ok(false)],
       ["when the material check fails", err({ code: "MATERIAL_LOOKUP_FAILED", message: "down" })],
-    ] as const)("a draft %s opens Materiale, even without a business line", async (_label, result) => {
+    ] as const)("a draft %s opens Materiale with a business line, Dettagli without (details first, owner 2026-12-14)", async (_label, result) => {
       hasMaterial.mockResolvedValue(result);
-      await expect(render({ caseId: ID })).rejects.toThrow(stepUrl(1));
+      await expect(render({ caseId: ID })).rejects.toThrow(stepUrl(2));
       get.mockResolvedValue(ok(legacy));
       await expect(render({ caseId: ID })).rejects.toThrow(stepUrl(1));
       expect(listAssets).not.toHaveBeenCalled();
@@ -270,7 +270,7 @@ describe("NewCaseStudyPage", () => {
     it("a draft with a file and no business line (a new case) opens Dettagli", async () => {
       get.mockResolvedValue(ok(legacy));
       hasMaterial.mockResolvedValue(ok(true));
-      await expect(render({ caseId: ID })).rejects.toThrow(stepUrl(2));
+      await expect(render({ caseId: ID })).rejects.toThrow(stepUrl(1));
     });
 
     it("a draft with a business line and a file opens Genera", async () => {
@@ -283,7 +283,7 @@ describe("NewCaseStudyPage", () => {
       hasMaterial.mockResolvedValue(ok(true));
       await expect(render({ caseId: ID, step: step as string | string[] })).rejects.toThrow(stepUrl(3));
       get.mockResolvedValue(ok(legacy));
-      await expect(render({ caseId: ID, step: step as string | string[] })).rejects.toThrow(stepUrl(2));
+      await expect(render({ caseId: ID, step: step as string | string[] })).rejects.toThrow(stepUrl(1));
     });
   });
 
@@ -299,14 +299,14 @@ describe("NewCaseStudyPage", () => {
           testimonialAuthor: "Anna Rossi",
         }),
       );
-      const html = await render({ caseId: ID, step: "2" });
+      const html = await render({ caseId: ID, step: "1" });
       expect(get).toHaveBeenCalledExactlyOnceWith(ID);
       expect(getDetailsForm).toHaveBeenCalledExactlyOnceWith({ caseId: ID });
       expect(html).toMatch(/<h1 class="[^"]*">Rebrand Lumen 2026<\/h1>/);
       expect(html).toMatch(/<span class="[^"]*font-mono[^"]*"><span class="sr-only">ID <\/span>LUM-2026-01<\/span>/);
       expect(html).not.toContain(`>${ID}<`);
       expect(html).toContain(">Bozza</span>");
-      expect(html).toMatch(/<li data-step="2" aria-current="step"/);
+      expect(html).toMatch(/<li data-step="1" aria-current="step"/);
       expect(html).toMatch(/<input [^>]*name="name"[^>]*value="Rebrand Lumen 2026"/);
       expect(combobox(html)).toMatch(/value="Lumen Srl \(LUM\)"/);
       expect(combobox(html)).not.toContain("readonly");
@@ -325,42 +325,42 @@ describe("NewCaseStudyPage", () => {
     });
 
     it("links Materiale but not Genera without a file", async () => {
-      const html = await render({ caseId: ID, step: "2" });
-      expect(html).toMatch(linkTo(1));
+      const html = await render({ caseId: ID, step: "1" });
+      expect(html).toMatch(linkTo(2));
       expect(html).toMatch(plain(3));
     });
 
     it("links Materiale and Genera with a file", async () => {
       hasMaterial.mockResolvedValue(ok(true));
-      const html = await render({ caseId: ID, step: "2" });
-      expect(html).toMatch(linkTo(1));
+      const html = await render({ caseId: ID, step: "1" });
+      expect(html).toMatch(linkTo(2));
       expect(html).toMatch(linkTo(3));
     });
 
     it("a draft without a business line opens with no pill picked, an inactive Avanti with its reason, and Genera not a link", async () => {
       get.mockResolvedValue(ok(legacy));
       hasMaterial.mockResolvedValue(ok(true));
-      const html = await render({ caseId: ID, step: "2" });
+      const html = await render({ caseId: ID, step: "1" });
       expect(html).toMatch(/<input [^>]*name="name"[^>]*value="Rebrand Lumen 2026"/);
       expect(html).not.toContain('aria-pressed="true"');
       const reason = html.match(/<span id="([^"]+)">Per andare avanti manca: Servizi, Titolo della case history\.<\/span>/)?.[1];
       expect(reason).toBeDefined();
       expect(html).toMatch(new RegExp(`<button type="submit" aria-disabled="true" aria-describedby="${reason}"[^>]*>Avanti</button>`));
-      expect(html).toMatch(linkTo(1));
+      expect(html).toMatch(linkTo(2));
       expect(html).toMatch(plain(3));
     });
 
     it("throws into the error boundary when the details cannot be loaded", async () => {
       getDetailsForm.mockResolvedValue(err({ code: "DETAILS_LOOKUP_FAILED", message: "down" }));
-      await expect(render({ caseId: ID, step: "2" })).rejects.toThrow(/DETAILS_LOOKUP_FAILED/);
+      await expect(render({ caseId: ID, step: "1" })).rejects.toThrow(/DETAILS_LOOKUP_FAILED/);
     });
   });
 
   describe("step 1 Materiale", () => {
     it("shows the empty Material step: drop zone, chips and hint, inactive Avanti with its reason, no list", async () => {
-      const html = await render({ caseId: ID, step: "1" });
+      const html = await render({ caseId: ID, step: "2" });
       expect(listAssets).toHaveBeenCalledExactlyOnceWith({ caseId: ID });
-      expect(html).toMatch(/<li data-step="1" aria-current="step"/);
+      expect(html).toMatch(/<li data-step="2" aria-current="step"/);
       expect(html).toContain("Porta qui il materiale del progetto");
       expect(html).toMatch(/role="button"[^>]*aria-label="Trascina qui i file o sfoglia"/);
       expect(html).toContain("Massimo 50 MB a file.");
@@ -372,11 +372,11 @@ describe("NewCaseStudyPage", () => {
       expect(html).not.toContain(">Materiale</h3>");
       expect(html).not.toContain("<img");
       // Dettagli is always a link; Genera needs a file.
-      expect(html).toMatch(linkTo(2));
+      expect(html).toMatch(linkTo(1));
       expect(html).toMatch(plain(3));
     });
 
-    it("lists the files from the server, with an active Avanti to step 2 Dettagli and Genera a link", async () => {
+    it("lists the files from the server, with an active Avanti to step 3 Genera, also a link", async () => {
       listAssets.mockResolvedValue(
         ok([
           asset,
@@ -384,25 +384,25 @@ describe("NewCaseStudyPage", () => {
         ]),
       );
       hasMaterial.mockResolvedValue(ok(true));
-      const html = await render({ caseId: ID, step: "1" });
+      const html = await render({ caseId: ID, step: "2" });
       expect(html).toContain(">Materiale</h3>");
       expect(html).toContain("2 file");
       expect(html.indexOf("lumen-keyvisual-final.png")).toBeLessThan(html.indexOf("brief.pdf"));
       expect(html).toContain('<img src="https://bucket.s3/thumb?sig=1" alt=""');
       expect(html).toContain("4,2 MB");
-      expect(html).toMatch(new RegExp(`<a [^>]*href="/case-studies/new\\?caseId=${ID}&amp;step=2"[^>]*>Avanti</a>`));
+      expect(html).toMatch(new RegExp(`<a [^>]*href="/case-studies/new\\?caseId=${ID}&amp;step=3"[^>]*>Avanti</a>`));
       expect(html).toMatch(linkTo(3));
     });
 
     it("throws into the error boundary when the files cannot be listed", async () => {
       listAssets.mockResolvedValue(err({ code: "ASSET_LOOKUP_FAILED", message: "down" }));
-      await expect(render({ caseId: ID, step: "1" })).rejects.toThrow(/ASSET_LOOKUP_FAILED/);
+      await expect(render({ caseId: ID, step: "2" })).rejects.toThrow(/ASSET_LOOKUP_FAILED/);
     });
 
     it("opens without a business line too (a case fresh from the dialog)", async () => {
       get.mockResolvedValue(ok(legacy));
-      const html = await render({ caseId: ID, step: "1" });
-      expect(html).toMatch(/<li data-step="1" aria-current="step"/);
+      const html = await render({ caseId: ID, step: "2" });
+      expect(html).toMatch(/<li data-step="2" aria-current="step"/);
       expect(listAssets).toHaveBeenCalledOnce();
     });
   });
@@ -460,7 +460,7 @@ describe("NewCaseStudyPage", () => {
 
     it("looks up neither files nor jobs on the other steps", async () => {
       hasMaterial.mockResolvedValue(ok(true));
-      await render({ caseId: ID, step: "2" });
+      await render({ caseId: ID, step: "1" });
       expect(getJobsFor).not.toHaveBeenCalled();
     });
 
@@ -469,13 +469,13 @@ describe("NewCaseStudyPage", () => {
       ["when the material check fails", err({ code: "MATERIAL_LOOKUP_FAILED", message: "down" })],
     ] as const)("redirects %s to Materiale", async (_label, result) => {
       hasMaterial.mockResolvedValue(result);
-      await expect(render({ caseId: ID, step: "3" })).rejects.toThrow(stepUrl(1));
+      await expect(render({ caseId: ID, step: "3" })).rejects.toThrow(stepUrl(2));
     });
 
     it("redirects a draft without a business line to Dettagli even with a file", async () => {
       get.mockResolvedValue(ok(legacy));
       hasMaterial.mockResolvedValue(ok(true));
-      await expect(render({ caseId: ID, step: "3" })).rejects.toThrow(stepUrl(2));
+      await expect(render({ caseId: ID, step: "3" })).rejects.toThrow(stepUrl(1));
     });
   });
 
@@ -502,7 +502,7 @@ describe("NewCaseStudyPage", () => {
     get.mockResolvedValue(ok(draft));
     hasMaterial.mockResolvedValue(ok(false));
     listAssets.mockResolvedValue(ok([]));
-    await render({ caseId: ID, step: "1" });
+    await render({ caseId: ID, step: "2" });
     expect(kickAiJobs).not.toHaveBeenCalled();
   });
 

@@ -23,20 +23,20 @@ export interface NewCaseStudyPageProps {
 }
 
 /**
- * The new-case-study wizard (Story 2.5; steps reordered material first, owner
- * 2026-10-21: 1 Materiale · 2 Dettagli · 3 Genera). Owner/designer only (`create case`).
+ * The new-case-study wizard (Story 2.5; steps 1 Dettagli · 2 Materiale · 3 Genera, details
+ * first again, owner 2026-12-14). Owner/designer only (`create case`).
  * Without `?caseId=` it shows the new-case dialog over the wizard, which asks for the
  * client only (Story 2.12's picker): it authorizes `list clients` (denied → the
  * actor's landing) and loads every client; a failed load throws into the error
  * boundary. `?clientId=` preselects that client when it is one of the loaded clients
  * (Story 2.13); an unknown, malformed or repeated one is ignored. The dialog creates
- * the draft (title *Nome progetto*, no business line) and opens Materiale.
+ * the draft (title *Nome progetto*, no business line) and opens Dettagli.
  * With `?caseId=` it loads that case server-side; an unknown, malformed or deleted id
  * (`NOT_FOUND`) or a case that is no longer a draft goes back to Case studies, and
  * any other lookup failure throws into the error boundary. The details are complete
  * once the case has at least one business line (Servizi); its material is checked once. With no `step`
- * (or an unknown one) the wizard opens the first incomplete step: Materiale without a
- * file, else Dettagli without a business line, else Genera. Materiale and Dettagli are
+ * (or an unknown one) the wizard opens the first incomplete step: Dettagli without a
+ * business line, else Materiale without a file, else Genera. Materiale and Dettagli are
  * always open; `step=3` needs both, otherwise it redirects to the first step it lacks.
  * A `generating` case shows the waiting screen instead (Story 3.7b; it refreshes itself, so
  * the page then follows these rules). Step 3 shows the file and detail counts and **Genera**,
@@ -95,13 +95,14 @@ export default async function NewCaseStudyPage({ searchParams }: NewCaseStudyPag
   const detailsComplete = businessLines.length > 0;
   const has = await material.hasMaterial(id);
   const hasMaterial = has.ok && has.value;
-  const firstIncomplete = !hasMaterial ? 1 : !detailsComplete ? 2 : 3;
+  // Dettagli first again, then Materiale (owner 2026-12-14).
+  const firstIncomplete = !detailsComplete ? 1 : !hasMaterial ? 2 : 3;
   const reachable = (target: 1 | 2 | 3) => target !== 3 || (detailsComplete && hasMaterial);
   const requested = step === "1" ? 1 : step === "2" ? 2 : step === "3" ? 3 : null;
   if (requested === null) redirect(wizardHref(id, firstIncomplete));
   if (!reachable(requested)) redirect(wizardHref(id, firstIncomplete));
 
-  if (requested === 2) {
+  if (requested === 1) {
     const form = await material.getDetailsForm({ caseId: id });
     if (!form.ok) throw new Error(`Details could not be loaded: ${form.error.code}`);
     // The client can change while the case is a draft (owner, 2026-10-21): offer every client.
@@ -109,7 +110,7 @@ export default async function NewCaseStudyPage({ searchParams }: NewCaseStudyPag
     const listed = authorize(shell.actor, "list clients").ok ? await caseStudy.listClients() : null;
     const clients = listed?.ok ? listed.value : [];
     return (
-      <WizardFrame caseStudy={wizardCase} current={2} reachable={reachable} footerLead={deleteDraft}>
+      <WizardFrame caseStudy={wizardCase} current={1} reachable={reachable} footerLead={deleteDraft}>
         <CaseDetailsStep
           key={id}
           caseStudy={{ id, code, name, year, locale, businessLines, client }}
@@ -162,7 +163,7 @@ export default async function NewCaseStudyPage({ searchParams }: NewCaseStudyPag
   if (!assets.ok) throw new Error(`Material could not be loaded: ${assets.error.code}`);
 
   return (
-    <WizardFrame caseStudy={wizardCase} current={1} reachable={reachable} footerLead={deleteDraft}>
+    <WizardFrame caseStudy={wizardCase} current={2} reachable={reachable} footerLead={deleteDraft}>
       <MaterialStep
         caseId={id}
         initialAssets={assets.value}
