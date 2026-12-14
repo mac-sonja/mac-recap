@@ -240,16 +240,10 @@ function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
           <span className="inline-flex items-center rounded-full bg-surface-control px-2 py-0.5 font-label text-badge font-medium text-foreground-muted tabular-nums">
             {row.caseCount === 1 ? it.clients.caseCountOne : fill(it.clients.caseCount, { n: row.caseCount })}
           </span>
-          {!readOnly && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-1.5 font-label text-badge font-medium before:size-1.5 before:rounded-full before:content-['']",
-                row.complete
-                  ? "bg-status-approved-tint text-status-approved-foreground before:bg-status-approved"
-                  : "bg-status-review-tint text-status-review-foreground before:bg-status-review",
-              )}
-            >
-              {row.complete ? it.clients.complete : it.clients.incomplete}
+          {/* Owner 2026-12-14: only an incomplete profile gets a tag; a complete one says nothing. */}
+          {!readOnly && !row.complete && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-status-review-tint py-0.5 pr-2 pl-1.5 font-label text-badge font-medium text-status-review-foreground before:size-1.5 before:rounded-full before:bg-status-review before:content-['']">
+              {it.clients.incomplete}
             </span>
           )}
         </span>
