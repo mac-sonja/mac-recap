@@ -1989,7 +1989,8 @@ export function Configurator({
 
           <div className="relative col-start-2 row-start-1 min-h-0">
             <Canvas
-              brand
+              // MAC's own opening and closing pages: in the client's file and intro, not in a case's configurator (owner 2026-12-14).
+              brand={clientMode}
               formatId={formatId}
               template={template}
               pages={pages}
@@ -2095,6 +2096,7 @@ export function Configurator({
 
           <RightPanel
             hidden={!rightOpen || preview}
+            brand={clientMode}
             formatId={formatId}
             template={template}
             pages={pages}

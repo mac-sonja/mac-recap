@@ -104,7 +104,7 @@ function OpenMediaPicker({
             }}
           />
         ) : (
-          <MediaTab hidden={false} part="list" {...shared} onPick={pick} />
+          <MediaTab hidden={false} part="list" columns={3} {...shared} onPick={pick} />
         )}
       </div>
     </Dialog>
