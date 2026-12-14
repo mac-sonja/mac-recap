@@ -134,7 +134,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
     const order = [...dialog.querySelectorAll("[data-create-case]")].map((box) => box.getAttribute("data-create-case"));
     expect(order).toEqual(["a1", "a2", "b1"]);
     await user.click(within(dialog).getByRole("button", { name: dict.collections.create.save }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c1/configurator"));
     expect(createCollection).toHaveBeenCalledWith({ name: "Pitch moda", businessLines: ["branding", "video"], industries: ["moda"], caseIds: ["a1", "a2", "b1"] });
   });
 

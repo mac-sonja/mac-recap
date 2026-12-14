@@ -7,7 +7,7 @@ import type { CollectionDetail } from "@/modules/collection";
 import { buildCollectionPostDocument, caseHistoryV2 } from "@/modules/generation";
 import { FORMAT_IDS } from "@/modules/rendering";
 import { err, ok } from "@/shared/result";
-import type { CollectionViewProps } from "./_components/collection-view";
+import type { CollectionViewProps } from "../_components/collection-view";
 
 const mocks = vi.hoisted(() => ({
   requireSurface: vi.fn(),
@@ -38,7 +38,7 @@ vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
 // The client intro is set aside (owner, 2026-12-09); the intro tests here turn it on.
 const features = vi.hoisted(() => ({ CLIENT_INTRO_ENABLED: true }));
 vi.mock("@/shared/features", () => features);
-vi.mock("./actions", () => ({
+vi.mock("../actions", () => ({
   moveCollectionGroup: vi.fn(),
   moveCollectionItem: vi.fn(),
   addCollectionItems: vi.fn(),

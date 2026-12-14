@@ -30,6 +30,11 @@ export interface CaseViewerProps {
   caption: string;
   /** Reduced motion: slides switch without a fade and the full-screen controls never hide. */
   reducedMotion: boolean;
+  /**
+   * A collection's pages come from several parts (owner 2026-12-14): each page's own template and
+   * bound values, by its key; a page it doesn't name uses `template` and `values`.
+   */
+  partOf?: (page: Page) => { template: string; values: BoundValues } | undefined;
 }
 
 /** The zoom steps, in % of Adatta (the size where the slide fits the panel). */
@@ -130,6 +135,7 @@ export function CaseViewer({
   onStep,
   caption,
   reducedMotion,
+  partOf,
 }: CaseViewerProps) {
   const copy = it.caseView.viewer;
   const nav = it.configurator.preview;
@@ -406,7 +412,15 @@ export function CaseViewer({
             style={{ ...(full ? {} : { "--slide-ratio": w / h }), ...(slideWidth === undefined ? {} : { width: slideWidth }) } as CSSProperties}
           >
             <div data-canvas-page={page.pageKey}>
-              <RenderedPage formatId={formatId} template={templateOfPage(page, template)} page={page} number={index + 1} assets={assets} values={values} animateTexts />
+              <RenderedPage
+                formatId={formatId}
+                template={templateOfPage(page, partOf?.(page)?.template ?? template)}
+                page={page}
+                number={index + 1}
+                assets={assets}
+                values={partOf?.(page)?.values ?? values}
+                animateTexts
+              />
             </div>
             {video && instagram !== "off" && <InstagramOverlay view={instagram} caption={caption} />}
           </div>

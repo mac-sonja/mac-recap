@@ -89,7 +89,7 @@ describe("Crea raccolta, two steps (owner 2026-12-01)", () => {
     expect(within(dialog).getByText(fill(copy.count, { n: 3 }))).toBeTruthy();
     expect(within(dialog).getByText(Z2.code)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: copy.save }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c1/configurator"));
     expect(createCollection).toHaveBeenCalledWith({ name: "Pitch moda", businessLines: ["branding"], industries: ["moda"], caseIds: ["a1", "z2", "z1"] });
   });
 

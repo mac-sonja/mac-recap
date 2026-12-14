@@ -1,14 +1,15 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Copy, Layers, PencilLine, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Layers, Pencil, PencilLine, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
-import { DANGER_ACTION, PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
+import { DANGER_ACTION, PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
 import { RowMenu } from "@/app/_components/row-menu";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
-import { collectionHref } from "@/app/_lib/routes";
+import { collectionEditHref, collectionHref } from "@/app/_lib/routes";
+import { CollectionExportButton } from "@/app/(wizard)/collections/[collectionId]/_components/collection-export-button";
 import { isTextField, SEARCH_DEBOUNCE_MS } from "@/app/(tool)/case-studies/_components/case-studies-table";
 import { normalizeForSearch } from "@/app/(tool)/case-studies/_components/filter-sort";
 import type { BusinessLine, ClientSector } from "@/modules/case-study";
@@ -107,7 +108,7 @@ const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
   { key: "tags", label: it.collections.table.columns.tags },
   { key: "cases", label: it.collections.table.columns.cases },
   { key: "createdBy", label: it.collections.table.columns.createdBy },
-  { key: "updated", label: it.collections.table.columns.updated },
+  // No Aggiornata column (owner 2026-12-14), as on Case history: the list still sorts by it, newest first.
 ];
 
 /**
@@ -185,7 +186,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
   }
 
   function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
-    // Links and buttons (the name, the "⋯" menu) act on their own; modifier or non-primary
+    // Links and buttons (the name, Scarica, Modifica, the "⋯" menu) and their dialogs act on their own; modifier or non-primary
     // clicks and text selection do not navigate.
     if ((event.target as Element).closest("a, button, dialog")) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -256,7 +257,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
             <thead className="border-b border-border">
               <tr>
                 {COLUMNS.map(sortHeader)}
-                {/* The "⋯" menu (Rinomina, Duplica, Elimina), last as on Case history: no header text. */}
+                {/* Scarica, Modifica and the "⋯" menu (Rinomina, Duplica, Elimina), as on Case history: no header text. */}
                 <th scope="col" className={TH}>
                   <span className="sr-only">{copy.table.columns.actions}</span>
                 </th>
@@ -293,13 +294,18 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">{fill(copy.caseCount, { n: row.caseCount })}</td>
                     <td className="px-4 py-3.5 text-foreground">{row.createdBy ?? copy.unknownCreator}</td>
-
-                    <td className="whitespace-nowrap px-4 py-3.5 text-foreground-muted tabular-nums">
-                      <time dateTime={row.updatedAt}>{row.updatedLabel}</time>
-                    </td>
                     <td className="w-0 px-4 py-2">
-                      {/* Owner 2026-12-14: the same "⋯" menu as a case history row. */}
+                      {/* Owner 2026-12-14: Scarica and Modifica, then the same "⋯" menu as a case history row. */}
                       <div className="flex items-center justify-end gap-1.5">
+                        <CollectionExportButton collectionId={row.id} name={row.name} availableCount={row.caseCount} unavailableCount={0} wording="download" />
+                        <Link
+                          href={collectionEditHref(row.id)}
+                          aria-label={fill(copy.editLabel, { name: row.name })}
+                          className={cn(ROW_PILL, PRESSABLE)}
+                        >
+                          <Pencil aria-hidden="true" className="size-3.5" />
+                          {copy.edit}
+                        </Link>
                         <RowMenu
                           label={fill(it.rowMenu.label, { name: row.name })}
                           items={[
@@ -320,7 +326,7 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
 
       <RenameDialog key={renamingId ?? "none"} row={renaming} onClose={() => setRenamingId(null)} onDone={() => router.refresh()} />
       <DeleteDialog row={deleting} onClose={() => setDeleting(null)} onDone={() => router.refresh()} />
-      <DuplicateDialog row={duplicating} onClose={() => setDuplicating(null)} onDone={(id) => router.push(collectionHref(id))} />
+      <DuplicateDialog row={duplicating} onClose={() => setDuplicating(null)} onDone={(id) => router.push(collectionEditHref(id))} />
       {dialog}
     </div>
   );

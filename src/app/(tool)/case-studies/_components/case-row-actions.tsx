@@ -1,19 +1,18 @@
 "use client";
 
-import { Copy, Pencil, PencilLine } from "lucide-react";
+import { Copy, Pencil, PencilLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
-import { DownloadButton } from "@/app/_components/download-button";
 import { FIELD, FIELD_LABEL } from "@/app/_components/field-styles";
 import { RowMenu, type RowMenuItem } from "@/app/_components/row-menu";
 import { renameCase } from "@/app/(wizard)/case-studies/[caseId]/configurator/actions";
 import type { CaseStatus } from "@/shared/case-status";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
-import { caseDownload } from "./case-download";
+import { DeleteCaseButton } from "./delete-case-button";
 import { DuplicateCaseDialog } from "./duplicate-case-dialog";
 
 /** The longest name the rename takes, in characters once trimmed (as `CASE_NAME_MAX` on the server). */
@@ -31,33 +30,33 @@ export interface CaseRowActionsProps {
   canDuplicate: boolean;
   /** After **Duplica**: the copy's code and name, for the table's confirmation line. */
   onDuplicated: (copy: { code: string; name: string }) => void;
+  /** `delete case`: **Elimina** (a Bozza, Da approvare or Approvato), after the typed confirmation. */
+  canDelete: boolean;
 }
 
 /**
- * A case row's buttons (owner 2026-12-14): **Scarica** (an Approvato) next to **Modifica**, then
- * the "⋯" menu (`RowMenu`, as in Raccolte) with **Rinomina** and **Duplica**, each opening its
- * popup. Each shows only where it can work: both with their permission on anything but In
- * elaborazione. Without a menu its place stays empty, so the "⋯" buttons line up.
+ * A case row's buttons (owner 2026-12-14): **Modifica**, then the "⋯" menu (`RowMenu`, as in
+ * Raccolte) with **Rinomina**, **Duplica** and **Elimina**, each opening its popup (Elimina asks
+ * to type *elimina*). No Scarica in the row: a case is downloaded from its page. Each shows only
+ * where it can work: all with their permission on anything but In elaborazione. Without a menu
+ * its place stays empty, so the "⋯" buttons line up.
  */
-export function CaseRowActions({ caseId, name, status, editHref, canRename, canDuplicate, onDuplicated }: CaseRowActionsProps) {
-  const [dialog, setDialog] = useState<"rename" | "duplicate" | null>(null);
+export function CaseRowActions({ caseId, name, status, editHref, canRename, canDuplicate, onDuplicated, canDelete }: CaseRowActionsProps) {
+  const [dialog, setDialog] = useState<"rename" | "duplicate" | "delete" | null>(null);
   const duplicable = canDuplicate && status !== "generating";
   const renamable = canRename && status !== "generating";
+  // In elaborazione is never deleted from the list.
+  const deleteStatus = canDelete && status !== "generating" ? status : null;
+  const deletable = deleteStatus !== null;
   const items: RowMenuItem[] = [];
   if (renamable) items.push({ key: "rename", label: it.caseStudies.rename.button, icon: PencilLine, onSelect: () => setDialog("rename") });
   if (duplicable) items.push({ key: "duplicate", label: it.caseStudies.duplicate.confirm, icon: Copy, onSelect: () => setDialog("duplicate") });
+  if (deletable) {
+    items.push({ key: "delete", label: it.caseStudies.delete.approvedButton, icon: Trash2, onSelect: () => setDialog("delete"), danger: true });
+  }
 
   return (
     <div className="flex items-center justify-end gap-1.5">
-      {status === "approved" && (
-        <DownloadButton
-          label={fill(it.download.caseLabel, { name })}
-          title={fill(it.download.caseTitle, { name })}
-          description={it.download.caseDescription}
-          failedMessage={fill(it.download.failedCase, { name })}
-          {...caseDownload(caseId)}
-        />
-      )}
       {editHref !== null && (
         <Link href={editHref} aria-label={fill(it.caseStudies.table.editLabel, { name })} className={cn(ROW_PILL, PRESSABLE)}>
           <Pencil aria-hidden="true" className="size-3.5" />
@@ -76,6 +75,9 @@ export function CaseRowActions({ caseId, name, status, editHref, canRename, canD
           status={status === "approved" ? "approved" : status === "in_review" ? "in_review" : "draft"}
           onDuplicated={onDuplicated}
         />
+      )}
+      {deleteStatus !== null && (
+        <DeleteCaseButton variant="menu" open={dialog === "delete"} onClose={() => setDialog(null)} caseId={caseId} name={name} status={deleteStatus} />
       )}
     </div>
   );

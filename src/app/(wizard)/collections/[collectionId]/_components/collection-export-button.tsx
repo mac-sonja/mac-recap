@@ -17,6 +17,13 @@ export interface CollectionExportButtonProps {
   currentFormat?: FormatId;
   /** Before the dialog opens: false (or a promise of it) keeps it closed (unsaved changes not saved). */
   onBeforeOpen?: () => boolean | Promise<boolean>;
+  /**
+   * `download`: **Scarica**, as on a case (a Raccolte row, the detail page; owner 2026-12-14);
+   * `export` (default): **Esporta**, in the editor's top bar. The dialog is the same.
+   */
+  wording?: "export" | "download";
+  /** `action`: as tall as the primary button beside it (the detail page's header); `row` (default). */
+  size?: "row" | "action";
 }
 
 /**
@@ -24,13 +31,24 @@ export interface CollectionExportButtonProps {
  * client pack, wired to the collection. Nothing without an available case. When cases are left
  * out because they are "Non disponibile", the dialog says how many.
  */
-export function CollectionExportButton({ collectionId, name, availableCount, unavailableCount, currentFormat, onBeforeOpen }: CollectionExportButtonProps) {
+export function CollectionExportButton({
+  collectionId,
+  name,
+  availableCount,
+  unavailableCount,
+  currentFormat,
+  onBeforeOpen,
+  wording = "export",
+  size = "row",
+}: CollectionExportButtonProps) {
+  const download = wording === "download";
   const handlers = useMemo(() => collectionDownload(collectionId, name), [collectionId, name]);
   if (availableCount < 1) return null;
   return (
     <DownloadButton
-      actionLabel={it.download.collectionAction}
-      label={fill(it.download.collectionLabel, { name })}
+      actionLabel={download ? it.download.action : it.download.collectionAction}
+      label={fill(download ? it.download.collectionDownloadLabel : it.download.collectionLabel, { name })}
+      size={size}
       title={fill(it.download.collectionTitle, { name })}
       description={availableCount === 1 ? it.download.collectionDescriptionOne : fill(it.download.collectionDescription, { n: availableCount })}
       onDownload={handlers.onDownload}

@@ -83,14 +83,26 @@ describe("the Raccolte list (Story 5.10a)", () => {
   });
 
 
-  it("shows each collection's name, tags, cases, update and creator, linked to it", () => {
+  it("has Scarica and Modifica before the ⋯ menu (owner 2026-12-14); Modifica opens the editor", () => {
+    render(table());
+    const first = document.querySelector('[data-collection-id="c1"]') as HTMLElement;
+    const download = within(first).getByRole("button", { name: fill(dict.download.collectionDownloadLabel, { name: "Pitch moda" }) });
+    const edit = within(first).getByRole("link", { name: fill(copy.editLabel, { name: "Pitch moda" }) });
+    const more = within(first).getByRole("button", { name: fill(dict.rowMenu.label, { name: "Pitch moda" }) });
+    expect(download.textContent).toContain(dict.download.action);
+    expect(edit.getAttribute("href")).toBe("/collections/c1/configurator");
+    expect(download.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(edit.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows each collection's name, tags, cases and creator, linked to its detail page; no Aggiornata (owner 2026-12-14)", () => {
     render(table());
     const first = document.querySelector('[data-collection-id="c1"]') as HTMLElement;
     expect(within(first).getByRole("link", { name: fill(copy.openLabel, { name: "Pitch moda" }) }).getAttribute("href")).toBe("/collections/c1");
     expect(within(first).getByText("Branding")).toBeTruthy();
     expect(within(first).getByText("Moda")).toBeTruthy();
     expect(within(first).getByText(fill(copy.caseCount, { n: 4 }))).toBeTruthy();
-    expect(within(first).getByText("10 nov, 11:00")).toBeTruthy();
+    expect(within(first).queryByText("10 nov, 11:00")).toBeNull();
     expect(within(first).getByText("Giulia")).toBeTruthy();
   });
 
@@ -145,7 +157,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     render(table([older, newer]));
     expect(names()).toEqual(["c4", "c3"]);
     const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(headers).toEqual([copy.table.columns.name, copy.table.columns.tags, copy.table.columns.cases, copy.table.columns.createdBy, copy.table.columns.updated, copy.table.columns.actions]);
+    expect(headers).toEqual([copy.table.columns.name, copy.table.columns.tags, copy.table.columns.cases, copy.table.columns.createdBy, copy.table.columns.actions]);
     await user.click(screen.getByRole("button", { name: copy.table.columns.name }));
     expect(names()).toEqual(["c3", "c4"]);
     await user.click(screen.getByRole("button", { name: copy.table.columns.name }));
@@ -239,7 +251,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     expect(duplicateCollection).not.toHaveBeenCalled();
     await pick(user, "Pitch moda", copy.duplicate.button);
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.duplicate.confirm }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c9"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c9/configurator"));
     expect(duplicateCollection).toHaveBeenCalledWith({ collectionId: "c1" });
   });
 

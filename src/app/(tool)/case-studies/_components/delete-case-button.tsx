@@ -28,9 +28,15 @@ interface DeleteCaseButtonBase {
  * delete the browser goes to the Case list.
  * A Da approvare case has one: **Scarta case** at the foot of its configurator's left panel (owner,
  * 2026-11-30, relabelled 2026-12-02); after the delete the browser goes to the Case list.
+ * `menu` (owner 2026-12-14), any of the three: **Elimina** in a Case history row's "⋯" menu, which
+ * opens the dialog (`open`, `onClose`; no trigger of its own); after the delete the list reloads.
  */
 export type DeleteCaseButtonProps = DeleteCaseButtonBase &
-  ({ status: "draft"; variant?: "row" | "bar" | "top"; className?: string } | { status: "approved" | "in_review"; variant?: never; className?: string });
+  (
+    | { status: "draft"; variant?: "row" | "bar" | "top"; className?: string }
+    | { status: "approved" | "in_review"; variant?: never; className?: string }
+    | { status: "draft" | "in_review" | "approved"; variant: "menu"; open: boolean; onClose: () => void; className?: never }
+  );
 
 /** Whether the typed text is the confirmation word: trimmed, any letter case. */
 export function isDeleteWord(typed: string): boolean {
@@ -51,13 +57,20 @@ export function isDeleteWord(typed: string): boolean {
  */
 export function DeleteCaseButton(props: DeleteCaseButtonProps) {
   const { caseId, name, status } = props;
-  const variant = props.status === "draft" ? (props.variant ?? "row") : "approved";
+  const variant = props.variant === "menu" ? "menu" : props.status === "draft" ? (props.variant ?? "row") : "approved";
   const triggerClass = props.className;
   const copy = it.caseStudies.delete;
   const router = useRouter();
   const inputId = useId();
   const reasonId = useId();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = props.variant === "menu" ? props.open : openState;
+  const onMenuClose = props.variant === "menu" ? props.onClose : null;
+  const setOpen = (next: boolean) => {
+    if (onMenuClose !== null) {
+      if (!next) onMenuClose();
+    } else setOpenState(next);
+  };
   const [typed, setTyped] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -91,7 +104,7 @@ export function DeleteCaseButton(props: DeleteCaseButtonProps) {
     } catch {
       setFailure(copy.failed);
     }
-    if (done && variant !== "row") {
+    if (done && variant !== "row" && variant !== "menu") {
       // Stays pending while the browser leaves the page.
       router.push("/case-studies");
       return;
@@ -106,7 +119,7 @@ export function DeleteCaseButton(props: DeleteCaseButtonProps) {
 
   return (
     <>
-      {variant !== "row" ? (
+      {variant === "menu" ? null : variant !== "row" ? (
         <button type="button" onClick={() => setOpen(true)} className={cn(DANGER_ACTION, "shrink-0", triggerClass)}>
           {variant === "bar" ? copy.barButton : variant === "top" ? copy.topButton : status === "in_review" ? copy.inReviewButton : copy.approvedButton}
         </button>
