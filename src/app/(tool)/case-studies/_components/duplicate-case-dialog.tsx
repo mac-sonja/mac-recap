@@ -13,19 +13,22 @@ export interface DuplicateCaseDialogProps {
   onClose: () => void;
   caseId: string;
   name: string;
-  /** The row's status: an Approvato makes an approved copy, a Bozza a draft one (owner 2026-12-10). */
-  status?: "approved" | "draft";
+  /**
+   * The row's status: an Approvato makes an approved copy, a Bozza a draft one (owner
+   * 2026-12-10), a Da approvare a draft one too (owner 2026-12-14).
+   */
+  status?: "approved" | "draft" | "in_review";
   /** After the copy is made: its code and name, for the table's confirmation line. */
   onDuplicated: (copy: { code: string; name: string }) => void;
 }
 
 /**
- * **Duplica** from a row's "⋯" menu in the case history table (owner 2026-11-30; in the menu
- * since 2026-12-14): a confirmation popup. **Duplica** there makes "Copia di {name}", already
+ * **Duplica**, a row's icon in the case history table (owner 2026-11-30): a confirmation popup. **Duplica** there makes "Copia di {name}", already
  * approved, with its own code, the same pages and copies of the files; the list reloads and the
  * person stays on it. Opened only for a role that may `create case`. A failure stays in the
  * popup with a retry line; a case no longer approved says so and reloads. On a Bozza row (owner
- * 2026-12-10) the copy is a Bozza too, with the same pages if it has any.
+ * 2026-12-10) the copy is a Bozza too, with the same pages if it has any; on a Da approvare row
+ * (owner 2026-12-14) a Bozza with its pages.
  */
 export function DuplicateCaseDialog({ open, onClose, caseId, name, status = "approved", onDuplicated }: DuplicateCaseDialogProps) {
   const copy = it.caseStudies.duplicate;
@@ -53,7 +56,7 @@ export function DuplicateCaseDialog({ open, onClose, caseId, name, status = "app
         return;
       }
       if (result.error.code === "CASE_NOT_DUPLICABLE" || result.error.code === "NOT_FOUND") {
-        setFailure(status === "draft" ? copy.notDraft : copy.notApproved);
+        setFailure(status === "draft" ? copy.notDraft : status === "in_review" ? copy.notInReview : copy.notApproved);
         router.refresh();
       } else {
         setFailure(copy.failed);
@@ -69,7 +72,7 @@ export function DuplicateCaseDialog({ open, onClose, caseId, name, status = "app
       open={open}
       onClose={close}
       title={fill(copy.title, { name })}
-      description={fill(status === "draft" ? copy.draftDescription : copy.description, { name })}
+      description={fill(status === "approved" ? copy.description : copy.draftDescription, { name })}
       actions={
         <>
           <button type="button" data-autofocus onClick={close} className={SECONDARY_ACTION}>

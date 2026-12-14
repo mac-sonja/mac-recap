@@ -76,13 +76,6 @@ export interface DownloadButtonProps {
    * with unsaved changes offers to save them first).
    */
   onBeforeOpen?: () => boolean | Promise<boolean>;
-  /**
-   * Opened from elsewhere (a table row's "⋯" menu, owner 2026-12-14): `open` and `onOpenChange`
-   * drive the picker and the pill is not drawn. While the file is made, a quiet *Preparo il
-   * file…* line shows in its place.
-   */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
 }
 
 type Phase =
@@ -130,16 +123,8 @@ export function DownloadButton({
   actionLabel = it.download.action,
   size = "row",
   onBeforeOpen,
-  open: openProp,
-  onOpenChange,
 }: DownloadButtonProps) {
-  const controlled = openProp !== undefined;
-  const [openState, setOpenState] = useState(false);
-  const open = controlled ? openProp : openState;
-  const setOpen = (next: boolean) => {
-    if (controlled) onOpenChange?.(next);
-    else setOpenState(next);
-  };
+  const [open, setOpen] = useState(false);
   const [ticked, setTicked] = useState<ExportFormatId[]>(() => defaultTicked(currentFormat));
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -149,16 +134,6 @@ export function DownloadButton({
   const startNoteId = useId();
   const noteId = useId();
   const hasNote = note !== undefined && note !== "";
-  // Opened from outside: start fresh, as the pill's click does (reset while rendering, not in an effect).
-  const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) {
-    setWasOpen(open);
-    if (open && controlled) {
-      setRefusal(null);
-      setStartNote(null);
-      setTicked(defaultTicked(currentFormat));
-    }
-  }
   const describedBy = [hasNote ? noteId : null, refusal === null ? null : refusalId, startNote === null ? null : startNoteId].filter((id) => id !== null).join(" ");
 
   const mounted = useRef(true);
@@ -249,49 +224,40 @@ export function DownloadButton({
 
   return (
     <>
-      {controlled ? (
-        busy && (
-          <span aria-hidden="true" className="inline-flex items-center gap-1.5 font-label text-xs whitespace-nowrap text-foreground-muted">
-            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+      <button
+        type="button"
+        aria-label={label}
+        aria-busy={busy ? "true" : undefined}
+        aria-disabled={busy ? "true" : undefined}
+        onClick={() => {
+          if (busy) return;
+          const show = () => {
+            setRefusal(null);
+            setStartNote(null);
+            setTicked(defaultTicked(currentFormat));
+            setOpen(true);
+          };
+          const go = onBeforeOpen === undefined ? true : onBeforeOpen();
+          if (go === true) show();
+          else if (go !== false)
+            void go.then((yes) => {
+              if (yes && mounted.current) show();
+            });
+        }}
+        className={cn(ROW_PILL, PRESSABLE, size === "action" && "h-9 px-4 text-sm", "aria-busy:text-foreground-muted")}
+      >
+        {busy ? (
+          <>
+            <Loader2 aria-hidden="true" className={cn(size === "action" ? "size-4" : "size-3.5", "animate-spin motion-reduce:animate-none")} />
             {it.download.working}
-          </span>
-        )
-      ) : (
-        <button
-          type="button"
-          aria-label={label}
-          aria-busy={busy ? "true" : undefined}
-          aria-disabled={busy ? "true" : undefined}
-          onClick={() => {
-            if (busy) return;
-            const show = () => {
-              setRefusal(null);
-              setStartNote(null);
-              setTicked(defaultTicked(currentFormat));
-              setOpen(true);
-            };
-            const go = onBeforeOpen === undefined ? true : onBeforeOpen();
-            if (go === true) show();
-            else if (go !== false)
-              void go.then((yes) => {
-                if (yes && mounted.current) show();
-              });
-          }}
-          className={cn(ROW_PILL, PRESSABLE, size === "action" && "h-9 px-4 text-sm", "aria-busy:text-foreground-muted")}
-        >
-          {busy ? (
-            <>
-              <Loader2 aria-hidden="true" className={cn(size === "action" ? "size-4" : "size-3.5", "animate-spin motion-reduce:animate-none")} />
-              {it.download.working}
-            </>
-          ) : (
-            <>
-              <Download aria-hidden="true" className={size === "action" ? "size-4" : "size-3.5"} />
-              {actionLabel}
-            </>
-          )}
-        </button>
-      )}
+          </>
+        ) : (
+          <>
+            <Download aria-hidden="true" className={size === "action" ? "size-4" : "size-3.5"} />
+            {actionLabel}
+          </>
+        )}
+      </button>
       {/* Only while there is something to say: a table holds one picker per row. */}
       {(busy || announcement !== "") && (
         <span role="status" className="sr-only">

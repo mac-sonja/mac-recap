@@ -290,7 +290,7 @@ export function deleteCaseStudy(actor: Actor, input: unknown): Promise<Result<vo
  * Duplica (owner 2026-11-30): `{ caseId, newCaseId, files }` → "Copia di {name}", Approvato,
  * its own number and code, a copy of the details and of the approved revision pointing at
  * `files` (copied in storage first by material's `copyCaseFiles`), one `case_created` event;
- * one transaction. Call only after `authorize(actor, 'create case')`. `INVALID_INPUT`,
+ * one transaction. A draft or Da approvare is copied as a draft (owners 2026-12-10, 2026-12-14). Call only after `authorize(actor, 'create case')`. `INVALID_INPUT`,
  * `NOT_FOUND`, `CASE_NOT_DUPLICABLE`, `CLIENT_NOT_FOUND`, `ASSET_NOT_FOUND`; nothing is written on any error.
  */
 export function duplicateCaseStudy(actor: Actor, input: unknown): Promise<Result<CaseStudy>> {

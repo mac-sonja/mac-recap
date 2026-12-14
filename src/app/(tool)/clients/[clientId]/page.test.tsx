@@ -233,7 +233,8 @@ describe("ClientPage", () => {
     expect(edit).toContain("lg:inline-flex");
     const newCase = html.match(new RegExp(`<a [^>]*>${dict.clients.detail.newCase}</a>`))?.[0] ?? "";
     expect(newCase).toContain(`href="${NEW_HREF}"`);
-    expect(html).toContain("LUM-2026-01");
+    // The table shows no case code (owner 2026-12-14).
+    expect(html).not.toContain("LUM-2026-01");
     expect(html).toContain("Rebrand");
   });
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp, FolderOpen, Pencil, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, FolderOpen, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
-import { PRESSABLE, PRIMARY_ACTION, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
+import { PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { CARD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
 import { StatusBadge } from "@/app/_components/status-badge";
 import { CaseStatusMenu } from "./case-status-menu";
@@ -12,7 +12,7 @@ import type { TagOptions } from "@/app/(tool)/collections/_components/collection
 import { CreateCollectionDialog } from "@/app/(tool)/collections/_components/create-collection-dialog";
 import { casesOfIds, type CreateCandidate } from "@/app/(tool)/collections/_components/create-steps";
 import { PickedCasesBar, RowSelectBox, usePickedCases } from "@/app/(tool)/collections/_components/selection";
-import { CaseRowMenu } from "./case-row-menu";
+import { CaseRowActions } from "./case-row-actions";
 import { caseEditHref, caseHref } from "@/app/_lib/routes";
 import { CASE_STATUSES, GENERATING_REFRESH_MS } from "@/shared/case-status";
 import { fill, it } from "@/shared/i18n/it";
@@ -76,14 +76,24 @@ export interface CaseStudiesTableProps {
 export const SEARCH_DEBOUNCE_MS = 250;
 
 const COLUMNS: ReadonlyArray<{ key: SortKey; label: string }> = [
-  { key: "id", label: it.caseStudies.table.columns.id },
+  // Owner 2026-12-14: no ID column (its sort key still works, and the search still finds codes);
+  // Stato comes first.
+  { key: "status", label: it.caseStudies.table.columns.status },
   { key: "name", label: it.caseStudies.table.columns.name },
   { key: "client", label: it.caseStudies.table.columns.client },
   { key: "year", label: it.caseStudies.table.columns.year },
-  { key: "status", label: it.caseStudies.table.columns.status },
   // Servizi is hidden from the table (owner, 2026-11-10), and Aggiornata (owner, 2026-12-14): the
   // list still sorts by it, newest first, and its sort keys still work.
 ];
+
+/** The longest name a row shows, in characters (owner 2026-12-14). */
+export const ROW_NAME_MAX = 60;
+
+/** A name as a row shows it (owner 2026-12-14): up to 60 characters, a longer one cut and ended with "…" (the table only). */
+export function rowName(name: string): string {
+  const chars = [...name];
+  return chars.length <= ROW_NAME_MAX ? name : `${chars.slice(0, ROW_NAME_MAX - 1).join("").trimEnd()}…`;
+}
 
 /** The status filter's segments, in order: *Tutte*, then the lifecycle (plural labels). */
 const FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
@@ -161,10 +171,10 @@ export function isTextField(el: Element | null): boolean {
 }
 
 /**
- * The Case studies table: ID (the case history code, mono), Name, Client (its
- * current name), Year, Status, then the actions (no header text): **Modifica**, and last
- * the "⋯" menu with Rinomina, Duplica and Scarica (owner, 2026-12-14; the Aggiornata column
- * is gone). Default sort Updated newest first, with no column of its own; a header
+ * The Case studies table (owner, 2026-12-14): Status, Name (cut at 60 characters with "…"),
+ * Client (its current name), Year, then the actions (no header text), laid out as Raccolte's:
+ * **Scarica** (Approvato) next to **Modifica**, then the Duplica and Rinomina icons. No ID or
+ * Aggiornata column. Default sort Updated newest first, with no column of its own; a header
  * click sorts by it, again reverses; ID sorts codes naturally. The toolbar above the table
  * holds the status filter (*Tutti* · Bozza · In elaborazione · Da approvare ·
  * Approvato, each with its count, default *Tutti*) and the search, which covers
@@ -295,7 +305,7 @@ export function CaseStudiesTable({
         : fill(it.caseStudies.noResultsQueryStatus, { query: query.trim(), status: it.caseStudies.filter.statuses[status] });
 
   function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
-    // Links and buttons (the name, Modifica, the "⋯" menu) and their dialogs act on their own; modifier or
+    // Links and buttons (the name, Scarica, Modifica, Duplica, Rinomina) and their dialogs act on their own; modifier or
     // non-primary clicks and text selection (copying an ID) do not navigate.
     if ((event.target as Element).closest("a, button, dialog, [role='menu'], [data-select-cell]")) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -434,18 +444,6 @@ export function CaseStudiesTable({
                         )}
                       </td>
                     )}
-                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-foreground-muted">{row.code}</td>
-                    <td className="px-4 py-3.5 font-medium text-foreground-strong">
-                      {href === null ? (
-                        row.name
-                      ) : (
-                        <Link href={href} className="underline-offset-2 hover:underline">
-                          {row.name}
-                        </Link>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-foreground">{row.clientName}</td>
-                    <td className="px-4 py-3.5 text-foreground-muted tabular-nums">{row.year}</td>
                     {/* No nowrap here: the badge keeps its own, and the status menu's dialog wraps. */}
                     <td className="px-4 py-3.5">
                       {canChangeStatus && row.status === "approved" ? (
@@ -454,29 +452,29 @@ export function CaseStudiesTable({
                         <StatusBadge status={row.status} />
                       )}
                     </td>
+                    {/* A long name is cut here only, the whole one in its tooltip and accessible name. */}
+                    <td className="px-4 py-3.5 font-medium text-foreground-strong" title={rowName(row.name) === row.name ? undefined : row.name}>
+                      {href === null ? (
+                        rowName(row.name)
+                      ) : (
+                        <Link href={href} aria-label={rowName(row.name) === row.name ? undefined : row.name} className="underline-offset-2 hover:underline">
+                          {rowName(row.name)}
+                        </Link>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-foreground">{row.clientName}</td>
+                    <td className="px-4 py-3.5 text-foreground-muted tabular-nums">{row.year}</td>
                     <td className="w-0 px-4 py-2">
-                      <div className="flex items-center justify-end gap-2">
-                        {/* Owner 2026-12-10: Modifica to where the case is edited; 2026-12-14: Da approvare too,
-                            now that its row opens the detail page. */}
-                        {canEdit && row.status !== "generating" && (
-                          <Link
-                            href={caseEditHref(row.id, row.status, row.hasPages === true)}
-                            aria-label={fill(it.caseStudies.table.editLabel, { name: row.name })}
-                            className={cn(ROW_PILL, PRESSABLE)}
-                          >
-                            <Pencil aria-hidden="true" className="size-3.5" />
-                            {it.caseStudies.table.edit}
-                          </Link>
-                        )}
-                        <CaseRowMenu
-                          caseId={row.id}
-                          name={row.name}
-                          status={row.status}
-                          canRename={canEdit}
-                          canDuplicate={canCreate}
-                          onDuplicated={setDuplicated}
-                        />
-                      </div>
+                      {/* Owner 2026-12-14: as Raccolte's row, Scarica next to Modifica, then Duplica and Rinomina. */}
+                      <CaseRowActions
+                        caseId={row.id}
+                        name={row.name}
+                        status={row.status}
+                        editHref={canEdit && row.status !== "generating" ? caseEditHref(row.id, row.status, row.hasPages === true) : null}
+                        canRename={canEdit}
+                        canDuplicate={canCreate}
+                        onDuplicated={setDuplicated}
+                      />
                     </td>
                   </tr>
                 );

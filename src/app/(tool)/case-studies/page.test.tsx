@@ -103,8 +103,8 @@ describe("CaseStudiesPage", () => {
     expect(html).toContain("Rebrand");
     expect(html).not.toContain("13 ott, 09:05");
     expect(html).not.toContain(dict.caseStudies.table.columns.updated);
-    // The ID column shows the code and the Client column the client's name; the uuid is only a key.
-    expect(html).toMatch(/<td class="[^"]*font-mono[^"]*">LUM-2026-01<\/td>/);
+    // No ID column (owner 2026-12-14); the Client column shows the client's name; the uuid is only a key.
+    expect(html).not.toContain("LUM-2026-01");
     expect(html).toMatch(/<td class="[^"]*">Lumen Srl<\/td>/);
     expect(html).not.toMatch(/<td[^>]*>aaaaaaaa-0000-4000-8000-000000000001<\/td>/);
   });

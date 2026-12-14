@@ -23,8 +23,10 @@ const duplicateInputSchema = z.object({
  * files already copied in storage under `newCaseId` (material's `copyCaseFiles`). Creates
  * "Copia di {name}", Approvato, with its own number and code, its details, those files and the
  * source's approved revision pointing at them, with a `case_created` event, in one transaction.
+ * A draft's copy is a draft (owner 2026-12-10), and so is a Da approvare's, with its pages as
+ * a working head (owner 2026-12-14).
  * The caller has already authorized `create case`. Errors: `INVALID_INPUT`, `NOT_FOUND`,
- * `CASE_NOT_DUPLICABLE` (not approved), `CLIENT_NOT_FOUND`, `ASSET_NOT_FOUND`,
+ * `CASE_NOT_DUPLICABLE` (In elaborazione), `CLIENT_NOT_FOUND`, `ASSET_NOT_FOUND`,
  * `CASE_STUDY_WRITE_FAILED`; nothing is written on any of them.
  */
 export function makeDuplicateCaseStudy(cases: CaseStudyRepository) {

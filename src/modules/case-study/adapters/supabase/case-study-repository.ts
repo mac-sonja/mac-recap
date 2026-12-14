@@ -66,7 +66,7 @@ const DELETE_REFUSALS: Refusals = {
 /** `duplicate_case_study` raises these (Duplica, owner 2026-11-30); nothing is written then. */
 const DUPLICATE_REFUSALS: Refusals = {
   NOT_FOUND: { code: "NOT_FOUND", message: "No case study with this id." },
-  CASE_NOT_DUPLICABLE: { code: "CASE_NOT_DUPLICABLE", message: "Only an approved case study can be duplicated." },
+  CASE_NOT_DUPLICABLE: { code: "CASE_NOT_DUPLICABLE", message: "Only an approved, in-review or draft case study can be duplicated." },
   CLIENT_NOT_FOUND: { code: "CLIENT_NOT_FOUND", message: "No client with this id." },
   ASSET_NOT_FOUND: { code: "ASSET_NOT_FOUND", message: "A file of the case study changed meanwhile." },
 };

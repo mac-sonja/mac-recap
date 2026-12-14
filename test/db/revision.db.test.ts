@@ -1272,7 +1272,29 @@ describe("duplicate_case_study (Duplica, owner 2026-11-30)", () => {
     expect((await pool.query("select title, context from public.context_form where case_id = $1", [newId])).rows).toEqual([{ title: "Una casa piena di luce", context: "Il contesto." }]);
   });
 
-  it("refuses a case that is neither approved nor a draft, and a file off the copy's prefix, writing nothing", async () => {
+  it("copies a Da approvare as a Bozza: its head as the copy's working head, no approved revision (owner 2026-12-14)", async () => {
+    const created = await createCase();
+    await createRevision(created.id, 0);
+    const { transition } = await loadCaseStudy();
+    const actor = await signedInActor();
+    for (const event of ["generate", "generation_succeeded"] as const) {
+      const moved = await transition(created.id, event, actor);
+      if (!moved.ok) throw new Error(`setup transition ${event} failed: ${moved.error.code}`);
+    }
+    const sourceStatus = async () => (await pool.query("select status from public.case_study where id = $1", [created.id])).rows[0].status as string;
+    expect(await sourceStatus()).toBe("in_review");
+    const newId = randomUUID();
+    await pool.query(duplicateSql, [created.id, newId, "[]", TEST_ACTOR_ID]);
+    const copy = (await pool.query("select status, name, head_revision_id, approved_revision_id, head_version from public.case_study where id = $1", [newId])).rows[0];
+    expect(copy).toMatchObject({ status: "draft", approved_revision_id: null, head_version: 1 });
+    expect(copy.name).toBe(`Copia di ${created.name}`);
+    expect(copy.head_revision_id).not.toBeNull();
+    expect((await pool.query("select status from public.revision where id = $1", [copy.head_revision_id])).rows[0].status).toBe("working");
+    // The source is untouched.
+    expect(await sourceStatus()).toBe("in_review");
+  });
+
+  it("refuses a case that is neither approved, in review nor a draft, and a file off the copy's prefix, writing nothing", async () => {
     const generating = await createCase();
     await toGenerating(generating.id);
     const newId = randomUUID();

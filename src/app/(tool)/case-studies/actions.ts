@@ -92,7 +92,8 @@ export async function moveCaseToDraft(input: unknown): Promise<ActionResult<Case
 }
 
 /**
- * **Duplica** on an approved case (owner 2026-11-30) or a draft (owner 2026-12-10): input
+ * **Duplica** on an approved case (owner 2026-11-30), a draft (owner 2026-12-10) or a Da approvare
+ * (owner 2026-12-14, the copy a draft): input
  * `{ caseId }`. Copies its files in storage, then creates "Copia di {name}" in the same status,
  * with its own code, its details and its pages (an approved case's approved pages; a draft's
  * head, if any, as the copy's working head) pointing at the copied files. 403 `FORBIDDEN` unless the role may `create
@@ -109,10 +110,14 @@ export async function duplicateCaseStudy(input: unknown): Promise<ActionResult<C
   if (typeof caseId !== "string") return failure({ code: "INVALID_INPUT", message: "caseId: Required.", details: { fields: ["caseId"] } });
   const found = await caseStudy.get(caseId);
   if (!found.ok) return failure(found.error);
-  // Owner 2026-12-10: a draft is duplicated too (the copy is a draft); an approved one needs its approved pages.
-  const duplicable = found.value.status === "draft" || (found.value.status === "approved" && found.value.approvedRevisionId !== null);
+  // Owner 2026-12-10: a draft is duplicated too (the copy is a draft); 2026-12-14: a Da approvare too
+  // (the copy is a draft); an approved one needs its approved pages.
+  const duplicable =
+    found.value.status === "draft" ||
+    found.value.status === "in_review" ||
+    (found.value.status === "approved" && found.value.approvedRevisionId !== null);
   if (!duplicable) {
-    return failure({ code: "CASE_NOT_DUPLICABLE", message: "Only an approved or draft case study can be duplicated." });
+    return failure({ code: "CASE_NOT_DUPLICABLE", message: "Only an approved, in-review or draft case study can be duplicated." });
   }
   const newCaseId = randomUUID();
   const files = await material.copyCaseFiles({ fromCaseId: found.value.id, toCaseId: newCaseId });

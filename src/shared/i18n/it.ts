@@ -96,7 +96,7 @@ export const it = {
         status: "Stato",
         businessLine: "Servizi",
         updated: "Aggiornata",
-        /** Read by screen readers only: the column of Modifica and the "⋯" menu. */
+        /** Read by screen readers only: the column of Scarica, Modifica, Duplica and Rinomina. */
         actions: "Azioni",
         /** Read by screen readers only: the tick boxes for a new collection. */
         select: "Seleziona",
@@ -107,16 +107,12 @@ export const it = {
       editLabel: "Modifica {name}",
       /** Said politely when a click lands on an In elaborazione row, which has nowhere to go. */
       stillGenerating: "Ancora in elaborazione",
-      /** A row's "⋯" menu (owner 2026-12-14), last in the row; `{name}` is the case name. */
-      menu: {
-        label: "Altre azioni per {name}",
-        rename: "Rinomina",
-        duplicate: "Duplica",
-        download: "Scarica",
-      },
     },
-    /** **Rinomina** from a row's "⋯" menu (owner 2026-12-14): the case's name, in a popup. */
+    /** **Rinomina**, a row's icon (owner 2026-12-14): the case's name, in a popup. */
     rename: {
+      /** The icon's tooltip, and its accessible name with `{name}`, the case name. */
+      button: "Rinomina",
+      label: "Rinomina {name}",
       title: "Rinomina la case history",
       field: "Nome",
       save: "Salva nome",
@@ -178,7 +174,7 @@ export const it = {
       button: "Duplica {name}",
       title: "Duplicare {name}?",
       description: "Creiamo «Copia di {name}», già approvata, con le stesse pagine e una copia dei file. L’originale non cambia.",
-      /** On a Bozza row (owner 2026-12-10). */
+      /** On a Bozza row (owner 2026-12-10), and a Da approvare one: its copy is a Bozza (owner 2026-12-14). */
       draftDescription: "Creiamo «Copia di {name}», in bozza, con le stesse pagine e una copia dei file. L’originale non cambia.",
       confirm: "Duplica",
       working: "Duplicazione…",
@@ -187,6 +183,8 @@ export const it = {
       done: "Copia creata: {name} ({code}).",
       notApproved: "Questa case non è più approvata: ricarichiamo la lista.",
       notDraft: "Questa case non è più una bozza: ricarichiamo la lista.",
+      /** On a Da approvare row (owner 2026-12-14): it went In elaborazione meanwhile. */
+      notInReview: "Questa case non è più da approvare: ricarichiamo la lista.",
       failed: "Non siamo riusciti a duplicare la case. Riprova.",
     },
     /**
