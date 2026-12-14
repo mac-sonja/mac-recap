@@ -100,6 +100,8 @@ export default async function CaseStudiesPage({
         statusInUrl
         // Only Approvato for a role that lists approved cases only: no status to filter by.
         showStatusFilter={scope.status === undefined}
+        // Owner 2026-12-14: the Editor downloads a case straight from its row.
+        showDownload={scope.status !== undefined && can(actor, "export", { status: "approved" })}
         selection={selection}
       />
     </div>

@@ -17,9 +17,9 @@ const TONE: Readonly<Record<CaseStatus, string>> = {
 
 /**
  * A case status: a tinted pill with a leading dot and its Italian label (IR-OP8). `trailing`
- * goes after the label (the status menu's chevron).
+ * goes after the label (the status menu's chevron); `label` replaces the case's word (a raccolta's *Approvata*).
  */
-export function StatusBadge({ status, className, trailing }: { status: CaseStatus; className?: string; trailing?: ReactNode }) {
+export function StatusBadge({ status, className, trailing, label }: { status: CaseStatus; className?: string; trailing?: ReactNode; label?: string }) {
   return (
     <span
       data-status={status}
@@ -29,7 +29,7 @@ export function StatusBadge({ status, className, trailing }: { status: CaseStatu
         className,
       )}
     >
-      {it.status[status]}
+      {label ?? it.status[status]}
       {trailing}
     </span>
   );

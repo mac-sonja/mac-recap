@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto";
 import type { Actor } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
+import { readCollectionActivity, type CollectionActivity } from "@/modules/collection/adapters/supabase/collection-activity";
 import { createSupabaseCollectionRepository } from "@/modules/collection/adapters/supabase/collection-repository";
 import { makeCollectionUseCases, type CollectionDetail, type CollectionDuplicate, type CollectionSummary } from "@/modules/collection/application/collections";
 import { makeCollectionEditUseCases, type CollectionEdits, type CollectionEditWrite } from "@/modules/collection/application/edits";
@@ -32,6 +33,7 @@ export { COLLECTION_PART_KINDS, COLLECTION_TEXT_MAX } from "@/modules/collection
 export type { CollectionPart, CollectionPartKind, StoredHiddenPage, StoredPageOrder } from "@/modules/collection/domain/edits";
 export type { CollectionEdits, CollectionEditWrite, CollectionTextEdit } from "@/modules/collection/application/edits";
 export { COLLECTION_POST_STATUSES } from "@/modules/collection/domain/post";
+export type { CollectionActivity, CollectionActivityType } from "@/modules/collection/adapters/supabase/collection-activity";
 export type { CollectionPostStatus } from "@/modules/collection/domain/post";
 export type { CollectionPost, CollectionPostRequestWrite } from "@/modules/collection/application/post";
 
@@ -63,6 +65,36 @@ export async function canSeeCollection(actor: Actor, collectionId: unknown): Pro
   const visible = await visibleCollection(actor, collectionId);
   if (visible.ok) return ok(true);
   return visible.error.code === "COLLECTION_NOT_FOUND" ? ok(false) : visible;
+}
+
+/** How many events a collection's *Attività* reads (as a case's). */
+const COLLECTION_ACTIVITY_LIMIT = 50;
+
+/**
+ * A collection's *Attività* (owner 2026-12-14, laid out as a case's): its milestones, newest
+ * first. `COLLECTION_NOT_FOUND` for another person's draft or a malformed id. Call only after
+ * `authorize(actor, 'manage collections')`.
+ */
+export async function listCollectionActivity(viewer: Actor, collectionId: unknown): Promise<Result<CollectionActivity[]>> {
+  const id = z.uuid().safeParse(collectionId);
+  if (!id.success) return err({ code: "COLLECTION_NOT_FOUND", message: "No collection with this id.", details: { collectionId: String(collectionId) } });
+  return seen(viewer, id.data, () => readCollectionActivity(id.data.toLowerCase(), COLLECTION_ACTIVITY_LIMIT));
+}
+
+/**
+ * The live collections `viewer` can see (approved, or their own drafts) that hold case `caseId`,
+ * newest update first: what a case's page lists under *Raccolte* (owner 2026-12-14). Call only
+ * after `authorize(actor, 'manage collections')`.
+ */
+export async function listCollectionsWithCase(viewer: Actor, caseId: string): Promise<Result<{ id: string; name: string; approvedAt: string | null }[]>> {
+  const listed = await createSupabaseCollectionRepository().list();
+  if (!listed.ok) return listed;
+  const wanted = caseId.toLowerCase();
+  return ok(
+    listed.value
+      .filter((c) => visibleTo(c, viewer.id) && c.caseIds.some((id) => id.toLowerCase() === wanted))
+      .map(({ id, name, approvedAt }) => ({ id, name, approvedAt })),
+  );
 }
 
 const collectionUseCases = () =>

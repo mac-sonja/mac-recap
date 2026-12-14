@@ -69,6 +69,8 @@ export interface DownloadButtonProps {
   note?: string;
   /** The word on the pill and on the dialog's confirm button: **Scarica**, or **Esporta** on a collection (Story 5.10b). */
   actionLabel?: string;
+  /** The button's own words, when they differ from the dialog's action (a client page's *Scarica case history*). */
+  buttonLabel?: string;
   /** `action`: as tall as the primary button beside it (a case's page header); `row` (default): a table row's pill. */
   size?: "row" | "action";
   /**
@@ -121,6 +123,7 @@ export function DownloadButton({
   currentFormat,
   note,
   actionLabel = it.download.action,
+  buttonLabel,
   size = "row",
   onBeforeOpen,
 }: DownloadButtonProps) {
@@ -254,7 +257,7 @@ export function DownloadButton({
         ) : (
           <>
             <Download aria-hidden="true" className={size === "action" ? "size-4" : "size-3.5"} />
-            {actionLabel}
+            {buttonLabel ?? actionLabel}
           </>
         )}
       </button>

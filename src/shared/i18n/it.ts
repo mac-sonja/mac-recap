@@ -89,16 +89,16 @@ export const it = {
         clients: "Clienti",
         collections: "Raccolte",
       },
+      /** Its own raccolte not approved yet; the card shows only while there is one (owner 2026-12-14). */
       review: {
-        heading: "Da approvare",
-        empty: "Nessuna raccolta da approvare. Quando ne crei una, la ritrovi qui finché non la approvi.",
+        heading: "A metà strada",
         seeAll: "Tutte le raccolte",
         /** A raccolta's line: `{n}` cases. */
         count: "{n} case",
       },
       start: {
-        heading: "Devi presentare un cliente?",
-        body: "Scegli le case giuste e mettile in una raccolta: è la tua presentazione, pronta da scaricare.",
+        heading: "Devi presentare a un cliente?",
+        body: "Scegli le case giuste e mettile in una raccolta. Crea la tua presentazione, pronta da scaricare.",
         action: "Crea presentazione",
       },
     },
@@ -119,6 +119,8 @@ export const it = {
         updated: "Aggiornata",
         /** Read by screen readers only: the column of Scarica, Modifica, Duplica and Rinomina. */
         actions: "Azioni",
+        /** Read by screen readers only: the Editor's Scarica column. */
+        download: "Scarica",
         /** Read by screen readers only: the tick boxes for a new collection. */
         select: "Seleziona",
       },
@@ -738,6 +740,8 @@ export const it = {
     caseLabel: "Scarica {name}",
     /** Read by screen readers on a client card's button; `{name}` is the client name. */
     packLabel: "Scarica il pack di {name}",
+    /** The client page's button, top right (owner 2026-12-14), for every role. */
+    packAction: "Scarica case history",
     packTitle: "Pack di {name}",
     /** `{n}` approved cases of the client. */
     packDescription: "Intro e {n} case approvate in un solo file.",
@@ -998,6 +1002,8 @@ export const it = {
     table: {
       caption: "Elenco delle raccolte",
       columns: {
+        /** Owner 2026-12-14: Bozza (its creator's only) or Approvata, in the first column. */
+        status: "Stato",
         name: "Raccolta",
         tags: "Tag",
         cases: "Case",
@@ -1005,6 +1011,11 @@ export const it = {
         createdBy: "Creata da",
         actions: "Azioni",
       },
+    },
+    /** A raccolta's status in the list: Bozza until its creator approves it. */
+    status: {
+      draft: "Bozza",
+      approved: "Approvata",
     },
     /** `{n}` cases in the collection. */
     caseCount: "{n} case",
@@ -1023,6 +1034,17 @@ export const it = {
       back: "Torna alle raccolte",
       /** The cases in it, each a link to its own page. */
       casesHeading: "Case history nella raccolta",
+      /** Its *Attività* (owner 2026-12-14): `{actor}` who, `{name}` the raccolta (in bold), `{n}` cases. */
+      activity: {
+        empty: "Ancora nessuna attività.",
+        created: "{actor} ha creato {name}.",
+        approved: "{actor} ha approvato {name}.",
+        itemsAdded: "{actor} ha aggiunto {n} case a {name}.",
+        itemsRemoved: "{actor} ha tolto {n} case da {name}.",
+        renamed: "{actor} ha rinominato {name}.",
+        retagged: "{actor} ha cambiato i tag di {name}.",
+        exported: "{actor} ha scaricato {name}.",
+      },
       /** A case with no approved revision any more. */
       unavailable: "Non disponibile",
       /** The preview with no page in the format shown (a summary post not ready yet). */
@@ -1929,7 +1951,7 @@ export const it = {
     back: "Torna alle case history",
     /** Opens the configurator. */
     edit: "Modifica",
-    /** The collections the case appears in (filled by Story 5.10; empty until then). */
+    /** The raccolte the case is in that the person can see (owner 2026-12-14), each a link to its page. */
     collections: {
       heading: "Raccolte",
       empty: "Non è in nessuna raccolta.",

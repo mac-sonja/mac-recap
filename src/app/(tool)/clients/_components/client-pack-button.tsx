@@ -44,6 +44,8 @@ export function ClientPackButton({ clientId, name, approvedCount, introApproved,
       onPoll={handlers.onPoll}
       failedMessage={fill(it.download.failedPack, { name })}
       size={size}
+      // Owner 2026-12-14: the client page's button says what it downloads.
+      {...(size === "action" ? { buttonLabel: it.download.packAction } : {})}
       {...(introApproved === false ? { note: it.download.packIntroNote } : {})}
     />
   );

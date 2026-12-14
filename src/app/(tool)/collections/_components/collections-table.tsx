@@ -259,6 +259,9 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
             <caption className="sr-only">{copy.table.caption}</caption>
             <thead className="border-b border-border">
               <tr>
+                <th scope="col" className={TH}>
+                  {copy.table.columns.status}
+                </th>
                 {COLUMNS.map(sortHeader)}
                 {/* Scarica, Modifica and the "⋯" menu (Rinomina, Duplica, Elimina), as on Case history: no header text. */}
                 <th scope="col" className={TH}>
@@ -276,13 +279,13 @@ export function CollectionsTable({ rows, options, candidates }: CollectionsTable
                     onClick={(event) => openRow(event, href)}
                     className="cursor-pointer border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-surface-hover"
                   >
+                    <td className="px-4 py-3.5">
+                      {row.draft ? <StatusBadge status="draft" label={copy.status.draft} /> : <StatusBadge status="approved" label={copy.status.approved} />}
+                    </td>
                     <td className="px-4 py-3.5 font-medium text-foreground-strong">
-                      <span className="inline-flex flex-wrap items-center gap-2">
-                        <Link href={href} aria-label={fill(copy.openLabel, { name: row.name })} className="underline-offset-2 hover:underline">
-                          {row.name}
-                        </Link>
-                        {row.draft && <StatusBadge status="draft" />}
-                      </span>
+                      <Link href={href} aria-label={fill(copy.openLabel, { name: row.name })} className="underline-offset-2 hover:underline">
+                        {row.name}
+                      </Link>
                     </td>
                     <td className="px-4 py-3">
                       <ul className="flex max-w-xs flex-wrap gap-1">

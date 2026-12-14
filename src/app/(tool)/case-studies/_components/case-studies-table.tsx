@@ -12,6 +12,7 @@ import type { TagOptions } from "@/app/(tool)/collections/_components/collection
 import { CreateCollectionDialog } from "@/app/(tool)/collections/_components/create-collection-dialog";
 import { casesOfIds, type CreateCandidate } from "@/app/(tool)/collections/_components/create-steps";
 import { PickedCasesBar, RowSelectBox, usePickedCases } from "@/app/(tool)/collections/_components/selection";
+import { CaseRowDownload } from "./case-row-download";
 import { CaseRowActions } from "./case-row-actions";
 import { caseEditHref, caseHref } from "@/app/_lib/routes";
 import { CASE_STATUSES, GENERATING_REFRESH_MS } from "@/shared/case-status";
@@ -69,6 +70,8 @@ export interface CaseStudiesTableProps {
   statusInUrl?: boolean;
   /** The status segments; off where every row is Approvato (owner 2026-12-14, the editor's list). */
   showStatusFilter?: boolean;
+  /** Owner 2026-12-14: a **Scarica** column after Anno (the Editor's list, approved cases only). */
+  showDownload?: boolean;
   /**
    * With `manage collections` (the Case history page): Approvato rows get a tick box, shown on
    * hover, and the ticked cases go into a new collection with **Crea raccolta**, as in the Galleria.
@@ -206,6 +209,7 @@ export function CaseStudiesTable({
   initialStatus = "all",
   statusInUrl = false,
   showStatusFilter = true,
+  showDownload = false,
   selection,
 }: CaseStudiesTableProps) {
   const router = useRouter();
@@ -416,6 +420,11 @@ export function CaseStudiesTable({
                   </th>
                 )}
                 {COLUMNS.map(sortHeader)}
+                {showDownload && (
+                  <th scope="col" className={TH}>
+                    <span className="sr-only">{it.caseStudies.table.columns.download}</span>
+                  </th>
+                )}
                 {/* Modifica and the "⋯" menu: the buttons speak for themselves, so the header stays empty (owner, 2026-10-21). */}
                 <th scope="col" className={TH}>
                   <span className="sr-only">{it.caseStudies.table.columns.actions}</span>
@@ -470,6 +479,9 @@ export function CaseStudiesTable({
                     </td>
                     <td className="px-4 py-3.5 text-foreground">{row.clientName}</td>
                     <td className="px-4 py-3.5 text-foreground-muted tabular-nums">{row.year}</td>
+                    {showDownload && (
+                      <td className="w-0 px-4 py-2">{row.status === "approved" && <CaseRowDownload caseId={row.id} name={row.name} />}</td>
+                    )}
                     <td className="w-0 px-4 py-2">
                       {/* Owner 2026-12-14: Modifica, then the "⋯" menu (Rinomina, Duplica, Elimina); no Scarica. */}
                       <CaseRowActions

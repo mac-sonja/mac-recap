@@ -5,6 +5,7 @@ import type { CaseActivity, CaseClientInfo, CaseStudy, CaseStudyRevision, Client
 import { caseHistoryV2 } from "@/modules/generation";
 import type { DetailsForm, ListedAsset, RenditionLink } from "@/modules/material";
 import { BRAND_INTRO, FORMAT_IDS } from "@/modules/rendering";
+import { it as dict } from "@/shared/i18n/it";
 import { err, ok, type Result } from "@/shared/result";
 
 const requireSurface = vi.fn<(action: string, resource?: unknown) => Promise<ShellActor | null>>();
@@ -53,6 +54,8 @@ vi.mock("@/modules/case-study", () => ({
   listCaseActivity: (id: unknown) => listCaseActivity(id),
   listClientMaterial: (input: unknown) => listClientMaterial(input),
 }));
+const listCollectionsWithCase = vi.fn();
+vi.mock("@/modules/collection", () => ({ listCollectionsWithCase: (viewer: unknown, caseId: unknown) => listCollectionsWithCase(viewer, caseId) }));
 vi.mock("@/modules/material", () => ({
   getDetailsForm: (input: unknown) => getDetailsForm(input),
   listAssets: (input: unknown) => listAssets(input),
@@ -170,6 +173,8 @@ const render = async (caseId = ID) => renderToStaticMarkup(await CaseViewPage({ 
 beforeEach(() => {
   for (const fn of [requireSurface, get, getLiveRevision, getEditableRevision, getClientInfoForCase, getClient, getDetailsForm, listAssets, getRendition, listCaseActivity, getClientRendition, listClientMaterial, caseViewProps]) fn.mockReset();
   listClientMaterial.mockResolvedValue(ok([]));
+  listCollectionsWithCase.mockReset();
+  listCollectionsWithCase.mockResolvedValue(ok([]));
   getClientRendition.mockResolvedValue(err({ code: "RENDITION_NOT_READY", message: "Not ready." }));
   listCaseActivity.mockResolvedValue(ok([]));
   requireSurface.mockResolvedValue(shell);
@@ -216,6 +221,23 @@ describe("CaseViewPage", () => {
     expect(html).toMatch(/<h2[^>]*>Raccolte<\/h2>/);
     expect(html).toContain("Non è in nessuna raccolta.");
     expect(html).toMatch(/<button[^>]*>Elimina<\/button>/);
+  });
+
+  it("lists the raccolte holding the case that the person can see, each to its page, a draft marked Bozza (owner 2026-12-14)", async () => {
+    listCollectionsWithCase.mockResolvedValue(
+      ok([
+        { id: "c0c0c0c0-0000-4000-8000-000000000001", name: "Test raccolta", approvedAt: "2026-12-14T10:00:00Z" },
+        { id: "c0c0c0c0-0000-4000-8000-000000000002", name: "La mia bozza", approvedAt: null },
+      ]),
+    );
+    requireSurface.mockResolvedValue(shellFor("account_sales_social"));
+    const html = await render();
+    expect(listCollectionsWithCase.mock.calls[0]?.[1]).toBe(ID);
+    const section = html.match(/<section [^>]*aria-labelledby="case-collections-heading"[^>]*>(.*?)<\/section>/)?.[1] ?? "";
+    expect(section).toContain('href="/collections/c0c0c0c0-0000-4000-8000-000000000001"');
+    expect(section).toContain("Test raccolta");
+    expect(section).toMatch(/La mia bozza.*Bozza/);
+    expect(section).not.toContain(dict.caseView.collections.empty);
   });
 
   it("lists this case's Attività as Home phrases it, newest first, between Raccolte and Elimina, with no links", async () => {

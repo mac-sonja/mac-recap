@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
-import { configuratorHref, wizardHref } from "@/app/_lib/routes";
+import { collectionHref, configuratorHref, wizardHref } from "@/app/_lib/routes";
 import { requireSurface } from "@/app/_lib/surface";
 import { can } from "@/modules/access";
 import * as caseStudy from "@/modules/case-study";
+import * as collection from "@/modules/collection";
 import * as material from "@/modules/material";
 import { CASE_TEMPLATE } from "@/modules/rendering";
 import { it } from "@/shared/i18n/it";
@@ -52,13 +53,15 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
     redirect("/case-studies");
   }
 
-  const [revision, info, form, listed, activity] = await Promise.all([
+  const [revision, info, form, listed, activity, inCollections] = await Promise.all([
     current.status === "approved" ? caseStudy.getLiveRevision({ kind: "case", id }) : caseStudy.getEditableRevision({ kind: "case", id }),
     caseStudy.getClientInfoForCase(id),
     material.getDetailsForm({ caseId: id }),
     material.listAssets({ caseId: id }),
     // `view` is authorized above.
     caseStudy.listCaseActivity(id),
+    // Owner 2026-12-14: the raccolte this person can see that hold the case.
+    can(actor, "manage collections") ? collection.listCollectionsWithCase(actor, id) : Promise.resolve(null),
   ]);
   if (!revision.ok) throw new Error(`Revision could not be loaded: ${revision.error.code}`);
   if (!info.ok) throw new Error(`Client info could not be loaded: ${info.error.code}`);
@@ -99,6 +102,8 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
       exportCaseId={approved && doc !== null && can(actor, "export", { status: "approved" }) ? id : null}
       activity={lines}
       now={new Date().toISOString()}
+      // A list that can't be read shows none rather than breaking the page.
+      collections={inCollections?.ok === true ? inCollections.value.map((c) => ({ id: c.id, name: c.name, href: collectionHref(c.id), draft: c.approvedAt === null })) : []}
     />
   );
 }

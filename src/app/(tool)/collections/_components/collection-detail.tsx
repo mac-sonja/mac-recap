@@ -4,6 +4,7 @@ import { ChevronLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { PRIMARY_ACTION } from "@/app/_components/button-styles";
+import { ActivityCard, type ActivityCardLine } from "@/app/(tool)/_components/activity-card";
 import { CaseViewer } from "@/app/(tool)/case-studies/_components/case-viewer";
 import { CollectionExportButton } from "@/app/(wizard)/collections/[collectionId]/_components/collection-export-button";
 import {
@@ -32,6 +33,10 @@ export interface CollectionDetailProps {
   editHref: string;
   /** Each case's own page by its id; a case left out has no link. */
   caseHrefs: Readonly<Record<string, string>>;
+  /** Its *Attività* (owner 2026-12-14), newest first; null when the log could not be read. */
+  activity?: readonly ActivityCardLine[] | null;
+  /** The server's clock, so "how long ago" reads the same on the server and in the browser. */
+  now?: string;
 }
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -60,7 +65,7 @@ const typing = (target: EventTarget | null) =>
  * at a time (← →), Video and Carosello showing the summary post. Then the cases in it, each a
  * link to its own page ("Non disponibile" when it has no approved revision any more).
  */
-export function CollectionDetail({ id, name, tags, groups, edits, assets, post, exportCounts, editHref, caseHrefs }: CollectionDetailProps) {
+export function CollectionDetail({ id, name, tags, groups, edits, assets, post, exportCounts, editHref, caseHrefs, activity = [], now }: CollectionDetailProps) {
   const [formatId, setFormatId] = useState<FormatId>("presentazione_16_9");
   const [slide, setSlide] = useState(0);
   const still = useReducedMotion();
@@ -156,6 +161,8 @@ export function CollectionDetail({ id, name, tags, groups, edits, assets, post, 
           reducedMotion={still}
         />
       )}
+
+      <ActivityCard headingId="collection-activity-heading" empty={copy.activity.empty} lines={activity} now={now} />
 
       <section className="flex flex-col gap-4" aria-labelledby="collection-cases-heading">
         <h2 id="collection-cases-heading" className="font-heading text-lg font-semibold tracking-[-0.01em] text-foreground-strong">

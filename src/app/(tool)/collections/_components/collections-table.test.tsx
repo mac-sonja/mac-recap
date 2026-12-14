@@ -157,7 +157,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
     render(table([older, newer]));
     expect(names()).toEqual(["c4", "c3"]);
     const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(headers).toEqual([copy.table.columns.name, copy.table.columns.tags, copy.table.columns.cases, copy.table.columns.createdBy, copy.table.columns.actions]);
+    expect(headers).toEqual([copy.table.columns.status, copy.table.columns.name, copy.table.columns.tags, copy.table.columns.cases, copy.table.columns.createdBy, copy.table.columns.actions]);
     await user.click(screen.getByRole("button", { name: copy.table.columns.name }));
     expect(names()).toEqual(["c3", "c4"]);
     await user.click(screen.getByRole("button", { name: copy.table.columns.name }));

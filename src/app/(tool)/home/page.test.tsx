@@ -239,7 +239,7 @@ describe("HomePage for the editor (owner 2026-12-14)", () => {
     expect(values).toEqual(["3", "2", "2"]);
     expect(html).toContain(dict.home.editor.stats.cases);
     expect(html).not.toContain(dict.home.stats.generating);
-    expect(html).not.toContain(dict.home.drafts.heading);
+    expect(html).not.toContain("home-drafts");
   });
 
   it("lists only its own raccolte still to approve, each opening its configurator", async () => {
@@ -252,16 +252,17 @@ describe("HomePage for the editor (owner 2026-12-14)", () => {
       ]),
     );
     const html = await renderPage();
+    expect(html).toContain(dict.home.editor.review.heading);
     expect(html).toContain("Pitch lusso");
     expect(html).toContain('href="/collections/c0c0c0c0-0000-4000-8000-000000000001/configurator"');
     expect(html).not.toContain("Già approvata");
   });
 
-  it("says so when there is nothing to approve, and offers a presentation that opens Raccolte", async () => {
+  it("hides A metà strada with nothing to approve, and offers a presentation that opens Raccolte", async () => {
     requireSurface.mockResolvedValue(shell("account_sales_social"));
     list.mockResolvedValue(ok([]));
     const html = await renderPage();
-    expect(html).toContain(dict.home.editor.review.empty);
+    expect(html).not.toContain(dict.home.editor.review.heading);
     expect(html).toContain(dict.home.editor.start.action);
     expect(html).not.toContain(dict.home.start.heading);
     expect(html).toMatch(/<a [^>]*href="\/collections"[^>]*>[^<]*Crea presentazione/);

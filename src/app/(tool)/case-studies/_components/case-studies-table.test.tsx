@@ -688,6 +688,21 @@ describe("CaseStudiesTable", () => {
   });
 });
 
+describe("Scarica on an Editor's rows (owner 2026-12-14)", () => {
+  it("shows a Scarica pill after Anno on approved rows only with showDownload, and none without", () => {
+    const { unmount } = render(<CaseStudiesTable rows={rows} canCreate={false} showDownload />);
+    const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(headers.indexOf(dict.caseStudies.table.columns.download)).toBe(headers.indexOf(dict.caseStudies.table.columns.year) + 1);
+    const zeta = screen.getByRole("row", { name: /Zeta/ });
+    expect(within(zeta).getByRole("button", { name: fill(dict.download.caseLabel, { name: "Zeta" }) })).toBeTruthy();
+    const nonApproved = rows.filter((r) => r.status !== "approved").length;
+    expect(screen.getAllByRole("button", { name: /^Scarica / })).toHaveLength(rows.length - nonApproved);
+    unmount();
+    render(<CaseStudiesTable rows={rows} canCreate={false} />);
+    expect(screen.queryAllByRole("button", { name: /^Scarica / })).toHaveLength(0);
+  });
+});
+
 describe("picking cases for a collection from the table", () => {
   const APPROVED_ID = rows[0].id;
   const selection = {

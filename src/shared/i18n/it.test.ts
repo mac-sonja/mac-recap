@@ -34,7 +34,7 @@ describe("fill", () => {
 
 describe("case studies table copy", () => {
   test("has the approved strings", () => {
-    expect(Object.values(it.caseStudies.table.columns)).toEqual(["ID", "Case history", "Cliente", "Anno", "Stato", "Servizi", "Aggiornata", "Azioni", "Seleziona"]);
+    expect(Object.values(it.caseStudies.table.columns)).toEqual(["ID", "Case history", "Cliente", "Anno", "Stato", "Servizi", "Aggiornata", "Azioni", "Scarica", "Seleziona"]);
     expect(fill(t("caseStudies.delete.title"), { name: "Rebrand" })).toBe("Eliminare Rebrand?");
     expect(t("caseStudies.delete.confirm")).toBe("Elimina");
     expect(t("caseStudies.delete.barButton")).toBe("Elimina bozza");
