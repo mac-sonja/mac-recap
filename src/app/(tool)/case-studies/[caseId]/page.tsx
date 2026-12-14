@@ -15,13 +15,15 @@ export interface CaseViewPageProps {
 }
 
 /**
- * An approved case's detail page (Story 5.2, part): in the tool shell, laid out like a
- * client's page, read-only, for every role that may `list cases` and `view` the case. Any
- * other status redirects: a Bozza to the wizard, a Da approvare to the configurator for a
- * role that may `edit`, anything else (and an unknown, malformed or deleted id) to Case
- * studies; any other load failure throws into the error boundary. Reads the live revision
- * (`getLiveRevision`), never the working head; with none approved yet, it shows the
- * template's starter pages with the *Bozza di prova* note, as the configurator does.
+ * A case's detail page (Story 5.2, part; owner 2026-12-14: every generated case, not only an
+ * approved one): in the tool shell, laid out like a client's page, read-only, for every role
+ * that may `list cases` and `view` the case. A Bozza without pages (not generated yet) goes to
+ * the wizard; a case the role may not view goes to the configurator for a role that may `edit`
+ * a Da approvare, anything else (In elaborazione, and an unknown, malformed or deleted id) to
+ * Case studies; any other load failure throws into the error boundary. An Approvato shows its
+ * live revision (`getLiveRevision`), never the working head; a Bozza or Da approvare shows its
+ * working head (`getEditableRevision`). With no revision, it shows the template's starter
+ * pages with the *Bozza di prova* note, as the configurator does.
  * **Elimina** shows only to a role that may `delete case` an approved case (owner, 2026-10-28).
  * **Scarica** (Story 5.3) exports the live approved revision; with none it stays inactive.
  * **Attività** lists this case's events as Home does, without links; a log that can't be
@@ -42,6 +44,8 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
   const current = found.value;
   const id = current.id;
   const canEdit = can(actor, "edit");
+  // Not generated yet: the details are still being filled in, in the wizard.
+  if (current.status === "draft" && current.headRevisionId === null) redirect(wizardHref(id));
   if (!can(actor, "view", { status: current.status })) {
     if (current.status === "draft") redirect(wizardHref(id));
     if (current.status === "in_review" && canEdit) redirect(configuratorHref(id));
@@ -49,7 +53,7 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
   }
 
   const [revision, info, form, listed, activity] = await Promise.all([
-    caseStudy.getLiveRevision({ kind: "case", id }),
+    current.status === "approved" ? caseStudy.getLiveRevision({ kind: "case", id }) : caseStudy.getEditableRevision({ kind: "case", id }),
     caseStudy.getClientInfoForCase(id),
     material.getDetailsForm({ caseId: id }),
     material.listAssets({ caseId: id }),
@@ -75,7 +79,9 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
   const assets = { ...caseAssets, ...clientAssets };
 
   const doc = revision.value?.doc ?? null;
-  const canDelete = can(actor, "delete case", { status: "approved" });
+  const approved = current.status === "approved";
+  // Elimina and Scarica stay an Approvato's: a Bozza or Da approvare is deleted from its configurator.
+  const canDelete = approved && can(actor, "delete case", { status: "approved" });
   // A log that can't be read leaves the rest of the page working: Attività says so. No line links.
   const lines = activity.ok ? activityLines(activity.value).map((line) => ({ ...line, href: null })) : null;
 
@@ -90,7 +96,7 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
       trial={doc === null}
       editHref={canEdit ? configuratorHref(id) : null}
       deleteCaseId={canDelete ? id : null}
-      exportCaseId={doc !== null && can(actor, "export", { status: "approved" }) ? id : null}
+      exportCaseId={approved && doc !== null && can(actor, "export", { status: "approved" }) ? id : null}
       activity={lines}
       now={new Date().toISOString()}
     />

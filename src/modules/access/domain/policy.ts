@@ -51,6 +51,8 @@ const approved: Rule = (r) => r.status === "approved";
 // AR3 (owner, 2026-10-28): a case may be deleted (soft) as a draft or once approved;
 // owner 2026-11-30: also in Da approvare (`in_review`), from its configurator.
 const deletable: Rule = (r) => r.status === "draft" || r.status === "in_review" || r.status === "approved";
+// Owner 2026-12-14: a case opens on its detail page once it has pages, a Bozza and a Da approvare too.
+const viewable: Rule = (r) => r.status === "draft" || r.status === "in_review" || r.status === "approved";
 
 /**
  * The admin sees and does everything an owner does, plus `manage users`
@@ -75,7 +77,7 @@ const MATRIX: Readonly<Record<Action, Readonly<Partial<Record<Role, Rule>>>>> = 
   approve: { ...owners(true) },
   "update approved version": { ...owners(true) },
   discard: { ...owners(true) },
-  view: { ...owners(approved), account_sales_social: approved },
+  view: { ...owners(viewable), account_sales_social: approved },
   export: { ...owners(approved), account_sales_social: approved },
   // Story 5.9b: a client's pack (its approved intro, cases and closing), for owner/designer, admin and
   // account/sales/social (not system); what is exported is always approved.

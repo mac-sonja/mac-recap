@@ -3,7 +3,7 @@ import { ROLES, type Role } from "./actor";
 import { ACTIONS, CASE_STATUSES, can, type Action, type CaseStatus } from "./policy";
 
 // The AD-11 matrix restated independently of policy.ts. Each cell is either
-// "all" (every status, and no status), "approved", "deletable" (draft, in_review or approved) or absent (denied).
+// "all" (every status, and no status), "approved", "deletable" (draft, in_review or approved: also an owner's `view`, 2026-12-14) or absent (denied).
 // The admin has every owner cell plus `manage users` (owner, 2026-10-28).
 type Cell = "all" | "approved" | "deletable";
 const EXPECTED: Record<Action, Partial<Record<Role, Cell>>> = {
@@ -20,7 +20,7 @@ const EXPECTED: Record<Action, Partial<Record<Role, Cell>>> = {
   approve: { owner_designer: "all", admin: "all" },
   "update approved version": { owner_designer: "all", admin: "all" },
   discard: { owner_designer: "all", admin: "all" },
-  view: { owner_designer: "approved", admin: "approved", account_sales_social: "approved" },
+  view: { owner_designer: "deletable", admin: "deletable", account_sales_social: "approved" },
   export: { owner_designer: "approved", admin: "approved", account_sales_social: "approved" },
   "download client pack": { owner_designer: "approved", admin: "approved", account_sales_social: "approved" },
   "job work": { system: "all" },

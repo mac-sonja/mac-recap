@@ -88,7 +88,7 @@ describe("CaseStudiesPage", () => {
     expect(library).not.toContain("aria-current");
   });
 
-  it("lists every status for owner/designer and shows Updated in Europe/Rome", async () => {
+  it("lists every status for owner/designer, without the Aggiornata column (owner 2026-12-14)", async () => {
     // Same year as the case, so the date omits it.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-20T12:00:00+00:00"));
@@ -101,8 +101,8 @@ describe("CaseStudiesPage", () => {
     expect(html).toContain(dict.caseStudies.lead);
     expect(html).toContain(dict.caseStudies.table.caption);
     expect(html).toContain("Rebrand");
-    // 07:05 UTC is 09:05 in Rome (CEST).
-    expect(html).toContain("13 ott, 09:05</time>");
+    expect(html).not.toContain("13 ott, 09:05");
+    expect(html).not.toContain(dict.caseStudies.table.columns.updated);
     // The ID column shows the code and the Client column the client's name; the uuid is only a key.
     expect(html).toMatch(/<td class="[^"]*font-mono[^"]*">LUM-2026-01<\/td>/);
     expect(html).toMatch(/<td class="[^"]*">Lumen Srl<\/td>/);
