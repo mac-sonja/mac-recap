@@ -150,12 +150,12 @@ afterEach(() => {
 });
 
 describe("a collection's page (Story 5.10a)", () => {
-  it("shows its name, tags, the client's intro and closing around 2 cases, and a case with no approved revision", () => {
+  it("shows its name, the client's intro and closing around 2 cases, and a case with no approved revision", () => {
     renderView();
     expect(screen.getByRole("heading", { name: "Pitch moda" })).toBeTruthy();
-    const tags = screen.getByRole("list", { name: copy.tags.label });
-    expect(within(tags).getByText("Branding")).toBeTruthy();
-    expect(within(tags).getByText("Moda")).toBeTruthy();
+    // RECAP-97: the tags stay behind Modifica tag; no chips in the header, however many there are.
+    expect(screen.queryByRole("list", { name: copy.tags.label })).toBeNull();
+    expect(screen.getByRole("button", { name: copy.tags.edit })).toBeTruthy();
     const canvas = screen.getByRole("region", { name: dict.configurator.canvas.label });
     const headings = [...canvas.querySelectorAll("[data-canvas-group]")].map((el) => el.getAttribute("data-canvas-group"));
     // MAC's intro opens the file and its outro closes it, once.
@@ -404,7 +404,11 @@ describe("a collection's page (Story 5.10a)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Video & Motion" }));
     await user.click(within(dialog).getByRole("button", { name: copy.tags.save }));
     await waitFor(() => expect(actions.retag).toHaveBeenCalledWith({ collectionId: "c1", expectedVersion: 7, businessLines: ["branding", "video"], industries: ["moda"] }));
-    await waitFor(() => expect(within(screen.getByRole("list", { name: copy.tags.label })).getByText("Video & Motion")).toBeTruthy());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Reopened, the dialog shows the saved tags.
+    await user.click(screen.getByRole("button", { name: copy.tags.edit }));
+    const reopened = await screen.findByRole("dialog");
+    expect(within(reopened).getByRole("button", { name: "Video & Motion" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
 
