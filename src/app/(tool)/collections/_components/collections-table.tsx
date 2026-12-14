@@ -315,11 +315,11 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
                 <Link href={collectionHref(row.id)} tabIndex={-1} aria-hidden="true" className="block transition-opacity duration-150 hover:opacity-90">
                   {covers[row.id] ?? null}
                 </Link>
-                {/* The Editor's card: the tags over the cover, on hover (or while the card has focus), owner 2026-12-14. */}
-                {editorView && row.businessLines.length + row.industries.length > 0 && (
+                {/* The tags over the cover, always shown, for every role (owner 2026-12-14). */}
+                {row.businessLines.length + row.industries.length > 0 && (
                   <ul
                     data-cover-tags=""
-                    className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap gap-1 bg-gradient-to-t from-scrim/45 to-transparent p-3 pt-8 opacity-0 transition-opacity duration-150 group-focus-within/card:opacity-100 group-hover/card:opacity-100"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap gap-1 bg-gradient-to-t from-scrim/45 to-transparent p-3 pt-8"
                   >
                     {row.businessLines.map((line) => (
                       <li key={line} className={cn(TAG, "bg-surface-raised")}>
@@ -348,20 +348,6 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
                 <p className="truncate font-label text-[13px] text-foreground-muted">
                   {fill(copy.caseCount, { n: row.caseCount })} · {row.createdBy ?? copy.unknownCreator}
                 </p>
-                {!editorView && row.businessLines.length + row.industries.length > 0 && (
-                  <ul className="flex flex-wrap gap-1">
-                    {row.businessLines.map((line) => (
-                      <li key={line} className={TAG}>
-                        {it.businessLines[line]}
-                      </li>
-                    ))}
-                    {row.industries.map((key) => (
-                      <li key={key} className={cn(TAG, "bg-surface-selected")}>
-                        {sectorLabel(key)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
                 <div className="mt-auto flex justify-end pt-1">{actionsOf(row)}</div>
               </div>
             </li>

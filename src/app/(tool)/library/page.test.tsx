@@ -348,6 +348,8 @@ describe("LibraryPage", () => {
     expect(facets).toContain('aria-label="Togli Lumen Srl"');
     expect(facets).toContain('aria-label="Togli 2025"');
     expect(facets).toContain("Azzera tutto");
+    // An owner's cards carry their tags over the cover too.
+    expect(facets).toContain("data-cover-tags");
     expect(cardIds(await render({ q: "sito", cliente: ["LUM", "ACM"], anno: "2025" }))).toEqual([idOf(1)]);
   });
 
@@ -366,6 +368,8 @@ describe("LibraryPage", () => {
     expect(html).toMatch(/<button type="button" aria-pressed="false"[^>]*>Video &amp; Motion<\/button>/);
     // No case is Web design: not offered.
     expect(html).not.toContain(">Web design<");
+    // Each card shows its tags over the cover, always.
+    expect(html.match(/data-cover-tags=""/g)).toHaveLength(2);
     const picked = await render({ servizio: "video" });
     expect(cardIds(picked)).toEqual([idOf(2)]);
     expect(picked).toMatch(/<button type="button" aria-pressed="true"[^>]*>.*?Video &amp; Motion<\/button>/);

@@ -81,9 +81,10 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
   const approved = sortByApproval(listed.value.filter((c) => c.status === "approved"));
   // The Editor's Galleria (owner 2026-12-14): the raccolte's tags as filters, a case by its client's industry.
   const editor = !can(actor, "list cases", {});
-  const tagData = editor ? await editorTagFilter(approved) : null;
+  // Every role's cards show their tags over the cover; only the Editor filters by them.
+  const tagData = await editorTagFilter(approved);
   const cases = approved.map((c) => {
-    const industry = tagData?.industryOf[c.id] ?? null;
+    const industry = tagData.industryOf[c.id] ?? null;
     return { ...toLibraryCase(c), industries: industry === null ? [] : [industry] };
   });
 
@@ -97,7 +98,15 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
 
   const logoOf = clientLogos();
   const cards: LibraryCardProps[] = await Promise.all(
-    shown.items.map(async (c) => ({ id: c.id, name: c.name, clientName: c.client.name, year: c.year, cover: await coverOf(c, logoOf) })),
+    shown.items.map(async (c) => {
+      const industry = tagData.industryOf[c.id] ?? null;
+      // Every card carries its tags over the cover (owner 2026-12-14).
+      const tags = [
+        ...c.businessLines.map((line) => ({ label: it.businessLines[line], industry: false })),
+        ...(industry === null ? [] : [{ label: tagData.sectorLabels[industry] ?? industry, industry: true }]),
+      ];
+      return { id: c.id, name: c.name, clientName: c.client.name, year: c.year, cover: await coverOf(c, logoOf), tags };
+    }),
   );
 
   // Owner 2026-12-14: the Tabella / Galleria switch for every role (the Editor's Galleria is only reached here).
@@ -127,7 +136,7 @@ export default async function LibraryPage({ searchParams }: { searchParams?: Pro
           <LibraryFilters
             state={{ ...state, page: shown.page }}
             options={options}
-            {...(tagData === null
+            {...(!editor
               ? {}
               : {
                   tags: {

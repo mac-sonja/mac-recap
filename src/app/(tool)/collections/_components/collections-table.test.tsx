@@ -272,7 +272,7 @@ describe("the Raccolte list (Story 5.10a)", () => {
 });
 
 describe("the Editor's Raccolte (owner 2026-12-14)", () => {
-  it("puts the search first, filters by the tags in use, and shows the tags over the cover only in the Galleria", async () => {
+  it("puts the search first, filters by the tags in use, and shows the tags over the cover in the Galleria", async () => {
     const user = userEvent.setup();
     render(<CollectionsTable rows={ROWS} options={OPTIONS} candidates={[]} view="gallery" covers={{}} editorView />);
     const toolbar = screen.getByRole("searchbox").closest("div.flex-wrap")!.parentElement!;
@@ -287,9 +287,9 @@ describe("the Editor's Raccolte (owner 2026-12-14)", () => {
     expect(within(industries).getAllByRole("button")).toHaveLength(1);
   });
 
-  it("keeps everyone else's toolbar and gives them no tag filters", () => {
+  it("gives everyone else no tag filters, but the tags over every cover", () => {
     render(<CollectionsTable rows={ROWS} options={OPTIONS} candidates={[]} view="gallery" covers={{}} />);
     expect(document.querySelector("[data-tag-facets]")).toBeNull();
-    expect(document.querySelector("[data-cover-tags]")).toBeNull();
+    expect(document.querySelectorAll("[data-cover-tags]")).toHaveLength(2);
   });
 });

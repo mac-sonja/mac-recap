@@ -22,6 +22,8 @@ export interface LibraryCover {
 }
 
 export interface LibraryCardProps {
+  /** The Editor's Galleria (owner 2026-12-14): its tags over the cover (services, then the client's sector). */
+  tags?: readonly { label: string; industry: boolean }[];
   id: string;
   name: string;
   clientName: string;
@@ -62,7 +64,7 @@ export function CoverArt({ cover }: { cover: LibraryCover | null }) {
  * scaled to the card's width like the configurator's Pagine thumbnails. In the selection mode
  * (Story 5.10a) a checkbox sits over the cover's corner, outside the link.
  */
-export function LibraryCard({ id, name, clientName, year, cover }: LibraryCardProps) {
+export function LibraryCard({ id, name, clientName, year, cover, tags = [] }: LibraryCardProps) {
   return (
     <li className="relative min-w-0">
       <CardCheckbox id={id} name={name} />
@@ -71,7 +73,24 @@ export function LibraryCard({ id, name, clientName, year, cover }: LibraryCardPr
         data-case-id={id}
         className={cn(CARD, PRESSABLE, "group flex h-full flex-col overflow-hidden hover:bg-surface-hover")}
       >
-        <CoverArt cover={cover} />
+        <span className="relative block">
+          <CoverArt cover={cover} />
+          {tags.length > 0 && (
+            <span data-cover-tags="" className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap gap-1 bg-gradient-to-t from-scrim/45 to-transparent p-3 pt-8">
+              {tags.map((tag) => (
+                <span
+                  key={`${tag.industry ? "i" : "b"}:${tag.label}`}
+                  className={cn(
+                    "inline-flex items-center rounded-full px-2 py-0.5 font-label text-xs text-foreground",
+                    tag.industry ? "bg-surface-selected" : "bg-surface-raised",
+                  )}
+                >
+                  {tag.label}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
         <span className="flex min-w-0 flex-col gap-1 border-t border-border px-4 py-3.5">
           <span className="truncate font-body text-[15px] font-medium text-foreground-strong">{name}</span>
           <span className="truncate font-label text-[13px] text-foreground-muted">
