@@ -43,7 +43,7 @@ export interface LibraryCardProps {
  */
 export function CoverArt({ cover }: { cover: LibraryCover | null }) {
   return (
-    <span aria-hidden="true" inert className="pointer-events-none relative block aspect-video w-full overflow-hidden bg-surface-control">
+    <span aria-hidden="true" inert className="pointer-events-none relative isolate block aspect-video w-full overflow-hidden bg-surface-control">
       {cover === null ? (
         <span data-cover-placeholder="" className="absolute inset-0 flex items-center justify-center text-foreground-muted">
           <ImageIcon className="size-6" strokeWidth={1.5} />
