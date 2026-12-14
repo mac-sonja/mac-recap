@@ -736,6 +736,8 @@ export const it = {
     collectionAction: "Esporta",
     /** Read by screen readers on a collection's button; `{name}` is the collection's name. */
     collectionLabel: "Esporta la raccolta {name}",
+    /** **Scarica** on a Raccolte row and a collection's detail page (owner 2026-12-14), as on a case. */
+    collectionDownloadLabel: "Scarica la raccolta {name}",
     collectionTitle: "Esporta {name}",
     /** `{n}` available cases of the collection. */
     collectionDescription: "{n} case approvate in un solo file.",
@@ -992,6 +994,19 @@ export const it = {
     clearSearch: "Azzera ricerca",
     /** A row's name link, read by screen readers; `{name}` is the collection. */
     openLabel: "Apri {name}",
+    /** A row's and the detail page's **Modifica** (owner 2026-12-14): it opens the collection's editor. */
+    edit: "Modifica",
+    editLabel: "Modifica {name}",
+    /** A collection's detail page (owner 2026-12-14), read-only, as a case's. */
+    detail: {
+      back: "Torna alle raccolte",
+      /** The cases in it, each a link to its own page. */
+      casesHeading: "Case history nella raccolta",
+      /** A case with no approved revision any more. */
+      unavailable: "Non disponibile",
+      /** The preview with no page in the format shown (a summary post not ready yet). */
+      noPages: "Nessuna pagina in questo formato per ora.",
+    },
     rename: {
       button: "Rinomina",
       label: "Rinomina {name}",

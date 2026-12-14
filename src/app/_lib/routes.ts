@@ -64,5 +64,8 @@ export const caseStudiesHref = (status: CaseStatus) => `/case-studies?stato=${en
 /** The Raccolte list (Story 5.10a): every role. */
 export const collectionsHref = () => "/collections";
 
-/** One collection (Story 5.10a), in the configurator's file view: every role. */
+/** One collection's read-only detail page (owner 2026-12-14), as a case's: every role. */
 export const collectionHref = (id: string) => `/collections/${encodeURIComponent(id)}`;
+
+/** One collection (Story 5.10a) in the configurator's file view, to edit it (**Modifica**): every role. */
+export const collectionEditHref = (id: string) => `${collectionHref(id)}/configurator`;

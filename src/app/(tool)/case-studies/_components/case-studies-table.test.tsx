@@ -10,7 +10,8 @@ const push = vi.fn();
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
 const duplicate = vi.fn();
-vi.mock("@/app/(tool)/case-studies/actions", () => ({ deleteCaseStudy: vi.fn(), duplicateCaseStudy: (input: unknown) => duplicate(input), moveCaseToDraft: vi.fn() }));
+const deleteCase = vi.fn();
+vi.mock("@/app/(tool)/case-studies/actions", () => ({ deleteCaseStudy: (input: unknown) => deleteCase(input), duplicateCaseStudy: (input: unknown) => duplicate(input), moveCaseToDraft: vi.fn() }));
 const requestCaseExport = vi.fn();
 vi.mock("@/app/(tool)/case-studies/export-actions", () => ({
   prepareCaseExport: (input: unknown) => requestCaseExport(input),
@@ -111,6 +112,7 @@ async function pick(user: ReturnType<typeof userEvent.setup>, name: string, item
 }
 const RENAME = dict.caseStudies.rename.button;
 const DUPLICATE = dict.caseStudies.duplicate.confirm;
+const DELETE = dict.caseStudies.delete.approvedButton;
 
 /** Sets the search text under fake timers; the debounce has not elapsed yet. */
 function setSearch(text: string) {
@@ -422,29 +424,47 @@ describe("CaseStudiesTable", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("lays out an approved row: Scarica next to Modifica, then the ⋯ menu with Rinomina and Duplica (owner 2026-12-14)", async () => {
+  it("lays out an approved row: Modifica, then the ⋯ menu with Rinomina, Duplica and Elimina; no Scarica (owner 2026-12-14)", async () => {
     const user = userEvent.setup();
-    render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    expect(rowButtons("Zeta")).toEqual([fill(dict.download.caseLabel, { name: "Zeta" }), fill(dict.caseStudies.table.editLabel, { name: "Zeta" }), menuLabel("Zeta")]);
-    expect(await menuOf(user, "Zeta")).toEqual([RENAME, DUPLICATE]);
+    render(<CaseStudiesTable rows={rows} canCreate canEdit canDelete />);
+    expect(rowButtons("Zeta")).toEqual([fill(dict.caseStudies.table.editLabel, { name: "Zeta" }), menuLabel("Zeta")]);
+    expect(screen.queryAllByRole("button", { name: /^Scarica / })).toEqual([]);
+    expect(await menuOf(user, "Zeta")).toEqual([RENAME, DUPLICATE, DELETE]);
   });
 
-  it("offers per status only what can work: Rinomina and Duplica on a Bozza and a Da approvare; In elaborazione no menu", async () => {
+  it("offers per status only what can work: Rinomina, Duplica and Elimina on a Bozza and a Da approvare; In elaborazione no menu", async () => {
     const user = userEvent.setup();
     const generating: CaseStudyRow = { ...rows[2], id: "dddddddd-0000-4000-8000-000000000004", name: "Gamma", status: "generating" };
-    render(<CaseStudiesTable rows={[...rows, generating]} canCreate canEdit />);
+    render(<CaseStudiesTable rows={[...rows, generating]} canCreate canEdit canDelete />);
     expect(rowButtons("Alfa")).toEqual([fill(dict.caseStudies.table.editLabel, { name: "Alfa" }), menuLabel("Alfa")]);
-    expect(await menuOf(user, "Alfa")).toEqual([RENAME, DUPLICATE]);
+    expect(await menuOf(user, "Alfa")).toEqual([RENAME, DUPLICATE, DELETE]);
     await user.keyboard("{Escape}");
-    expect(await menuOf(user, "Émile")).toEqual([RENAME, DUPLICATE]);
+    expect(await menuOf(user, "Émile")).toEqual([RENAME, DUPLICATE, DELETE]);
     await user.keyboard("{Escape}");
     expect(rowButtons("Gamma")).toEqual([]);
   });
 
-  it("offers only Scarica without create case or edit, and no menu", () => {
+  it("offers no button without create case, edit or delete case, and no menu", () => {
     render(<CaseStudiesTable rows={rows} canCreate={false} />);
-    expect(rowButtons("Zeta")).toEqual([fill(dict.download.caseLabel, { name: "Zeta" })]);
+    expect(rowButtons("Zeta")).toEqual([]);
     expect(rowButtons("Alfa")).toEqual([]);
+  });
+
+  it("deletes from the menu's Elimina only after typing “elimina” in the popup, without opening the row; then reloads", async () => {
+    deleteCase.mockResolvedValue({ ok: true, value: undefined });
+    const user = userEvent.setup();
+    render(<CaseStudiesTable rows={rows} canCreate canDelete />);
+    await pick(user, "Zeta", DELETE);
+    expect(push).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: fill(dict.caseStudies.delete.title, { name: "Zeta" }) });
+    const confirm = within(dialog).getByRole("button", { name: dict.caseStudies.delete.confirm });
+    await user.click(confirm);
+    expect(deleteCase).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText(dict.caseStudies.delete.confirmLabel), "elimina");
+    await user.click(confirm);
+    expect(deleteCase).toHaveBeenCalledExactlyOnceWith({ caseId: "aaaaaaaa-0000-4000-8000-000000000001", status: "approved" });
+    expect(refresh).toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("duplicates from the menu's Duplica in a popup, without opening the row; then reloads and says so", async () => {
@@ -495,58 +515,7 @@ describe("CaseStudiesTable", () => {
     expect(screen.queryByRole("link", { name: /in un’altra scheda/ })).toBeNull();
   });
 
-  it("offers Scarica on approved rows only; the picker lists Presentazione (ticked), then Carosello 1080×1080, with Video under In arrivo", async () => {
-    const user = userEvent.setup();
-    render(<CaseStudiesTable rows={rows} canCreate />);
-    const buttons = screen.getAllByRole("button", { name: /^Scarica / });
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([fill(dict.download.caseLabel, { name: "Zeta" })]);
-    await user.click(buttons[0]!);
-    const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
-    const boxes = within(dialog).getAllByRole("checkbox", { hidden: true }) as HTMLInputElement[];
-    const enabled = boxes.filter((r) => !r.disabled);
-    expect(enabled.map((r) => r.closest("label")?.querySelector("span > span")?.textContent)).toEqual([
-      dict.download.format.presentazione_16_9.name,
-      dict.download.format.carosello_1_1.name,
-    ]);
-    expect(dict.download.format.carosello_1_1.name).toBe("Carosello 1080×1080");
-    expect(enabled.map((r) => r.checked)).toEqual([true, false]);
-    const upcoming = boxes.filter((r) => r.disabled).map((r) => r.parentElement?.textContent ?? "");
-    expect(upcoming.some((text) => text.includes(dict.download.upcoming.video) && text.includes(dict.download.soon))).toBe(true);
-    expect(dialog.textContent).not.toContain("Post 1080×1080");
-  });
-
-  it("exports the row's case from its Scarica (Story 5.3)", async () => {
-    requestCaseExport.mockResolvedValue({ ok: false, status: 400, error: { code: "FORMAT_NOT_IN_REVISION", message: "x" } });
-    const user = userEvent.setup();
-    render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(screen.getByRole("button", { name: fill(dict.download.caseLabel, { name: "Zeta" }) }));
-    const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
-    await user.click(within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.presentazione_16_9.name), hidden: true }));
-    await user.click(within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.carosello_1_1.name), hidden: true }));
-    await user.click(within(dialog).getByRole("button", { name: dict.download.action, hidden: true }));
-    expect(requestCaseExport).toHaveBeenCalledExactlyOnceWith({ caseId: "aaaaaaaa-0000-4000-8000-000000000001", formats: ["carosello_1_1"] });
-    expect(within(dialog).getByRole("alert", { hidden: true }).textContent).toBe(dict.download.formatMissing);
-  });
-
-  it("asks for both formats as one ZIP when both are ticked; with none ticked Scarica is inactive (Story 5.4)", async () => {
-    requestCaseExport.mockResolvedValue({ ok: false, status: 409, error: { code: "NOT_APPROVED", message: "x" } });
-    const user = userEvent.setup();
-    render(<CaseStudiesTable rows={rows} canCreate />);
-    await user.click(screen.getByRole("button", { name: fill(dict.download.caseLabel, { name: "Zeta" }) }));
-    const dialog = screen.getByRole("dialog", { hidden: true, name: fill(dict.download.caseTitle, { name: "Zeta" }) });
-    const presentazione = within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.presentazione_16_9.name), hidden: true });
-    const scarica = within(dialog).getByRole("button", { name: dict.download.action, hidden: true });
-    await user.click(presentazione);
-    expect(scarica.getAttribute("aria-disabled")).toBe("true");
-    await user.click(scarica);
-    expect(requestCaseExport).not.toHaveBeenCalled();
-    await user.click(presentazione);
-    await user.click(within(dialog).getByRole("checkbox", { name: new RegExp(dict.download.format.carosello_1_1.name), hidden: true }));
-    await user.click(scarica);
-    expect(requestCaseExport).toHaveBeenCalledExactlyOnceWith({ caseId: "aaaaaaaa-0000-4000-8000-000000000001", formats: ["presentazione_16_9", "carosello_1_1"] });
-  });
-
-  it("offers no Elimina in the list: a draft is deleted from inside it (owner, 2026-10-22)", () => {
+  it("offers no Elimina without delete case", () => {
     render(<CaseStudiesTable rows={rows} canCreate />);
     const deleteName = new RegExp(`^${escape(fill(dict.caseStudies.delete.button, { name: "" }))}`);
     expect(screen.queryAllByRole("button", { name: deleteName })).toEqual([]);

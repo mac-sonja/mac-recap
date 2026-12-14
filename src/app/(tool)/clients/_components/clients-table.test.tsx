@@ -235,7 +235,7 @@ describe("picking clients for a collection (owner 2026-12-01)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Moda" }));
     await user.click(within(dialog).getByRole("button", { name: dict.collections.create.next }));
     await user.click(within(dialog).getByRole("button", { name: dict.collections.create.save }));
-    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c9"));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/collections/c9/configurator"));
     expect(createCollection).toHaveBeenCalledWith(expect.objectContaining({ caseIds: ["l2", "l1", "a1"] }));
   });
 

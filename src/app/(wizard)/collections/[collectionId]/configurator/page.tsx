@@ -15,9 +15,9 @@ import {
   setCollectionPageHidden,
   setCollectionPageOrder,
   setCollectionText,
-} from "./actions";
-import { candidatesOf, collectionGroupsOf, exportCountsOf, viewEditsOf, viewPostOf } from "./collection-data";
-import { CollectionView, type CollectionActions } from "./_components/collection-view";
+} from "../actions";
+import { candidatesOf, collectionGroupsOf, exportCountsOf, viewEditsOf, viewPostOf } from "../collection-data";
+import { CollectionView, type CollectionActions } from "../_components/collection-view";
 
 /** AI writing runs in the background of this page's requests and actions (AD-10 amended): up to 300 s. */
 export const maxDuration = 300;

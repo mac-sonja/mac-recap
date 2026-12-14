@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
-import { collectionHref } from "@/app/_lib/routes";
+import { collectionEditHref } from "@/app/_lib/routes";
 import { createCollection } from "@/app/(tool)/collections/actions";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
@@ -105,7 +105,7 @@ export function CreateCollectionDialog({ open, onClose, source, options }: Creat
       const result = await createCollection({ name, ...tags, caseIds: ticked });
       if (result.ok) {
         // Stays pending while the browser opens the collection.
-        router.push(collectionHref(result.value.collectionId));
+        router.push(collectionEditHref(result.value.collectionId));
         return;
       }
       const fields = refusedFields(result.error.fields);

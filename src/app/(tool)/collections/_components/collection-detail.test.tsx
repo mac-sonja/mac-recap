@@ -1,0 +1,99 @@
+// @vitest-environment happy-dom
+// A collection's detail page (owner 2026-12-14): what a Raccolte row's name opens, read-only.
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Page } from "@/modules/generation";
+import { CASE_TEMPLATE, FORMAT_IDS, starterPages, TEMPLATE_TEXT_KEYS, type BoundValues, type FormatId } from "@/modules/rendering";
+import { fill, it as dict } from "@/shared/i18n/it";
+import { NO_EDITS, NO_POST, type CollectionGroup, type PartPages } from "@/app/(wizard)/collections/[collectionId]/_components/collection-file";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("@/app/(wizard)/collections/[collectionId]/actions", () => ({ prepareCollectionExport: vi.fn() }));
+vi.mock("@/app/_lib/browser-export/browser-download", () => ({ startBrowserFile: () => "browser-1", pollBrowserFile: () => ({ kind: "pending" }) }));
+
+const { CollectionDetail } = await import("./collection-detail");
+
+const VALUES: BoundValues = {
+  client: { name: "Lumen Srl", sector: "Moda", description: "Lampade.", logoUrl: null, results: [], testimonial: null },
+  case: { name: "", title: "", year: 2026, services: [], results: [], testimonial: null },
+};
+let n = 0;
+const newId = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+const casePart = (tag: string): PartPages => ({
+  template: CASE_TEMPLATE,
+  formats: Object.fromEntries(
+    FORMAT_IDS.map((id) => [
+      id,
+      starterPages(CASE_TEMPLATE, "case_history", id, {
+        newId,
+        texts: Object.fromEntries(TEMPLATE_TEXT_KEYS.map((k) => [k, `${tag} ${k}`])),
+        images: [],
+        resultRows: 1,
+        hasTestimonial: false,
+      }),
+    ]),
+  ) as Record<FormatId, Page[]>,
+  values: VALUES,
+});
+
+const GROUPS: CollectionGroup[] = [
+  { clientId: "client-a", clientName: "Alfa", intro: null, cases: [{ caseId: "a1", name: "Caso A1", code: "ALF-2026-01", part: casePart("A1") }] },
+  { clientId: "client-b", clientName: "Beta", intro: null, cases: [{ caseId: "b1", name: "Caso B1", code: "BET-2026-01", part: null }] },
+];
+
+afterEach(cleanup);
+
+function detail() {
+  return (
+    <CollectionDetail
+      id="c1"
+      name="Pitch moda"
+      tags={["Branding", "Moda"]}
+      groups={GROUPS}
+      edits={NO_EDITS}
+      assets={{}}
+      post={NO_POST}
+      exportCounts={{ available: 1, unavailable: 1 }}
+      editHref="/collections/c1/configurator"
+      caseHrefs={{ a1: "/case-studies/a1", b1: "/case-studies/b1" }}
+    />
+  );
+}
+
+describe("a collection's detail page (owner 2026-12-14)", () => {
+  it("shows the name and tags, with Scarica then Modifica to the editor, and goes back to Raccolte", () => {
+    render(detail());
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Pitch moda");
+    expect(screen.getByText(`${fill(dict.collections.caseCount, { n: 2 })} · Branding · Moda`)).toBeTruthy();
+    const download = screen.getByRole("button", { name: fill(dict.download.collectionDownloadLabel, { name: "Pitch moda" }) });
+    const edit = screen.getByRole("link", { name: dict.collections.edit });
+    expect(edit.getAttribute("href")).toBe("/collections/c1/configurator");
+    expect(download.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("link", { name: dict.collections.detail.back }).getAttribute("href")).toBe("/collections");
+  });
+
+  it("previews the collection's pages, MAC's intro first in Presentazione, and pages with →", async () => {
+    const user = userEvent.setup();
+    const { container } = render(detail());
+    const first = container.querySelector("[data-slide]")?.getAttribute("data-slide");
+    expect(first).toBeTruthy();
+    await user.keyboard("{ArrowRight}");
+    expect(container.querySelector("[data-slide]")?.getAttribute("data-slide")).not.toBe(first);
+  });
+
+  it("lists its cases, each linked to its own page; one with no approved revision is Non disponibile, with no link", () => {
+    render(detail());
+    const list = screen.getByRole("region", { name: dict.collections.detail.casesHeading });
+    expect(within(list).getByRole("link", { name: "Caso A1" }).getAttribute("href")).toBe("/case-studies/a1");
+    expect(within(list).queryByRole("link", { name: "Caso B1" })).toBeNull();
+    expect(within(list).getByText(dict.collections.detail.unavailable)).toBeTruthy();
+  });
+});

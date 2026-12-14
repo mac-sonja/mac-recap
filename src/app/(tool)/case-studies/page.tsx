@@ -91,6 +91,8 @@ export default async function CaseStudiesPage({
         canCreate={can(actor, "create case")}
         canEdit={can(actor, "edit")}
         canChangeStatus={can(actor, "approve")}
+        // Owner 2026-12-14: Elimina in a row's "⋯" menu; each status is authorized again on delete.
+        canDelete={can(actor, "delete case", { status: "draft" })}
         showCreate={can(actor, "create case")}
         initialQuery={initialQuery}
         initialStatus={initialStatus}
