@@ -201,6 +201,13 @@ describe("Sidebar for the editor (owner 2026-12-14)", () => {
     expect(render({ showNewCaseStudy: true, showCaseStudies: true, showCollections: true })).not.toContain("nuova=1");
   });
 
+  it("draws Nuova case history like + Nuova raccolta: grey, not lime (owner 2026-12-14)", () => {
+    const html = render({ showNewCaseStudy: true, showCaseStudies: true });
+    const button = html.match(/<a [^>]*href="\/case-studies\/new"[^>]*>/)?.[0] ?? "";
+    expect(button).toContain("bg-surface-hover");
+    expect(button).not.toContain("bg-primary");
+  });
+
   it("keeps Raccolte after Clienti for the owner", () => {
     const html = render({ showNewCaseStudy: true, showCaseStudies: true, showClients: true, showCollections: true });
     expect(html.indexOf('href="/collections"')).toBeGreaterThan(html.indexOf('href="/clients"'));
