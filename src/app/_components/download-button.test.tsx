@@ -7,7 +7,7 @@ import { DOWNLOAD_GIVE_UP_MS, DOWNLOAD_POLL_MS, DownloadButton, type DownloadPol
 
 const LABEL = fill(dict.download.caseLabel, { name: "Rebrand Lumen" });
 const TITLE = fill(dict.download.caseTitle, { name: "Rebrand Lumen" });
-const FILE = { url: "https://storage.test/signed?download=x", fileName: "LUM-2026-01 Rebrand Lumen – Presentazione.pdf" };
+const FILE = { url: "https://storage.test/signed?download=x", fileName: "Presentazione – LUM-2026-01 Rebrand Lumen.pdf" };
 
 const FAILED = fill(dict.download.failedCase, { name: "Rebrand Lumen" });
 

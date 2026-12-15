@@ -164,7 +164,7 @@ describe.skipIf(!hasChromium)("export with real Chromium (Story 5.3)", () => {
     const entries = readStoredZip(files.get(rows[2].path) ?? new Uint8Array());
     const width = Math.max(2, String(slides).length);
     expect(entries.map((e) => e.name)).toEqual([
-      "LUM-2026-01 Rebrand Lumen – Presentazione.pdf",
+      "Presentazione – LUM-2026-01 Rebrand Lumen.pdf",
       ...Array.from({ length: slides }, (_, i) => `Carosello/${String(i + 1).padStart(width, "0")}.png`),
     ]);
     expect(Buffer.from(entries[0].bytes).toString("latin1").startsWith("%PDF-")).toBe(true);
