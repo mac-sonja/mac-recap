@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, ChevronDown, Download, Link2, Loader2, Share2 } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Check, Link2, Loader2, Share2 } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DANGER_ACTION, PRESSABLE, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
 import { DownloadButton } from "@/app/_components/download-button";
@@ -20,7 +20,7 @@ const COPIED_MS = 2000;
 export interface CaseShareButtonProps {
   /** The case to export; null without the `export` permission (the picker shows, its Esporta stays inactive). */
   caseId: string | null;
-  /** The case to share; null without the `create link` permission (no **Copia link** in the menu). */
+  /** The case to share; null without the `create link` permission (no **Condividi link** tab). */
   shareCaseId: string | null;
   name: string;
   /** The format in view, ticked when the export picker opens. */
@@ -29,126 +29,49 @@ export interface CaseShareButtonProps {
   size?: "row" | "action";
 }
 
-const ITEM = "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-label text-[13px] text-foreground hover:bg-surface-hover focus-visible:bg-surface-hover";
-
 /**
- * **Condividi** in the configurator of an Approvato case (owner 2026-12-15), where **Esporta** was:
- * a menu with **Scarica**, which opens the export picker as before, and **Copia link**, which
- * opens the link popup (`ShareLinkDialog`). While a file is made the button says so, as the
- * export pill did.
+ * **Condividi** on an Approvato case (owner 2026-12-15), in the configurator and on the case page:
+ * one popup with two tabs, **Scarica** (the export picker, as before) and **Condividi link** (the
+ * link panel), like a row's "⋯" → Condividi. No menu in between. Without `create link` only the
+ * picker shows. While a file is made the button says so, as the export pill did.
  */
 export function CaseShareButton({ caseId, shareCaseId, name, currentFormat, size = "row" }: CaseShareButtonProps) {
   const handlers = useMemo(() => (caseId === null ? {} : caseDownload(caseId)), [caseId]);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [linkOpen, setLinkOpen] = useState(false);
-  const menuId = useId();
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const away = (event: PointerEvent) => {
-      if (!menu.current?.contains(event.target as Node) && !button.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [menuOpen]);
-
-  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Tab") {
-      setMenuOpen(false);
-      return;
-    }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      setMenuOpen(false);
-      button.current?.focus();
-      return;
-    }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    const entries = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const index = entries.indexOf(document.activeElement as HTMLElement);
-    entries[(index + (event.key === "ArrowDown" ? 1 : -1) + entries.length) % entries.length]?.focus();
-  };
-
-  const choose = (run: () => void) => {
-    setMenuOpen(false);
-    button.current?.focus();
-    run();
-  };
-
   return (
-    <>
-      <DownloadButton
-        actionLabel={it.download.collectionAction}
-        label={fill(it.download.caseExportLabel, { name })}
-        title={fill(it.download.caseExportTitle, { name })}
-        description={it.download.caseDescription}
-        failedMessage={fill(it.download.failedCase, { name })}
-        {...(currentFormat === undefined ? {} : { currentFormat })}
-        {...handlers}
-        renderTrigger={({ open, busy }) => (
-          <div className="relative">
-            <button
-              ref={button}
-              type="button"
-              aria-label={fill(it.share.label, { name })}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              aria-controls={menuOpen ? menuId : undefined}
-              aria-busy={busy ? "true" : undefined}
-              onClick={() => setMenuOpen((was) => !was)}
-              className={cn(ROW_PILL, PRESSABLE, size === "action" && "h-9 px-4 text-sm", "aria-busy:text-foreground-muted aria-expanded:bg-surface-selected")}
-            >
-              {busy ? (
-                <>
-                  <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
-                  {it.download.working}
-                </>
-              ) : (
-                <>
-                  <Share2 aria-hidden="true" className="size-3.5" />
-                  {it.share.action}
-                  <ChevronDown aria-hidden="true" className="-mr-1 size-3.5 text-foreground-muted" />
-                </>
-              )}
-            </button>
-            {menuOpen && (
-              <div
-                ref={menu}
-                id={menuId}
-                role="menu"
-                aria-label={fill(it.share.label, { name })}
-                onKeyDown={onKey}
-                className="absolute top-full right-0 z-50 mt-1 flex w-44 origin-top-right flex-col rounded-lg bg-surface-raised p-1 shadow-popover motion-safe:animate-dialog-in"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  tabIndex={-1}
-                  aria-disabled={busy ? "true" : undefined}
-                  onClick={() => !busy && choose(open)}
-                  className={cn(ITEM, "aria-disabled:text-foreground-muted")}
-                >
-                  <Download aria-hidden="true" className="size-3.5 text-foreground-muted" />
-                  {it.share.download}
-                </button>
-                {shareCaseId !== null && (
-                  <button type="button" role="menuitem" tabIndex={-1} onClick={() => choose(() => setLinkOpen(true))} className={ITEM}>
-                    <Link2 aria-hidden="true" className="size-3.5 text-foreground-muted" />
-                    {it.share.copyLink}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      />
-      {shareCaseId !== null && <ShareLinkDialog open={linkOpen} onClose={() => setLinkOpen(false)} caseId={shareCaseId} name={name} />}
-    </>
+    <DownloadButton
+      actionLabel={it.download.collectionAction}
+      label={fill(it.share.label, { name })}
+      title={shareCaseId === null ? fill(it.download.caseExportTitle, { name }) : fill(it.share.label, { name })}
+      description={it.download.caseDescription}
+      failedMessage={fill(it.download.failedCase, { name })}
+      {...(currentFormat === undefined ? {} : { currentFormat })}
+      {...handlers}
+      {...(shareCaseId === null
+        ? {}
+        : { linkTab: { label: it.share.linkTab, description: it.share.description, content: <ShareLinkPanel caseId={shareCaseId} /> } })}
+      renderTrigger={({ open, busy }) => (
+        <button
+          type="button"
+          aria-label={fill(it.share.label, { name })}
+          aria-haspopup="dialog"
+          aria-busy={busy ? "true" : undefined}
+          onClick={open}
+          className={cn(ROW_PILL, PRESSABLE, size === "action" && "h-9 px-4 text-sm", "aria-busy:text-foreground-muted")}
+        >
+          {busy ? (
+            <>
+              <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+              {it.download.working}
+            </>
+          ) : (
+            <>
+              <Share2 aria-hidden="true" className="size-3.5" />
+              {it.share.action}
+            </>
+          )}
+        </button>
+      )}
+    />
   );
 }
 
