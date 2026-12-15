@@ -1,4 +1,4 @@
-import type { Page } from "@/modules/generation";
+import type { DocumentElement, Page, TextElement } from "@/modules/generation";
 import type { FormatId } from "@/modules/rendering/domain/formats";
 import type { BoundValues } from "@/modules/rendering/templates/types";
 
@@ -116,6 +116,24 @@ export function caseBrandIntro(title: string): Page {
       elements: block.elements.map((el) => (el.elementId === BRAND_TITLE_ELEMENT_ID && el.type === "text" ? { ...el, text } : el)),
     })),
   };
+}
+
+/** Every text of `elements`, in order, the items of Testi groups and rows included. */
+const textsOf = (elements: readonly DocumentElement[]): TextElement[] =>
+  elements.flatMap((el) => (el.type === "text" ? [el] : el.type === "text_group" || el.type === "row" ? textsOf(el.items) : []));
+
+/**
+ * The title on a case's own intro page (owner 2026-12-15), what MAC's intro of its file carries:
+ * the intro's text bound to the case history's title (`caseTitle`, Titolo della case history), or,
+ * when the intro holds no such binding, its first large (`xl`) free text. `caseTitle` when the
+ * case has no intro page or no title on it.
+ */
+export function caseIntroTitle(pages: readonly Page[], caseTitle: string): string {
+  const intro = pages.find((p) => p.role === "intro");
+  if (intro === undefined) return caseTitle;
+  const texts = intro.blocks.flatMap((b) => textsOf(b.elements));
+  if (texts.some((t) => t.binding?.record === "case" && t.binding.field === "title")) return caseTitle;
+  return texts.find((t) => t.style === "xl" && t.text !== undefined && t.text.trim() !== "")?.text ?? caseTitle;
 }
 
 /** MAC's pages around a single case's file: the intro titled after the case (`caseBrandIntro`), then the outro. */
