@@ -147,7 +147,7 @@ afterEach(() => {
 });
 
 describe("CaseViewer", () => {
-  it("shows Copia link in the toolbar only when it is given one (owner 2026-12-15)", () => {
+  it("shows Copia link in the toolbar only when it is given one (owner 2026-12-15: the case page gives it in Presentazione)", () => {
     const onCopyLink = vi.fn();
     render(<Harness onCopyLink={onCopyLink} />);
     fireEvent.click(button(dict.share.copyLink));

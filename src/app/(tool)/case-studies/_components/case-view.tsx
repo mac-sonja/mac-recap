@@ -12,7 +12,7 @@ import { FORMAT_IDS, withBrandPages, type BoundValues, type FormatId, type Rende
 import { fill, it } from "@/shared/i18n/it";
 import { ActivityCard, type ActivityCardLine } from "../../_components/activity-card";
 import { caseDownload } from "./case-download";
-import { ShareLinkDialog } from "./case-share-button";
+import { CaseShareButton, ShareLinkDialog } from "./case-share-button";
 import { CaseViewer } from "./case-viewer";
 import { DeleteCaseButton } from "./delete-case-button";
 
@@ -38,7 +38,10 @@ export interface CaseViewProps {
    * `export` permission): the picker shows but its **Scarica** stays inactive.
    */
   exportCaseId?: string | null;
-  /** `create link` on an approved case with a revision (owner 2026-12-15): **Copia link** beside Schermo intero; null hides it. */
+  /**
+   * `create link` on an approved case with a revision (owner 2026-12-15): Scarica becomes **Condividi**,
+   * and in Presentazione (the format a link shows) **Copia link** sits beside Schermo intero; null hides both.
+   */
   shareCaseId?: string | null;
   /** This case's *Attività*, newest first, with no links; `null` when the log could not be read. */
   activity: readonly ActivityCardLine[] | null;
@@ -155,18 +158,21 @@ export function CaseView({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {/* Only an approved case has something to download. */}
-          {header.status === "approved" && (
-            <DownloadButton
-              label={fill(it.download.caseLabel, { name: header.name })}
-              title={fill(it.download.caseTitle, { name: header.name })}
-              description={it.download.caseDescription}
-              failedMessage={fill(it.download.failedCase, { name: header.name })}
-              currentFormat={formatId}
-              size="action"
-              {...(exportCaseId ? caseDownload(exportCaseId) : {})}
-            />
-          )}
+          {/* Only an approved case has something to download. Owner 2026-12-15: with \`create link\` it is Condividi (Scarica, Copia link), as in the configurator. */}
+          {header.status === "approved" &&
+            (shareCaseId !== null ? (
+              <CaseShareButton caseId={exportCaseId} shareCaseId={shareCaseId} name={header.name} currentFormat={formatId} size="action" />
+            ) : (
+              <DownloadButton
+                label={fill(it.download.caseLabel, { name: header.name })}
+                title={fill(it.download.caseTitle, { name: header.name })}
+                description={it.download.caseDescription}
+                failedMessage={fill(it.download.failedCase, { name: header.name })}
+                currentFormat={formatId}
+                size="action"
+                {...(exportCaseId ? caseDownload(exportCaseId) : {})}
+              />
+            ))}
           {editHref !== null && (
             <Link href={editHref} className={PRIMARY_ACTION}>
               <Pencil aria-hidden="true" className="size-4" />
@@ -189,7 +195,7 @@ export function CaseView({
         onStep={step}
         caption={header.name}
         reducedMotion={still}
-        {...(shareCaseId === null ? {} : { onCopyLink: () => setLinkOpen(true) })}
+        {...(shareCaseId === null || formatId !== "presentazione_16_9" ? {} : { onCopyLink: () => setLinkOpen(true) })}
       />
       {shareCaseId !== null && <ShareLinkDialog open={linkOpen} onClose={() => setLinkOpen(false)} caseId={shareCaseId} name={header.name} />}
 

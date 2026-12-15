@@ -25,6 +25,8 @@ export interface CaseShareButtonProps {
   name: string;
   /** The format in view, ticked when the export picker opens. */
   currentFormat?: FormatId;
+  /** `row` (default): the configurator's top bar; `action`: as tall as the primary button beside it (a case's page header). */
+  size?: "row" | "action";
 }
 
 const ITEM = "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-label text-[13px] text-foreground hover:bg-surface-hover focus-visible:bg-surface-hover";
@@ -35,7 +37,7 @@ const ITEM = "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left font-la
  * opens the link popup (`ShareLinkDialog`). While a file is made the button says so, as the
  * export pill did.
  */
-export function CaseShareButton({ caseId, shareCaseId, name, currentFormat }: CaseShareButtonProps) {
+export function CaseShareButton({ caseId, shareCaseId, name, currentFormat, size = "row" }: CaseShareButtonProps) {
   const handlers = useMemo(() => (caseId === null ? {} : caseDownload(caseId)), [caseId]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -99,7 +101,7 @@ export function CaseShareButton({ caseId, shareCaseId, name, currentFormat }: Ca
               aria-controls={menuOpen ? menuId : undefined}
               aria-busy={busy ? "true" : undefined}
               onClick={() => setMenuOpen((was) => !was)}
-              className={cn(ROW_PILL, PRESSABLE, "aria-busy:text-foreground-muted aria-expanded:bg-surface-selected")}
+              className={cn(ROW_PILL, PRESSABLE, size === "action" && "h-9 px-4 text-sm", "aria-busy:text-foreground-muted aria-expanded:bg-surface-selected")}
             >
               {busy ? (
                 <>
@@ -179,6 +181,20 @@ export interface ShareLinkDialogProps {
  * Copia link makes a new one.
  */
 export function ShareLinkDialog({ open, onClose, caseId, name }: ShareLinkDialogProps) {
+  return (
+    <Dialog open={open} onClose={onClose} title={fill(it.share.title, { name })} description={it.share.description} closeLabel={it.share.close}>
+      {/* Mounted while open: each opening reads the live link afresh and forgets what it said. */}
+      {open && <ShareLinkPanel caseId={caseId} />}
+    </Dialog>
+  );
+}
+
+/**
+ * The inside of the link popup: Presentazione and its **Copia link** (and **Disattiva**). Also the
+ * **Copia link** tab of a row's **Condividi** popup (owner 2026-12-15). Reads the live link when it
+ * mounts: mount it only while shown.
+ */
+export function ShareLinkPanel({ caseId }: { caseId: string }) {
   const [link, setLink] = useState<ShareLinkView | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -188,9 +204,8 @@ export function ShareLinkDialog({ open, onClose, caseId, name }: ShareLinkDialog
   const urlId = useId();
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Opening reads the live link afresh (someone may have turned it off meanwhile).
+  // Showing reads the live link afresh (someone may have turned it off meanwhile).
   useEffect(() => {
-    if (!open) return;
     let cancelled = false;
     void getShareLink({ caseId, format: SHARE_FORMAT }).then(
       (result) => {
@@ -201,7 +216,7 @@ export function ShareLinkDialog({ open, onClose, caseId, name }: ShareLinkDialog
     return () => {
       cancelled = true;
     };
-  }, [open, caseId]);
+  }, [caseId]);
 
   useEffect(
     () => () => {
@@ -277,17 +292,8 @@ export function ShareLinkDialog({ open, onClose, caseId, name }: ShareLinkDialog
 
   const format = it.download.format[SHARE_FORMAT];
 
-  // Closing forgets what the popup said: it opens afresh next time.
-  function close() {
-    setNotice(null);
-    setAsking(false);
-    setManual(false);
-    setCopied(false);
-    onClose();
-  }
-
   return (
-    <Dialog open={open} onClose={close} title={fill(it.share.title, { name })} description={it.share.description} closeLabel={it.share.close}>
+    <>
       <ul aria-label={it.share.formats} className="flex flex-col gap-2">
         <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised px-4 py-3">
           <div className="flex items-center gap-3">
@@ -349,6 +355,6 @@ export function ShareLinkDialog({ open, onClose, caseId, name }: ShareLinkDialog
           {notice.text}
         </p>
       )}
-    </Dialog>
+    </>
   );
 }

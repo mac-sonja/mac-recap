@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Link2, Pencil, PencilLine, Trash2 } from "lucide-react";
+import { Copy, Pencil, PencilLine, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -12,7 +12,9 @@ import { renameCase } from "@/app/(wizard)/case-studies/[caseId]/configurator/ac
 import type { CaseStatus } from "@/shared/case-status";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
-import { ShareLinkDialog } from "./case-share-button";
+import { DownloadButton } from "@/app/_components/download-button";
+import { caseDownload } from "./case-download";
+import { ShareLinkPanel } from "./case-share-button";
 import { DeleteCaseButton } from "./delete-case-button";
 import { DuplicateCaseDialog } from "./duplicate-case-dialog";
 
@@ -33,19 +35,22 @@ export interface CaseRowActionsProps {
   onDuplicated: (copy: { code: string; name: string }) => void;
   /** `delete case`: **Elimina** (a Bozza, Da approvare or Approvato), after the typed confirmation. */
   canDelete: boolean;
-  /** `create link` (owner 2026-12-15): **Copia link** on an Approvato row, the configurator's popup. */
+  /**
+   * `create link` (owner 2026-12-15): **Condividi** on an Approvato row, one popup with two tabs,
+   * **Scarica** (the export picker) and **Copia link** (the configurator's link popup).
+   */
   canShare?: boolean;
 }
 
 /**
  * A case row's buttons (owner 2026-12-14): **Modifica**, then the "⋯" menu (`RowMenu`, as in
- * Raccolte) with **Rinomina**, **Duplica**, **Copia link** (an Approvato, owner 2026-12-15) and **Elimina**, each opening its popup (Elimina asks
+ * Raccolte) with **Rinomina**, **Duplica**, **Condividi** (an Approvato, owner 2026-12-15: Scarica and Copia link as tabs of one popup) and **Elimina**, each opening its popup (Elimina asks
  * to type *elimina*). No Scarica in the row: a case is downloaded from its page. Each shows only
  * where it can work: all with their permission on anything but In elaborazione. Without a menu
  * its place stays empty, so the "⋯" buttons line up.
  */
 export function CaseRowActions({ caseId, name, status, editHref, canRename, canDuplicate, onDuplicated, canDelete, canShare = false }: CaseRowActionsProps) {
-  const [dialog, setDialog] = useState<"rename" | "duplicate" | "link" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "duplicate" | "delete" | null>(null);
   const shareable = canShare && status === "approved";
   const duplicable = canDuplicate && status !== "generating";
   const renamable = canRename && status !== "generating";
@@ -55,10 +60,12 @@ export function CaseRowActions({ caseId, name, status, editHref, canRename, canD
   const items: RowMenuItem[] = [];
   if (renamable) items.push({ key: "rename", label: it.caseStudies.rename.button, icon: PencilLine, onSelect: () => setDialog("rename") });
   if (duplicable) items.push({ key: "duplicate", label: it.caseStudies.duplicate.confirm, icon: Copy, onSelect: () => setDialog("duplicate") });
-  if (shareable) items.push({ key: "link", label: it.share.copyLink, icon: Link2, onSelect: () => setDialog("link") });
-  if (deletable) {
-    items.push({ key: "delete", label: it.caseStudies.delete.approvedButton, icon: Trash2, onSelect: () => setDialog("delete"), danger: true });
-  }
+  const deleteItem: RowMenuItem | null = deletable
+    ? { key: "delete", label: it.caseStudies.delete.approvedButton, icon: Trash2, onSelect: () => setDialog("delete"), danger: true }
+    : null;
+  if (!shareable && deleteItem !== null) items.push(deleteItem);
+  const menu = (all: readonly RowMenuItem[]) =>
+    all.length > 0 ? <RowMenu label={fill(it.rowMenu.label, { name })} items={all} /> : <span aria-hidden="true" className="size-8 shrink-0" />;
 
   return (
     <div className="flex items-center justify-end gap-1.5">
@@ -68,7 +75,23 @@ export function CaseRowActions({ caseId, name, status, editHref, canRename, canD
           {it.caseStudies.table.edit}
         </Link>
       )}
-      {items.length > 0 ? <RowMenu label={fill(it.rowMenu.label, { name })} items={items} /> : <span aria-hidden="true" className="size-8 shrink-0" />}
+      {shareable ? (
+        // Condividi, between Duplica and Elimina, opens the Scarica / Copia link popup.
+        <DownloadButton
+          actionLabel={it.download.collectionAction}
+          label={fill(it.share.label, { name })}
+          title={fill(it.share.label, { name })}
+          description={it.download.caseDescription}
+          failedMessage={fill(it.download.failedCase, { name })}
+          {...caseDownload(caseId)}
+          linkTab={{ label: it.share.copyLink, description: it.share.description, content: <ShareLinkPanel caseId={caseId} /> }}
+          renderTrigger={({ open }) =>
+            menu([...items, { key: "share", label: it.share.action, icon: Share2, onSelect: open }, ...(deleteItem === null ? [] : [deleteItem])])
+          }
+        />
+      ) : (
+        menu(items)
+      )}
       {/* Mounted while open: each opening starts from the current name. */}
       {dialog === "rename" && <RenameCaseDialog caseId={caseId} name={name} onClose={() => setDialog(null)} />}
       {duplicable && (
@@ -81,7 +104,6 @@ export function CaseRowActions({ caseId, name, status, editHref, canRename, canD
           onDuplicated={onDuplicated}
         />
       )}
-      {shareable && <ShareLinkDialog open={dialog === "link"} onClose={() => setDialog(null)} caseId={caseId} name={name} />}
       {deleteStatus !== null && (
         <DeleteCaseButton variant="menu" open={dialog === "delete"} onClose={() => setDialog(null)} caseId={caseId} name={name} status={deleteStatus} />
       )}

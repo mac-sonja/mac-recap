@@ -446,15 +446,22 @@ describe("CaseStudiesTable", () => {
     expect(rowButtons("Gamma")).toEqual([]);
   });
 
-  it("offers Copia link on an Approvato row only, with create link, and opens the link popup (owner 2026-12-15)", async () => {
+  it("offers Condividi on an Approvato row only, with create link: one popup, Scarica and Copia link as tabs (owner 2026-12-15)", async () => {
     const user = userEvent.setup();
     render(<CaseStudiesTable rows={rows} canCreate canEdit canDelete canShare />);
     expect(await menuOf(user, "Alfa")).toEqual([RENAME, DUPLICATE, DELETE]);
     await user.keyboard("{Escape}");
-    expect(await menuOf(user, "Zeta")).toEqual([RENAME, DUPLICATE, dict.share.copyLink, DELETE]);
+    expect(await menuOf(user, "Zeta")).toEqual([RENAME, DUPLICATE, dict.share.action, DELETE]);
     await user.keyboard("{Escape}");
-    await pick(user, "Zeta", dict.share.copyLink);
-    expect(screen.getByRole("dialog", { name: fill(dict.share.title, { name: "Zeta" }) })).toBeTruthy();
+    await pick(user, "Zeta", dict.share.action);
+    const dialog = screen.getByRole("dialog", { name: fill(dict.share.label, { name: "Zeta" }) });
+    // Scarica first: the formats and the confirm button.
+    expect(within(dialog).getByRole("button", { name: dict.download.action }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(dialog).getByRole("checkbox", { name: /Presentazione/ })).toBeTruthy();
+    expect(getShareLink).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: dict.share.copyLink, pressed: false }));
+    expect(within(dialog).queryByRole("checkbox", { name: /Presentazione/ })).toBeNull();
+    expect(within(dialog).getByText(dict.share.description)).toBeTruthy();
     expect(getShareLink).toHaveBeenCalledWith({ caseId: "aaaaaaaa-0000-4000-8000-000000000001", format: "presentazione_16_9" });
     expect(push).not.toHaveBeenCalled();
   });
