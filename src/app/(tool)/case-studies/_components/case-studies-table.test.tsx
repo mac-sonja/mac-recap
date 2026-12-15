@@ -84,7 +84,7 @@ const names = () =>
   within(screen.getByRole("table"))
     .getAllByRole("row")
     .slice(1)
-    .map((tr) => tr.querySelectorAll("td")[1]?.textContent);
+    .map((tr) => tr.querySelectorAll("td")[2]?.textContent);
 
 const header = (label: string) => screen.getByRole("columnheader", { name: label });
 const search = () => screen.getByRole("searchbox", { name: dict.caseStudies.search.label });
@@ -123,13 +123,13 @@ function setSearch(text: string) {
 }
 
 describe("CaseStudiesTable", () => {
-  it("shows Stato first, then Name, Client and Year, with no ID or Aggiornata column, the rows newest Updated first (owner 2026-12-14)", () => {
+  it("shows Stato, Cliente, Case history and Anno, with no ID or Aggiornata column, the rows newest Updated first (owner 2026-12-15)", () => {
     render(<CaseStudiesTable rows={rows} canCreate />);
     const table = screen.getByRole("table", { name: dict.caseStudies.table.caption });
     expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
       COLUMNS.status,
-      COLUMNS.name,
       COLUMNS.client,
+      COLUMNS.name,
       COLUMNS.year,
       COLUMNS.actions, // screen readers only: the buttons show no header (no Link column, owner 2026-11-30)
     ]);
@@ -143,8 +143,8 @@ describe("CaseStudiesTable", () => {
     expect(table.textContent).not.toContain(DRAFT_ID);
     expect(first.getAttribute("data-case-id")).toBe(DRAFT_ID);
     expect(cells[0].textContent).toBe(dict.status.draft);
-    expect(cells[1].textContent).toBe("Alfa");
-    expect(cells[2].textContent).toBe("Acme");
+    expect(cells[1].textContent).toBe("Acme");
+    expect(cells[2].textContent).toBe("Alfa");
     expect(cells[3].textContent).toBe("2026");
     expect(cells).toHaveLength(5);
     expect(first.querySelector("time")).toBeNull();
@@ -816,12 +816,12 @@ describe("a Bozza with pages (owner, 2026-12-10)", () => {
   it("opens its detail page (owner 2026-12-14); a Bozza without pages opens the wizard", () => {
     const withPages = rows.map((r) => (r.status === "draft" ? { ...r, hasPages: true } : r));
     const { unmount } = render(<CaseStudiesTable rows={withPages} canCreate canEdit />);
-    fireEvent.click(screen.getByText("Alfa").closest("tr")!.querySelectorAll("td")[2]!);
+    fireEvent.click(screen.getByText("Alfa").closest("tr")!.querySelectorAll("td")[1]!);
     expect(push).toHaveBeenCalledWith(`/case-studies/${DRAFT_ID}`);
     unmount();
     push.mockReset();
     render(<CaseStudiesTable rows={rows} canCreate canEdit />);
-    fireEvent.click(screen.getByText("Alfa").closest("tr")!.querySelectorAll("td")[2]!);
+    fireEvent.click(screen.getByText("Alfa").closest("tr")!.querySelectorAll("td")[1]!);
     expect(push).toHaveBeenCalledWith(`/case-studies/new?caseId=${DRAFT_ID}`);
   });
 
