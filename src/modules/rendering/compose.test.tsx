@@ -12,6 +12,7 @@ import {
   BRAND_TITLE_ELEMENT_ID,
   caseBrandIntro,
   caseBrandPages,
+  packBrandPages,
   renderFormat,
   withBrandPages,
   CASE_TEMPLATE,
@@ -353,6 +354,9 @@ describe("MAC's pages around a Presentazione file", () => {
     expect(caseBrandIntro("   ")).toBe(BRAND_INTRO);
     expect(caseBrandPages("")).toBe(BRAND_PAGES);
     expect(caseBrandPages("Tre brand")).toEqual([caseBrandIntro("Tre brand"), BRAND_OUTRO]);
+    // A client's pack (owner 2026-12-15): "MAC per" the client's name.
+    expect(packBrandPages(" Ali  Lavoro ")).toEqual([caseBrandIntro("MAC per Ali Lavoro"), BRAND_OUTRO]);
+    expect(packBrandPages("")).toBe(BRAND_PAGES);
     const casePages = caseDoc("cccc").formats[P].pages;
     expect(titleOf(withBrandPages(P, casePages, "Tre brand")[0]!)).toMatchObject({ text: "Tre brand" });
     expect(withBrandPages(P, casePages)[0]).toBe(BRAND_INTRO);
