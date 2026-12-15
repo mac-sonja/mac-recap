@@ -105,8 +105,9 @@ export function CaseView({
   const still = useReducedMotion();
   const [linkOpen, setLinkOpen] = useState(false);
 
-  // In Presentazione, MAC's intro and outro around the case's pages, as every file has them.
-  const pages = useMemo(() => withBrandPages(formatId, formats[formatId]), [formatId, formats]);
+  // In Presentazione, MAC's intro (titled after the case) and outro around the case's pages, as its file has them.
+  const caseTitle = values.case.title;
+  const pages = useMemo(() => withBrandPages(formatId, formats[formatId], caseTitle), [formatId, formats, caseTitle]);
 
   function pickFormat(next: FormatId) {
     if (next === formatId) return;

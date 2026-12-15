@@ -54,6 +54,8 @@ export {
   BRAND_TITLE,
   BRAND_TITLE_ELEMENT_ID,
   brandPageCount,
+  caseBrandIntro,
+  caseBrandPages,
   NO_BOUND_VALUES,
   hasBrandPages,
   isBrandPage,

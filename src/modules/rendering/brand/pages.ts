@@ -13,7 +13,8 @@ import type { BoundValues } from "@/modules/rendering/templates/types";
  *
  * Changing anything MAC's pages draw (these pages, their texts, `brand/render.tsx`'s markup or
  * CSS, `brand/art.tsx`) changes every Presentazione export, but no content hash covers it (a
- * single case's hash names only the case): bump `EXPORT_RENDER_VERSION` (`domain/export.ts`) with
+ * single case's hash names only the case; a single case's intro title is the case's title,
+ * which its hash does cover): bump `EXPORT_RENDER_VERSION` (`domain/export.ts`) with
  * it, or stored files keep the old pages.
  */
 
@@ -100,12 +101,37 @@ export const isBrandPageKey = (pageKey: string): boolean =>
   pageKey === BRAND_INTRO_KEY || pageKey === BRAND_OUTRO_KEY || pageKey.endsWith(`|${BRAND_INTRO_KEY}`) || pageKey.endsWith(`|${BRAND_OUTRO_KEY}`);
 
 /**
- * `pages` as a reader sees them in `formatId`: in Presentazione, MAC's intro first and its outro
- * last (only around at least one page); every other format, `pages` itself.
+ * MAC's intro of a single case's file (owner 2026-12-15): its title is the case history's
+ * title (Titolo della case history, the case intro's large title) instead of "Our projects".
+ * A blank title keeps "Our projects". A copy: the constant is never changed.
  */
-export function withBrandPages(formatId: string, pages: readonly Page[]): readonly Page[] {
+export function caseBrandIntro(title: string): Page {
+  const text = title.replace(/\s+/g, " ").trim();
+  if (text === "") return BRAND_INTRO;
+  return {
+    ...BRAND_INTRO,
+    name: `MAC · ${text}`,
+    blocks: BRAND_INTRO.blocks.map((block) => ({
+      ...block,
+      elements: block.elements.map((el) => (el.elementId === BRAND_TITLE_ELEMENT_ID && el.type === "text" ? { ...el, text } : el)),
+    })),
+  };
+}
+
+/** MAC's pages around a single case's file: the intro titled after the case (`caseBrandIntro`), then the outro. */
+export function caseBrandPages(title: string): readonly Page[] {
+  const intro = caseBrandIntro(title);
+  return intro === BRAND_INTRO ? BRAND_PAGES : [intro, BRAND_OUTRO];
+}
+
+/**
+ * `pages` as a reader sees them in `formatId`: in Presentazione, MAC's intro first and its outro
+ * last (only around at least one page); every other format, `pages` itself. With `caseTitle`
+ * (a single case's file), MAC's intro carries it (`caseBrandIntro`).
+ */
+export function withBrandPages(formatId: string, pages: readonly Page[], caseTitle = ""): readonly Page[] {
   if (!hasBrandPages(formatId) || pages.length === 0) return pages;
-  return [BRAND_INTRO, ...pages, BRAND_OUTRO];
+  return [caseBrandIntro(caseTitle), ...pages, BRAND_OUTRO];
 }
 
 /** The ref a page is drawn with: MAC's for its own pages, else the part's `template`. */
