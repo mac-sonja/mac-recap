@@ -8,7 +8,7 @@ import { DownloadButton } from "@/app/_components/download-button";
 import { StatusBadge } from "@/app/_components/status-badge";
 import type { ConfiguratorHeader } from "@/app/(wizard)/_components/configurator/top-bar";
 import type { Page } from "@/modules/generation";
-import { FORMAT_IDS, withBrandPages, type BoundValues, type FormatId, type RenderAsset } from "@/modules/rendering";
+import { FORMAT_IDS, isExportFormatId, withBrandPages, type BoundValues, type FormatId, type RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
 import { ActivityCard, type ActivityCardLine } from "../../_components/activity-card";
 import { caseDownload } from "./case-download";
@@ -196,6 +196,22 @@ export function CaseView({
         caption={header.name}
         reducedMotion={still}
         {...(shareCaseId === null || formatId !== "presentazione_16_9" ? {} : { onCopyLink: () => setLinkOpen(true) })}
+        {...(header.status === "approved" && exportCaseId !== null && isExportFormatId(formatId)
+          ? {
+              downloadSlot: (
+                // Owner 2026-12-15: one click downloads the format in view, no picker (Presentazione and Carosello today).
+                <DownloadButton
+                  label={fill(it.download.caseLabel, { name: header.name })}
+                  title={fill(it.download.caseTitle, { name: header.name })}
+                  description={it.download.caseDescription}
+                  failedMessage={fill(it.download.failedCase, { name: header.name })}
+                  currentFormat={formatId}
+                  {...caseDownload(exportCaseId)}
+                  quick={{ format: formatId, label: fill(it.download.viewerLabel, { format: it.download.format[formatId].name }) }}
+                />
+              ),
+            }
+          : {})}
       />
       {shareCaseId !== null && <ShareLinkDialog open={linkOpen} onClose={() => setLinkOpen(false)} caseId={shareCaseId} name={header.name} />}
 

@@ -208,8 +208,9 @@ describe("CaseViewPage", () => {
     expect(html).toContain('data-status="approved"');
     expect(html).toContain('aria-label="Formato"');
     expect(html).toContain('aria-label="Condividi Rebrand Lumen 2026"');
-    // In Presentazione, Copia link beside Schermo intero.
+    // In Presentazione, Copia link beside Schermo intero, then a one-click Scarica of the format in view.
     expect(html).toContain('aria-label="Copia link"');
+    expect(html).toContain('aria-label="Scarica Presentazione"');
     expect(html).toMatch(new RegExp(`href="/case-studies/${ID}/configurator"[^>]*>.*Modifica</a>`));
     // The preview at every width: the dropdown below 1280 px, no narrow-screen message.
     expect(html).toMatch(/<select[^>]*>.*Presentazione · 16:9<\/option>/);

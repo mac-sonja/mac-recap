@@ -4,7 +4,7 @@ import { Download, Loader2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { PRESSABLE, PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
-import { SEG, SEG_BUTTON } from "@/app/(wizard)/_components/configurator/styles";
+import { ICON_BUTTON, SEG, SEG_BUTTON } from "@/app/(wizard)/_components/configurator/styles";
 import { EXPORT_FORMAT_IDS, isExportFormatId, type ExportFormatId, type FormatId } from "@/modules/rendering";
 import { it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
@@ -85,6 +85,11 @@ export interface DownloadButtonProps {
    */
   renderTrigger?: (trigger: { open: () => void; busy: boolean }) => ReactNode;
   /**
+   * Owner 2026-12-15 (the case viewer, beside Copia link): an icon that downloads `format` at once,
+   * without the picker; a refusal still opens the picker to say why. `label` names it.
+   */
+  quick?: { format: ExportFormatId; label: string };
+  /**
    * A second tab in the same popup (owner 2026-12-15: **Condividi** in a case row's "⋯" menu):
    * **Scarica** (this picker) and `label` (**Copia link**). On it the popup shows `description`
    * and `content` (mounted only while shown), without Annulla and the confirm button.
@@ -140,6 +145,7 @@ export function DownloadButton({
   onBeforeOpen,
   renderTrigger,
   linkTab,
+  quick,
 }: DownloadButtonProps) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"file" | "link">("file");
@@ -261,7 +267,19 @@ export function DownloadButton({
 
   return (
     <>
-      {renderTrigger !== undefined ? (
+      {quick !== undefined ? (
+        <button
+          type="button"
+          aria-label={quick.label}
+          title={quick.label}
+          aria-busy={busy ? "true" : undefined}
+          aria-disabled={busy ? "true" : undefined}
+          onClick={() => void begin([quick.format])}
+          className={cn(ICON_BUTTON, "size-8 bg-surface-raised text-foreground shadow-control aria-busy:text-foreground-muted")}
+        >
+          {busy ? <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> : <Download aria-hidden="true" className="size-4" />}
+        </button>
+      ) : renderTrigger !== undefined ? (
         renderTrigger({ open: openPicker, busy })
       ) : (
       <button

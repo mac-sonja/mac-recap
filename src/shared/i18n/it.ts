@@ -807,6 +807,8 @@ export const it = {
     close: "Chiudi",
     /** Read by screen readers on a case row's button; `{name}` is the case name. */
     caseLabel: "Scarica {name}",
+    /** The case viewer's one-click icon (owner 2026-12-15): the format in view, no picker. */
+    viewerLabel: "Scarica {format}",
     /** Read by screen readers on a client card's button; `{name}` is the client name. */
     packLabel: "Scarica il pack di {name}",
     /** The client page's button, top right (owner 2026-12-14), for every role. */
