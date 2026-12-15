@@ -750,6 +750,54 @@ export const it = {
     },
   },
   /**
+   * Share links (Stories 5.5–5.7, owner 2026-12-15): on an approved case's configurator **Esporta**
+   * becomes **Condividi**, a menu with **Scarica** (the export popup) and **Copia link** (a popup with
+   * Presentazione and its own Copia link). `page` is the public page `/s/{token}`.
+   */
+  share: {
+    action: "Condividi",
+    /** Read by screen readers on the button; `{name}` is the case name. */
+    label: "Condividi {name}",
+    download: "Scarica",
+    copyLink: "Copia link",
+    /** The popup's title; `{name}` is the case name. */
+    title: "Link di {name}",
+    /** Who can open it, said plainly above the link (UX-DR22). */
+    description: "Chiunque abbia il link vede la presentazione, sempre nella versione approvata. Non può scaricarla.",
+    /** Read by screen readers: names the list of formats. */
+    formats: "Formati",
+    /** On the button for a moment after copying. */
+    copied: "Copiato",
+    /** Read by screen readers once the link is on the clipboard. */
+    copiedStatus: "Link copiato.",
+    /** The browser refused the clipboard: the link shows so it can be copied by hand. */
+    copyBlocked: "Non siamo riusciti a copiarlo: selezionalo e copialo a mano.",
+    /** Under a format with a live link; `{date}` is when it was created. */
+    live: "Link attivo dal {date}",
+    turnOff: "Disattiva",
+    turnOffAsk: "Disattivare il link? Chi lo apre vedrà che non è più disponibile.",
+    cancel: "Annulla",
+    turnedOff: "Link disattivato. Copia link ne crea uno nuovo.",
+    failed: "Non siamo riusciti a creare il link. Riprova.",
+    turnOffFailed: "Non siamo riusciti a disattivare il link. Riprova.",
+    notApproved: "Questa case non ha una versione approvata da condividere.",
+    close: "Chiudi",
+    /** The shared link's page, outside the app. */
+    page: {
+      /** The tab title when the link doesn't open (also the page's heading). */
+      goneTitle: "Questa case non è più disponibile",
+      goneBody: "Chiedi a chi te l’ha mandata un nuovo link.",
+      fullscreen: "Schermo intero",
+      exitFullscreen: "Esci dallo schermo intero",
+      previous: "Pagina precedente",
+      next: "Pagina successiva",
+      /** Under the slide: where you are. */
+      counter: "{i} di {n}",
+      /** Read by screen readers: names the slide area; `{name}` is the case. */
+      label: "Presentazione di {name}",
+    },
+  },
+  /**
    * **Scarica** and its format picker, on a client card (the client pack) and on an
    * approved case's row. The file itself comes with Stories 5.3 and 5.9.
    */
