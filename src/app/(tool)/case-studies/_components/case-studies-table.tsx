@@ -50,6 +50,8 @@ export interface CaseStudiesTableProps {
   canChangeStatus?: boolean;
   /** Policy decision (`delete case`): **Elimina** in a row's "⋯" menu (owner 2026-12-14). */
   canDelete?: boolean;
+  /** Policy decision (`create link`): **Copia link** in an Approvato row's "⋯" menu (owner 2026-12-15). */
+  canShare?: boolean;
   /** The empty-state line; defaults to the Case history page's. */
   emptyMessage?: string;
   /** Where the empty state's call to action goes; defaults to the wizard's step 0. */
@@ -208,6 +210,7 @@ export function CaseStudiesTable({
   canEdit = false,
   canChangeStatus = false,
   canDelete = false,
+  canShare = false,
   emptyMessage = it.caseStudies.empty,
   newHref = "/case-studies/new",
   emptyAction = it.caseStudies.emptyAction,
@@ -509,7 +512,7 @@ export function CaseStudiesTable({
                       <td className="w-0 px-4 py-2">{row.status === "approved" && <CaseRowDownload caseId={row.id} name={row.name} />}</td>
                     )}
                     <td className="w-0 px-4 py-2">
-                      {/* Owner 2026-12-14: Modifica, then the "⋯" menu (Rinomina, Duplica, Elimina); no Scarica. */}
+                      {/* Owner 2026-12-14: Modifica, then the "⋯" menu (Rinomina, Duplica, Copia link, Elimina); no Scarica. */}
                       <CaseRowActions
                         caseId={row.id}
                         name={row.name}
@@ -519,6 +522,7 @@ export function CaseStudiesTable({
                         canDuplicate={canCreate}
                         onDuplicated={setDuplicated}
                         canDelete={canDelete}
+                        canShare={canShare}
                       />
                     </td>
                   </tr>

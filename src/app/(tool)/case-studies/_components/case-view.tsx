@@ -8,10 +8,11 @@ import { DownloadButton } from "@/app/_components/download-button";
 import { StatusBadge } from "@/app/_components/status-badge";
 import type { ConfiguratorHeader } from "@/app/(wizard)/_components/configurator/top-bar";
 import type { Page } from "@/modules/generation";
-import { FORMAT_IDS, withBrandPages, type BoundValues, type FormatId, type RenderAsset } from "@/modules/rendering";
+import { FORMAT_IDS, isExportFormatId, withBrandPages, type BoundValues, type FormatId, type RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
 import { ActivityCard, type ActivityCardLine } from "../../_components/activity-card";
 import { caseDownload } from "./case-download";
+import { CaseShareButton, ShareLinkDialog } from "./case-share-button";
 import { CaseViewer } from "./case-viewer";
 import { DeleteCaseButton } from "./delete-case-button";
 
@@ -37,6 +38,11 @@ export interface CaseViewProps {
    * `export` permission): the picker shows but its **Scarica** stays inactive.
    */
   exportCaseId?: string | null;
+  /**
+   * `create link` on an approved case with a revision (owner 2026-12-15): Scarica becomes **Condividi**,
+   * and in Presentazione (the format a link shows) **Copia link** sits beside Schermo intero; null hides both.
+   */
+  shareCaseId?: string | null;
   /** This case's *Attività*, newest first, with no links; `null` when the log could not be read. */
   activity: readonly ActivityCardLine[] | null;
   /** The server's "now" (ISO): the relative times read the same on the server and after hydration. */
@@ -89,6 +95,7 @@ export function CaseView({
   editHref,
   deleteCaseId,
   exportCaseId = null,
+  shareCaseId = null,
   activity,
   now,
   collections = [],
@@ -96,6 +103,7 @@ export function CaseView({
   const [formatId, setFormatId] = useState<FormatId>(FORMAT_IDS[0]);
   const [slide, setSlide] = useState(0);
   const still = useReducedMotion();
+  const [linkOpen, setLinkOpen] = useState(false);
 
   // In Presentazione, MAC's intro and outro around the case's pages, as every file has them.
   const pages = useMemo(() => withBrandPages(formatId, formats[formatId]), [formatId, formats]);
@@ -150,18 +158,21 @@ export function CaseView({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {/* Only an approved case has something to download. */}
-          {header.status === "approved" && (
-            <DownloadButton
-              label={fill(it.download.caseLabel, { name: header.name })}
-              title={fill(it.download.caseTitle, { name: header.name })}
-              description={it.download.caseDescription}
-              failedMessage={fill(it.download.failedCase, { name: header.name })}
-              currentFormat={formatId}
-              size="action"
-              {...(exportCaseId ? caseDownload(exportCaseId) : {})}
-            />
-          )}
+          {/* Only an approved case has something to download. Owner 2026-12-15: with \`create link\` it is Condividi (Scarica, Copia link), as in the configurator. */}
+          {header.status === "approved" &&
+            (shareCaseId !== null ? (
+              <CaseShareButton caseId={exportCaseId} shareCaseId={shareCaseId} name={header.name} currentFormat={formatId} size="action" />
+            ) : (
+              <DownloadButton
+                label={fill(it.download.caseLabel, { name: header.name })}
+                title={fill(it.download.caseTitle, { name: header.name })}
+                description={it.download.caseDescription}
+                failedMessage={fill(it.download.failedCase, { name: header.name })}
+                currentFormat={formatId}
+                size="action"
+                {...(exportCaseId ? caseDownload(exportCaseId) : {})}
+              />
+            ))}
           {editHref !== null && (
             <Link href={editHref} className={PRIMARY_ACTION}>
               <Pencil aria-hidden="true" className="size-4" />
@@ -184,7 +195,25 @@ export function CaseView({
         onStep={step}
         caption={header.name}
         reducedMotion={still}
+        {...(shareCaseId === null || formatId !== "presentazione_16_9" ? {} : { onCopyLink: () => setLinkOpen(true) })}
+        {...(header.status === "approved" && exportCaseId !== null && isExportFormatId(formatId)
+          ? {
+              downloadSlot: (
+                // Owner 2026-12-15: one click downloads the format in view, no picker (Presentazione and Carosello today).
+                <DownloadButton
+                  label={fill(it.download.caseLabel, { name: header.name })}
+                  title={fill(it.download.caseTitle, { name: header.name })}
+                  description={it.download.caseDescription}
+                  failedMessage={fill(it.download.failedCase, { name: header.name })}
+                  currentFormat={formatId}
+                  {...caseDownload(exportCaseId)}
+                  quick={{ format: formatId, label: fill(it.download.viewerLabel, { format: it.download.format[formatId].name }) }}
+                />
+              ),
+            }
+          : {})}
       />
+      {shareCaseId !== null && <ShareLinkDialog open={linkOpen} onClose={() => setLinkOpen(false)} caseId={shareCaseId} name={header.name} />}
 
       <section className="flex flex-col gap-4" aria-labelledby="case-collections-heading">
         <h2 id="case-collections-heading" className="font-heading text-lg font-semibold tracking-[-0.01em] text-foreground-strong">

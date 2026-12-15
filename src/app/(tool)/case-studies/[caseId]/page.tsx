@@ -100,6 +100,8 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
       editHref={canEdit ? configuratorHref(id) : null}
       deleteCaseId={canDelete ? id : null}
       exportCaseId={approved && doc !== null && can(actor, "export", { status: "approved" }) ? id : null}
+      // Owner 2026-12-15: Copia link beside Schermo intero, as Condividi's in the configurator.
+      shareCaseId={approved && doc !== null && can(actor, "create link", { status: "approved" }) ? id : null}
       activity={lines}
       now={new Date().toISOString()}
       // A list that can't be read shows none rather than breaking the page.

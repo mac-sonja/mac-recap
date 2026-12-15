@@ -760,6 +760,8 @@ export const it = {
     label: "Condividi {name}",
     download: "Scarica",
     copyLink: "Copia link",
+    /** The second tab of a row's Condividi popup (owner 2026-12-15); its button stays Copia link. */
+    linkTab: "Condividi link",
     /** The popup's title; `{name}` is the case name. */
     title: "Link di {name}",
     /** Who can open it, said plainly above the link (UX-DR22). */
@@ -807,6 +809,8 @@ export const it = {
     close: "Chiudi",
     /** Read by screen readers on a case row's button; `{name}` is the case name. */
     caseLabel: "Scarica {name}",
+    /** The case viewer's one-click icon (owner 2026-12-15): the format in view, no picker. */
+    viewerLabel: "Scarica {format}",
     /** Read by screen readers on a client card's button; `{name}` is the client name. */
     packLabel: "Scarica il pack di {name}",
     /** The client page's button, top right (owner 2026-12-14), for every role. */

@@ -199,6 +199,8 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
           canChangeStatus={can(actor, "approve")}
           // Owner 2026-12-14: Elimina in a row's "⋯" menu; each status is authorized again on delete.
           canDelete={can(actor, "delete case", { status: "draft" })}
+          // Owner 2026-12-15: Copia link in an Approvato row's "⋯" menu.
+          canShare={can(actor, "create link", { status: "approved" })}
           emptyMessage={it.clients.detail.noCases}
           emptyAction={it.clients.detail.newCase}
           newHref={newHref}

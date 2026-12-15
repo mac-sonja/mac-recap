@@ -1,9 +1,10 @@
 "use client";
 
 import { Download, Loader2, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { PRESSABLE, PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
+import { ICON_BUTTON, SEG, SEG_BUTTON } from "@/app/(wizard)/_components/configurator/styles";
 import { EXPORT_FORMAT_IDS, isExportFormatId, type ExportFormatId, type FormatId } from "@/modules/rendering";
 import { it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
@@ -83,6 +84,17 @@ export interface DownloadButtonProps {
    * menu): `open` shows the picker, `busy` is true while a file is made.
    */
   renderTrigger?: (trigger: { open: () => void; busy: boolean }) => ReactNode;
+  /**
+   * Owner 2026-12-15 (the case viewer, beside Copia link): an icon that downloads `format` at once,
+   * without the picker; a refusal still opens the picker to say why. `label` names it.
+   */
+  quick?: { format: ExportFormatId; label: string };
+  /**
+   * A second tab in the same popup (owner 2026-12-15: **Condividi** in a case row's "⋯" menu):
+   * **Scarica** (this picker) and `label` (**Copia link**). On it the popup shows `description`
+   * and `content` (mounted only while shown), without Annulla and the confirm button.
+   */
+  linkTab?: { label: string; description: string; content: ReactNode };
 }
 
 type Phase =
@@ -132,8 +144,24 @@ export function DownloadButton({
   size = "row",
   onBeforeOpen,
   renderTrigger,
+  linkTab,
+  quick,
 }: DownloadButtonProps) {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"file" | "link">("file");
+  const onLink = linkTab !== undefined && tab === "link";
+  // Owner 2026-12-15: the Copia link tab is never shorter than Scarica. The popup's height on
+  // Scarica is taken as the tab changes; the link tab's box then grows to make up the difference.
+  const fileHeight = useRef(0);
+  const linkBox = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = linkBox.current;
+    const popup = box?.closest("dialog");
+    if (!onLink || !open || box == null || popup == null) return;
+    box.style.minHeight = "";
+    const short = fileHeight.current - popup.getBoundingClientRect().height;
+    if (short > 0) box.style.minHeight = `${box.getBoundingClientRect().height + short}px`;
+  }, [onLink, open]);
   const [ticked, setTicked] = useState<ExportFormatId[]>(() => defaultTicked(currentFormat));
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -237,6 +265,7 @@ export function DownloadButton({
       setRefusal(null);
       setStartNote(null);
       setTicked(defaultTicked(currentFormat));
+      setTab("file");
       setOpen(true);
     };
     const go = onBeforeOpen === undefined ? true : onBeforeOpen();
@@ -250,7 +279,19 @@ export function DownloadButton({
 
   return (
     <>
-      {renderTrigger !== undefined ? (
+      {quick !== undefined ? (
+        <button
+          type="button"
+          aria-label={quick.label}
+          title={quick.label}
+          aria-busy={busy ? "true" : undefined}
+          aria-disabled={busy ? "true" : undefined}
+          onClick={() => void begin([quick.format])}
+          className={cn(ICON_BUTTON, "size-8 bg-surface-raised text-foreground shadow-control aria-busy:text-foreground-muted")}
+        >
+          {busy ? <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> : <Download aria-hidden="true" className="size-4" />}
+        </button>
+      ) : renderTrigger !== undefined ? (
         renderTrigger({ open: openPicker, busy })
       ) : (
       <button
@@ -284,9 +325,10 @@ export function DownloadButton({
         open={open}
         onClose={() => setOpen(false)}
         title={title}
-        description={description}
+        description={onLink ? linkTab.description : description}
         closeLabel={it.download.close}
         actions={
+          onLink ? undefined : (
           <>
             <button
               type="button"
@@ -306,8 +348,25 @@ export function DownloadButton({
               {actionLabel}
             </button>
           </>
+          )
         }
       >
+        {linkTab !== undefined && (
+          <div role="group" aria-label={title} className={cn(SEG, "mb-4 flex w-full")}>
+            {(["file", "link"] as const).map((key) => (
+              <button key={key} type="button" aria-pressed={tab === key} onClick={(event) => {
+                  if (key === "link" && tab === "file") fileHeight.current = event.currentTarget.closest("dialog")?.getBoundingClientRect().height ?? 0;
+                  setTab(key);
+                }}
+                className={cn(SEG_BUTTON, "flex-1")}
+              >
+                {key === "file" ? it.download.action : linkTab.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {onLink && open ? <div ref={linkBox}>{linkTab.content}</div> : (
+        <>
         <fieldset className="flex flex-col gap-2" aria-describedby={describedBy === "" ? undefined : describedBy}>
           <legend className="sr-only">{it.download.formats}</legend>
           {FORMAT_ORDER.map((id) => (
@@ -358,6 +417,8 @@ export function DownloadButton({
           <p id={refusalId} role="alert" className="mt-3 font-label text-sm text-danger">
             {refusal}
           </p>
+        )}
+        </>
         )}
       </Dialog>
       {phase.kind === "failed" && (

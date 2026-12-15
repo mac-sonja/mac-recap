@@ -199,7 +199,7 @@ describe("CaseViewPage", () => {
     expect(getLiveRevision).toHaveBeenCalledWith({ kind: "case", id: ID });
     expect(getDetailsForm).toHaveBeenCalledWith({ caseId: ID });
     expect(getClient).toHaveBeenCalledWith(CLIENT_ID);
-    // The client-page layout: back, name, code, badge, the format switch, Scarica and Modifica.
+    // The client-page layout: back, name, code, badge, the format switch, Condividi (was Scarica, owner 2026-12-15) and Modifica.
     expect(html).toMatch(/href="\/case-studies"[^>]*>.*Torna alle case history<\/a>/);
     expect(html).toMatch(/<h1[^>]*>Rebrand Lumen 2026<\/h1>/);
     expect(html).not.toContain("h-dvh");
@@ -207,7 +207,10 @@ describe("CaseViewPage", () => {
     expect(html).toContain("LUM-2026-01");
     expect(html).toContain('data-status="approved"');
     expect(html).toContain('aria-label="Formato"');
-    expect(html).toContain('aria-label="Scarica Rebrand Lumen 2026"');
+    expect(html).toContain('aria-label="Condividi Rebrand Lumen 2026"');
+    // In Presentazione, Copia link beside Schermo intero, then a one-click Scarica of the format in view.
+    expect(html).toContain('aria-label="Copia link"');
+    expect(html).toContain('aria-label="Scarica Presentazione"');
     expect(html).toMatch(new RegExp(`href="/case-studies/${ID}/configurator"[^>]*>.*Modifica</a>`));
     // The preview at every width: the dropdown below 1280 px, no narrow-screen message.
     expect(html).toMatch(/<select[^>]*>.*Presentazione · 16:9<\/option>/);
@@ -384,7 +387,8 @@ describe("CaseViewPage", () => {
     requireSurface.mockResolvedValue(shellFor("account_sales_social"));
     const html = await render();
     expect(html).toContain("Rebrand Lumen 2026");
-    expect(html).toContain('aria-label="Scarica Rebrand Lumen 2026"');
+    // The sales role may share too: Condividi, without Modifica.
+    expect(html).toContain('aria-label="Condividi Rebrand Lumen 2026"');
     expect(html).not.toContain("Modifica");
     expect(html).not.toContain("/configurator");
   });

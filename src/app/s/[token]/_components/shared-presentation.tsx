@@ -48,6 +48,8 @@ export function SharedPresentation({ name, formatId, template, pages, assets, va
   const [index, setIndex] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [full, setFull] = useState(false);
+  // The first slide shows at once; only a page change fades in (a fade on load can start late and leave it dull).
+  const [moved, setMoved] = useState(false);
   const still = useSyncExternalStore(
     subscribeReducedMotion,
     () => window.matchMedia?.(REDUCED_MOTION).matches === true,
@@ -64,7 +66,13 @@ export function SharedPresentation({ name, formatId, template, pages, assets, va
   const atStart = index <= 0;
   const atEnd = index >= count - 1;
 
-  const step = useCallback((delta: -1 | 1) => setIndex((current) => Math.max(0, Math.min(count - 1, current + delta))), [count]);
+  const step = useCallback(
+    (delta: -1 | 1) => {
+      setMoved(true);
+      setIndex((current) => Math.max(0, Math.min(count - 1, current + delta)));
+    },
+    [count],
+  );
 
   useLayoutEffect(() => {
     const el = stage.current;
@@ -156,7 +164,7 @@ export function SharedPresentation({ name, formatId, template, pages, assets, va
           <div
             key={page.pageKey}
             data-slide={page.pageKey}
-            className={cn("relative shrink-0 overflow-hidden", !full && "rounded-md shadow-page", !still && "animate-enter")}
+            className={cn("relative shrink-0 overflow-hidden", !full && "rounded-md shadow-page", !still && moved && "animate-enter")}
             style={{ width: slideWidth } as CSSProperties}
           >
             <RenderedPage formatId={formatId} template={templateOfPage(page, template)} page={page} number={index + 1} assets={assets} values={values} animateTexts={false} />

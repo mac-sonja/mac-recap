@@ -25,7 +25,17 @@ const VALUES: BoundValues = {
 const FORMATS = starterFormats();
 
 /** The page's part: the format and the slide, as `CaseView` holds them. */
-function Harness({ formats = FORMATS, trial = false, reducedMotion = false }: { formats?: Record<FormatId, Page[]>; trial?: boolean; reducedMotion?: boolean }) {
+function Harness({
+  formats = FORMATS,
+  trial = false,
+  reducedMotion = false,
+  onCopyLink,
+}: {
+  formats?: Record<FormatId, Page[]>;
+  trial?: boolean;
+  reducedMotion?: boolean;
+  onCopyLink?: () => void;
+}) {
   const [formatId, setFormatId] = useState<FormatId>(FORMAT_IDS[0]);
   const [slide, setSlide] = useState(0);
   const pages = formats[formatId];
@@ -45,6 +55,7 @@ function Harness({ formats = FORMATS, trial = false, reducedMotion = false }: { 
       onStep={(delta) => setSlide((s) => Math.max(0, Math.min(pages.length - 1, s + delta)))}
       caption="Rebrand Lumen"
       reducedMotion={reducedMotion}
+      {...(onCopyLink === undefined ? {} : { onCopyLink })}
     />
   );
 }
@@ -136,6 +147,16 @@ afterEach(() => {
 });
 
 describe("CaseViewer", () => {
+  it("shows Copia link in the toolbar only when it is given one (owner 2026-12-15: the case page gives it in Presentazione)", () => {
+    const onCopyLink = vi.fn();
+    render(<Harness onCopyLink={onCopyLink} />);
+    fireEvent.click(button(dict.share.copyLink));
+    expect(onCopyLink).toHaveBeenCalledOnce();
+    cleanup();
+    render(<Harness />);
+    expect(screen.queryByRole("button", { name: dict.share.copyLink, hidden: true })).toBeNull();
+  });
+
   it("pages one slide at a time: ‹ › inactive at the ends but keeping focus, the dots and the counter follow", () => {
     render(<Harness />);
     const pages = FORMATS.presentazione_16_9;

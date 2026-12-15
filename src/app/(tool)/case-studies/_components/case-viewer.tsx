@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronDown, Maximize, Minimize, Minus, Plus } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
+import { ChevronDown, Link2, Maximize, Minimize, Minus, Plus } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { InstagramSwitch, RenderedPage } from "@/app/(wizard)/_components/configurator/canvas";
 import { InstagramOverlay, type InstagramView } from "@/app/(wizard)/_components/configurator/instagram-overlay";
 import { NAV } from "@/app/(wizard)/_components/configurator/slideshow";
@@ -35,6 +35,10 @@ export interface CaseViewerProps {
    * bound values, by its key; a page it doesn't name uses `template` and `values`.
    */
   partOf?: (page: Page) => { template: string; values: BoundValues } | undefined;
+  /** Owner 2026-12-15: **Copia link** left of Schermo intero (an approved case's page); without it, none. */
+  onCopyLink?: () => void;
+  /** Owner 2026-12-15: a control right of Copia link (the case page's one-click Scarica of the format in view). */
+  downloadSlot?: ReactNode;
 }
 
 /** The zoom steps, in % of Adatta (the size where the slide fits the panel). */
@@ -136,6 +140,8 @@ export function CaseViewer({
   caption,
   reducedMotion,
   partOf,
+  onCopyLink,
+  downloadSlot,
 }: CaseViewerProps) {
   const copy = it.caseView.viewer;
   const nav = it.configurator.preview;
@@ -360,6 +366,19 @@ export function CaseViewer({
                 <Plus aria-hidden="true" className="size-3.5" />
               </button>
             </div>
+            {onCopyLink !== undefined && (
+              <button
+                type="button"
+                aria-label={it.share.copyLink}
+                title={it.share.copyLink}
+                aria-haspopup="dialog"
+                onClick={onCopyLink}
+                className={cn(ICON_BUTTON, "size-8 bg-surface-raised text-foreground shadow-control")}
+              >
+                <Link2 aria-hidden="true" className="size-4" />
+              </button>
+            )}
+            {downloadSlot}
             {canFull && (
               <button
                 ref={enterButton}

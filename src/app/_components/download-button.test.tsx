@@ -7,7 +7,7 @@ import { DOWNLOAD_GIVE_UP_MS, DOWNLOAD_POLL_MS, DownloadButton, type DownloadPol
 
 const LABEL = fill(dict.download.caseLabel, { name: "Rebrand Lumen" });
 const TITLE = fill(dict.download.caseTitle, { name: "Rebrand Lumen" });
-const FILE = { url: "https://storage.test/signed?download=x", fileName: "LUM-2026-01 Rebrand Lumen – Presentazione.pdf" };
+const FILE = { url: "https://storage.test/signed?download=x", fileName: "Presentazione – LUM-2026-01 Rebrand Lumen.pdf" };
 
 const FAILED = fill(dict.download.failedCase, { name: "Rebrand Lumen" });
 
@@ -315,5 +315,40 @@ describe("DownloadButton (owner, 2026-12-01: a note on what was left out)", () =
     await choose();
     expect(dialog().open).toBe(false);
     expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});
+
+describe("DownloadButton quick (owner 2026-12-15: the case viewer's icon)", () => {
+  const QUICK = fill(dict.download.viewerLabel, { format: CAROSELLO });
+  const quick = (onDownload: (formats: string[]) => Promise<DownloadStart>) =>
+    render(
+      <DownloadButton
+        label={LABEL}
+        title={TITLE}
+        description={dict.download.caseDescription}
+        onDownload={onDownload}
+        failedMessage={FAILED}
+        quick={{ format: "carosello_1_1", label: QUICK }}
+      />,
+    );
+
+  it("downloads the format at once on one click, without opening the picker", async () => {
+    const onDownload = vi.fn(async (): Promise<DownloadStart> => ({ kind: "ready", ...FILE }));
+    quick(onDownload);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: QUICK, hidden: true }));
+    });
+    expect(onDownload).toHaveBeenCalledExactlyOnceWith(["carosello_1_1"]);
+    expect(dialog().open).toBe(false);
+    expect(clicked).toEqual([{ href: FILE.url, download: FILE.fileName }]);
+  });
+
+  it("opens the picker only to say why, when the download is refused", async () => {
+    quick(async () => ({ kind: "refused", message: dict.download.notApproved }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: QUICK, hidden: true }));
+    });
+    expect(dialog().open).toBe(true);
+    expect(screen.getByRole("alert", { hidden: true }).textContent).toBe(dict.download.notApproved);
   });
 });

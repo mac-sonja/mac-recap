@@ -306,7 +306,7 @@ describe("requestCollection (Story 5.10b)", () => {
     vi.mocked(d.exports.findByHash).mockResolvedValue(ok(record(file.drawings[0].contentHash, [...file.parts])));
     expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9", "carosello_1_1"] })).toMatchObject({
       ok: true,
-      value: { status: "ready", fileName: "Pitch moda – Presentazione.pdf", leftOut: ["carosello_1_1"] },
+      value: { status: "ready", fileName: "Presentazione – Pitch moda.pdf", leftOut: ["carosello_1_1"] },
     });
   });
 
@@ -355,7 +355,7 @@ describe("requestCollection (Story 5.10b)", () => {
     const file = await collectionNow(d);
     vi.mocked(d.exports.findByHash).mockResolvedValue(ok(record(file.drawings[0].contentHash, [...file.parts])));
     expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9"] })).toEqual(
-      ok({ status: "ready", exportId: EXPORT_ID, url: "https://storage.test/signed", fileName: "Pitch moda – Presentazione.pdf" }),
+      ok({ status: "ready", exportId: EXPORT_ID, url: "https://storage.test/signed", fileName: "Presentazione – Pitch moda.pdf" }),
     );
     expect(d.enqueue).not.toHaveBeenCalled();
     expect(d.recordCollectionEvent).toHaveBeenCalledExactlyOnceWith(ACTOR, { collectionId: COLLECTION_ID, exportId: EXPORT_ID, format: "presentazione_16_9" });
@@ -514,7 +514,7 @@ describe("collectionStatus (Story 5.10b)", () => {
     vi.mocked(d.exports.findByHash).mockResolvedValue(ok(record(file.drawings[0].contentHash, [...file.parts])));
     expect(await makeRequestCollection(d)(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9"] })).toMatchObject({
       ok: true,
-      value: { fileName: "Raccolta – Presentazione.pdf" },
+      value: { fileName: "Presentazione – Raccolta.pdf" },
     });
   });
 

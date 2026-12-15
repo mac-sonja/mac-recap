@@ -432,7 +432,7 @@ describe("export handler, bundles (Story 5.4)", () => {
     expect(zip?.byteLength).toBe(bundle.sizeBytes);
     const entries = readStoredZip(zip!);
     expect(entries.map((e) => e.name)).toEqual([
-      "LUM-2026-01 Rebrand Lumen – Presentazione.pdf",
+      "Presentazione – LUM-2026-01 Rebrand Lumen.pdf",
       "Carosello/01.png",
       "Carosello/02.png",
       "Carosello/03.png",
@@ -657,7 +657,7 @@ describe("export handler, client packs (Story 5.9a)", () => {
 
     // The same inputs: the stored pack, no new job, named after the client, an event per case.
     const again = await rig.request(ACTOR, { clientId: CLIENT_ID, formats: ["presentazione_16_9"] });
-    expect(again).toMatchObject({ ok: true, value: { status: "ready", exportId: row.id, fileName: "LUM Lumen Srl – Presentazione.pdf" } });
+    expect(again).toMatchObject({ ok: true, value: { status: "ready", exportId: row.id, fileName: "Presentazione – LUM Lumen Srl.pdf" } });
     expect(rig.jobs).toHaveLength(1);
     expect(rig.recordEvent).toHaveBeenCalledTimes(3);
   });
@@ -780,7 +780,7 @@ describe("export handler, collections (Story 5.10b)", () => {
 
     // The same inputs: the stored file, no new job, named after the collection, one event.
     const again = await rig.request(ACTOR, { collectionId: COLLECTION_ID, formats: ["presentazione_16_9"] });
-    expect(again).toMatchObject({ ok: true, value: { status: "ready", exportId: row.id, fileName: "Pitch moda – Presentazione.pdf" } });
+    expect(again).toMatchObject({ ok: true, value: { status: "ready", exportId: row.id, fileName: "Presentazione – Pitch moda.pdf" } });
     expect(rig.jobs).toHaveLength(1);
     expect(rig.recordCollectionEvent).toHaveBeenCalledExactlyOnceWith(ACTOR, { collectionId: COLLECTION_ID, exportId: row.id, format: "presentazione_16_9" });
   });
