@@ -38,14 +38,13 @@ afterEach(() => {
 });
 
 describe("ClientsTable", () => {
-  it("lists by name A–Z with the code in mono, the case count and the profile state", () => {
+  it("lists by name A–Z with no code (owner 2026-12-15), the case count and the profile state", () => {
     render(<ClientsTable rows={rows} canManage />);
     expect(names()).toEqual(["Acme", "Città di Torino", "Lumen Srl"]);
     expect(sortSelect().value).toBe("name-asc");
     const lumen = card("Lumen Srl");
     expect(lumen.getAttribute("data-client-id")).toBe(LUMEN.id);
-    const code = within(lumen).getByText("LUM");
-    expect(code.className).toContain("font-mono");
+    expect(within(lumen).queryByText("LUM")).toBeNull();
     expect(within(lumen).getByText(fill(dict.clients.caseCount, { n: 2 }))).toBeTruthy();
     // Owner 2026-12-14: a complete profile has no tag; only an incomplete one does.
     expect(within(lumen).queryByText(dict.clients.complete)).toBeNull();

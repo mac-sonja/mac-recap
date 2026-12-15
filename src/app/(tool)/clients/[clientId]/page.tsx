@@ -159,10 +159,7 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
             <h1 className="font-heading text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-foreground-strong">
               {client.name}
             </h1>
-            <p className="font-mono text-xs text-foreground-muted">
-              <span className="sr-only">{it.clients.detail.code} </span>
-              {client.code}
-            </p>
+            {/* Owner 2026-12-15: no client code under the name. */}
             {/* Story 5.9b: the intro's status is for the roles that work on clients, not read-only ones. */}
             {readOnly || intro.value === null ? null : (
               <IntroStatus status={intro.value.status} href={can(actor, "edit") ? clientConfiguratorHref(client.id) : undefined} />
