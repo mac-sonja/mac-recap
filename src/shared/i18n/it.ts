@@ -1393,6 +1393,8 @@ export const it = {
   tagFilters: {
     businessLines: "Servizi",
     industries: "Settori",
+    /** The one-row list's name for screen readers (Raccolte, owner 2026-12-15). */
+    all: "Filtra per tag",
   },
   caseViews: {
     label: "Vista",

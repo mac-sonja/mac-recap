@@ -304,6 +304,7 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
         selected={tags}
         onToggle={(group, key) => setTags((t) => toggleTag(t, group, key))}
         industryLabel={sectorLabel}
+        oneRow
       />
 
       {/* Always mounted, so screen readers announce the no-results message when it appears. */}
