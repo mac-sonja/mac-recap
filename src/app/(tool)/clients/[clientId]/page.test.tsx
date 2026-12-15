@@ -233,6 +233,9 @@ describe("ClientPage", () => {
     expect(edit).toContain("lg:inline-flex");
     const newCase = html.match(new RegExp(`<a [^>]*>${dict.clients.detail.newCase}</a>`))?.[0] ?? "";
     expect(newCase).toContain(`href="${NEW_HREF}"`);
+    // Owner 2026-12-15: Modifica on the top right, after the profile and its Scarica / new-case row.
+    expect(html.indexOf(edit)).toBeGreaterThan(html.indexOf(newCase));
+    expect(html).toMatch(new RegExp(`<div class="shrink-0"><a [^>]*>(?:(?!</a>).)*${dict.clients.edit}</a></div>`));
     // With a case, the header's call to action is back (RECAP-100).
     expect(html.indexOf(`href="${NEW_HREF}"`)).toBeLessThan(html.indexOf("client-cases-heading"));
     // The table shows no case code (owner 2026-12-14).

@@ -141,6 +141,11 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
     panel = { caseCount };
   }
 
+  // Story 5.9a/5.9b: the client's pack, with at least one approved case, for every role that may download it.
+  const showPack = can(actor, "download client pack", { status: "approved" });
+  // RECAP-100: with no cases the empty table's own call to action is the only one; the header's comes back with the first case.
+  const showNewCase = canCreate && rows.length > 0;
+
   return (
     <div className="flex flex-col gap-8">
       <Link
@@ -150,41 +155,48 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
         <ChevronLeft aria-hidden="true" className="size-4" />
         {it.clients.detail.back}
       </Link>
-      <div className="flex flex-wrap items-start justify-between gap-6">
-        <div className="flex min-w-0 items-start gap-5">
-          {client.logoUrl === null ? null : (
-            <LogoTile src={client.logoUrl} alt={fill(it.clients.detail.logoAlt, { name: client.name })} className="size-20" />
-          )}
-          <div className="flex min-w-0 flex-col gap-2">
-            <h1 className="font-heading text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-foreground-strong">
-              {client.name}
-            </h1>
-            {/* Owner 2026-12-15: no client code under the name. */}
-            {/* Story 5.9b: the intro's status is for the roles that work on clients, not read-only ones. */}
-            {readOnly || intro.value === null ? null : (
-              <IntroStatus status={intro.value.status} href={can(actor, "edit") ? clientConfiguratorHref(client.id) : undefined} />
+      {/* Owner 2026-12-15: Modifica on the top right; Scarica and the new-case call to action under the profile. */}
+      <div className="flex items-start justify-between gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex min-w-0 items-start gap-5">
+            {client.logoUrl === null ? null : (
+              <LogoTile src={client.logoUrl} alt={fill(it.clients.detail.logoAlt, { name: client.name })} className="size-20" />
             )}
-            {client.industry === null ? null : (
-              <IndustryPills options={sectors.value} selected={client.industry} label={it.clients.detail.industries} />
-            )}
-            {client.description === null ? null : (
-              <p className="max-w-prose whitespace-pre-line font-body text-[15px] leading-relaxed text-foreground-muted">{client.description}</p>
-            )}
+            <div className="flex min-w-0 flex-col gap-2">
+              <h1 className="font-heading text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-foreground-strong">
+                {client.name}
+              </h1>
+              {/* Owner 2026-12-15: no client code under the name. */}
+              {/* Story 5.9b: the intro's status is for the roles that work on clients, not read-only ones. */}
+              {readOnly || intro.value === null ? null : (
+                <IntroStatus status={intro.value.status} href={can(actor, "edit") ? clientConfiguratorHref(client.id) : undefined} />
+              )}
+              {client.industry === null ? null : (
+                <IndustryPills options={sectors.value} selected={client.industry} label={it.clients.detail.industries} />
+              )}
+              {client.description === null ? null : (
+                <p className="max-w-prose whitespace-pre-line font-body text-[15px] leading-relaxed text-foreground-muted">{client.description}</p>
+              )}
+            </div>
           </div>
+          {showPack || showNewCase ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {showPack && (
+                <ClientPackButton clientId={client.id} name={client.name} approvedCount={approvedCount} introApproved={introApproved} size="action" />
+              )}
+              {showNewCase && (
+                <Link href={newHref} className={PRIMARY_ACTION}>
+                  {it.clients.detail.newCase}
+                </Link>
+              )}
+            </div>
+          ) : null}
         </div>
-        <div className="flex items-center gap-2">
-          {/* Story 5.9a/5.9b: the client's pack, with at least one approved case, for every role that may download it. */}
-          {can(actor, "download client pack", { status: "approved" }) && (
-            <ClientPackButton clientId={client.id} name={client.name} approvedCount={approvedCount} introApproved={introApproved} size="action" />
-          )}
-          {canManage && <EditClientButton clientId={client.id} />}
-          {/* RECAP-100: with no cases the empty table's own call to action is the only one; the header's comes back with the first case. */}
-          {canCreate && rows.length > 0 && (
-            <Link href={newHref} className={PRIMARY_ACTION}>
-              {it.clients.detail.newCase}
-            </Link>
-          )}
-        </div>
+        {canManage && (
+          <div className="shrink-0">
+            <EditClientButton clientId={client.id} />
+          </div>
+        )}
       </div>
       <section className="flex flex-col gap-4" aria-labelledby="client-cases-heading">
         <h2 id="client-cases-heading" className="font-heading text-lg font-semibold tracking-[-0.01em] text-foreground-strong">
