@@ -216,7 +216,17 @@ export function ShareLinkDialog({ open, onClose, caseId, name }: ShareLinkDialog
     setNotice(null);
     setAsking(false);
     try {
-      const result = await copyShareLink({ caseId, format: SHARE_FORMAT });
+      const request = copyShareLink({ caseId, format: SHARE_FORMAT });
+      // The copy starts in the click itself, with the address to come: Safari refuses a copy made
+      // after waiting on the server (the click no longer counts). Without ClipboardItem it waits.
+      const address = request.then((result) => (result.ok ? urlOf(result.value) : Promise.reject(new Error(result.error.code))));
+      const copying =
+        typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function"
+          ? navigator.clipboard.write([new ClipboardItem({ "text/plain": address.then((url) => new Blob([url], { type: "text/plain" })) })])
+          : address.then((url) => navigator.clipboard.writeText(url));
+      // A refused link rejects the copy too: that is said below, not left unhandled.
+      copying.catch(() => {});
+      const result = await request;
       if (!result.ok) {
         setNotice({
           kind: "alert",
@@ -226,7 +236,7 @@ export function ShareLinkDialog({ open, onClose, caseId, name }: ShareLinkDialog
       }
       setLink(result.value);
       try {
-        await navigator.clipboard.writeText(urlOf(result.value));
+        await copying.catch(() => navigator.clipboard.writeText(urlOf(result.value)));
         setManual(false);
         setCopied(true);
         setNotice({ kind: "status", text: it.share.copiedStatus });
