@@ -80,7 +80,7 @@ describe("prepare an export for the browser (owner 2026-12-11)", () => {
   it("a collection is named after it; a Presentazione per client group, each part drawn as plain data", async () => {
     const prepared = await makePrepareCollection({ ...collectionDeps(), ...drawDeps() })({ collectionId: COLLECTION_ID, formats: ["presentazione_16_9"] });
     if (!prepared.ok) throw new Error(prepared.error.code);
-    expect(prepared.value.fileName).toBe("Pitch moda – Presentazione.pdf");
+    expect(prepared.value.fileName).toBe("Presentazione – Pitch moda.pdf");
     const [drawing] = prepared.value.drawings;
     expect(drawing!.input.kind).toBe("parts");
     const html = exportHtmlOf(JSON.parse(JSON.stringify(drawing!.input)), drawing!.size, "");

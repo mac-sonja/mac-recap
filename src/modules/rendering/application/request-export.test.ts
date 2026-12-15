@@ -78,11 +78,11 @@ describe("requestExport (Story 5.3)", () => {
     vi.mocked(d.exports.findByHash).mockResolvedValue(ok(record(hash)));
     const result = await makeRequestExport(d)(ACTOR, { caseId: CASE_ID, format: "presentazione_16_9" });
     expect(result).toEqual(
-      ok({ status: "ready", exportId: EXPORT_ID, url: "https://storage.test/signed", fileName: "LUM-2026-01 Rebrand Lumen – Presentazione.pdf" }),
+      ok({ status: "ready", exportId: EXPORT_ID, url: "https://storage.test/signed", fileName: "Presentazione – LUM-2026-01 Rebrand Lumen.pdf" }),
     );
     expect(d.enqueue).not.toHaveBeenCalled();
     expect(d.exports.findByHash).toHaveBeenCalledWith(hash);
-    expect(d.storage.presignDownload).toHaveBeenCalledWith(`exports/${hash}/presentazione_16_9.pdf`, EXPORT_URL_TTL_SECONDS, "LUM-2026-01 Rebrand Lumen – Presentazione.pdf");
+    expect(d.storage.presignDownload).toHaveBeenCalledWith(`exports/${hash}/presentazione_16_9.pdf`, EXPORT_URL_TTL_SECONDS, "Presentazione – LUM-2026-01 Rebrand Lumen.pdf");
     expect(EXPORT_URL_TTL_SECONDS).toBeLessThanOrEqual(15 * 60);
     expect(d.recordEvent).toHaveBeenCalledExactlyOnceWith(ACTOR, {
       caseId: CASE_ID,
@@ -242,7 +242,7 @@ describe("exportStatus (Story 5.3)", () => {
     vi.mocked(d.exports.findById).mockResolvedValue(ok(record("a".repeat(64), { format: "carosello_1_1", path: `exports/${"a".repeat(64)}/carosello_1_1.zip`, contentType: "application/zip" })));
     expect(await makeExportStatus(d)(ACTOR, { caseId: CASE_ID, exportId: EXPORT_ID })).toMatchObject({
       ok: true,
-      value: { fileName: "LUM-2026-01 Nuovo nome – Carosello.zip" },
+      value: { fileName: "Carosello – LUM-2026-01 Nuovo nome.zip" },
     });
   });
 });

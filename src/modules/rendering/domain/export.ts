@@ -387,12 +387,12 @@ export function bundleHashInput(formats: readonly { format: ExportFormatId; cont
 const UNSAFE_IN_FILE_NAME = /[\u0000-\u001f\u007f/\\:*?"<>|]+/g;
 
 /**
- * The downloaded file's name: `{code} {name} – {Format}.{ext}`, e.g.
- * `LUM-2026-01 Rebrand Lumen – Presentazione.pdf`. Characters a file system refuses
+ * The downloaded file's name: `{Format} – {code} {name}.{ext}`, e.g.
+ * `Presentazione – LUM-2026-01 Rebrand Lumen.pdf` (owner 2026-12-15: the format first). Characters a file system refuses
  * become a space; runs of spaces collapse; the name part is cut to 120 characters.
  */
 export function exportFileName(code: string, name: string, format: ExportFormatId): string {
-  return `${fileHead(code, name)} – ${getFormat(format).name}.${EXPORT_FILES[format].extension}`;
+  return `${getFormat(format).name} – ${fileHead(code, name)}.${EXPORT_FILES[format].extension}`;
 }
 
 const cleanName = (text: string) => text.replace(UNSAFE_IN_FILE_NAME, " ").replace(/\s+/g, " ").trim();
@@ -409,7 +409,7 @@ export const COLLECTION_FILE_FALLBACK = "Raccolta";
 /**
  * The name a collection's files are named after (Story 5.10b): its name, or
  * `COLLECTION_FILE_FALLBACK` when cleaning leaves nothing (a name of only unsafe characters).
- * Used with an empty code: `{name} – {Format}.{ext}`, `{name}.zip`.
+ * Used with an empty code: `{Format} – {name}.{ext}`, `{name}.zip`.
  */
 export function collectionFileName(name: string): string {
   return fileHead("", name) === "" ? COLLECTION_FILE_FALLBACK : name;

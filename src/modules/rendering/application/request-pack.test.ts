@@ -186,7 +186,7 @@ describe("requestPack (Story 5.9a)", () => {
     const parts = [...pack.parts];
     vi.mocked(d.exports.findByHash).mockResolvedValue(ok(record(pack.drawings[0].contentHash, parts)));
     const result = await makeRequestPack(d)(ACTOR, { clientId: CLIENT_ID, formats: ["presentazione_16_9"] });
-    expect(result).toEqual(ok({ status: "ready", exportId: EXPORT_ID, url: "https://storage.test/signed", fileName: "LUM Lumen Srl – Presentazione.pdf" }));
+    expect(result).toEqual(ok({ status: "ready", exportId: EXPORT_ID, url: "https://storage.test/signed", fileName: "Presentazione – LUM Lumen Srl.pdf" }));
     expect(d.enqueue).not.toHaveBeenCalled();
     expect(d.recordEvent).toHaveBeenCalledTimes(3);
     expect(d.recordEvent).toHaveBeenCalledWith(ACTOR, {

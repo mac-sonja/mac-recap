@@ -44,19 +44,19 @@ describe("export formats (Story 5.3)", () => {
 });
 
 describe("exportFileName", () => {
-  it("is `{code} {name} – {Format}.{ext}`", () => {
-    expect(exportFileName("LUM-2026-01", "Rebrand Lumen", "presentazione_16_9")).toBe("LUM-2026-01 Rebrand Lumen – Presentazione.pdf");
-    expect(exportFileName("LUM-2026-01", "Rebrand Lumen", "carosello_1_1")).toBe("LUM-2026-01 Rebrand Lumen – Carosello.zip");
+  it("is `{Format} – {code} {name}.{ext}` (owner 2026-12-15: the format first)", () => {
+    expect(exportFileName("LUM-2026-01", "Rebrand Lumen", "presentazione_16_9")).toBe("Presentazione – LUM-2026-01 Rebrand Lumen.pdf");
+    expect(exportFileName("LUM-2026-01", "Rebrand Lumen", "carosello_1_1")).toBe("Carosello – LUM-2026-01 Rebrand Lumen.zip");
   });
 
   it("drops characters a file system refuses and collapses spaces", () => {
-    expect(exportFileName("LUM-2026-01", ' A/B:\\C*?"<>| \n  D ', "presentazione_16_9")).toBe("LUM-2026-01 A B C D – Presentazione.pdf");
+    expect(exportFileName("LUM-2026-01", ' A/B:\\C*?"<>| \n  D ', "presentazione_16_9")).toBe("Presentazione – LUM-2026-01 A B C D.pdf");
   });
 
   it("cuts a very long name", () => {
     const name = exportFileName("X", "a".repeat(500), "carosello_1_1");
     expect(name.length).toBeLessThan(150);
-    expect(name.endsWith(" – Carosello.zip")).toBe(true);
+    expect(name).toBe(`Carosello – X ${"a".repeat(120)}.zip`);
   });
 });
 
@@ -101,11 +101,11 @@ describe("bundles (Story 5.4)", () => {
     expect(bundleFileName("LUM-2026-01", "Rebrand Lumen")).toBe("LUM-2026-01 Rebrand Lumen.zip");
     expect(bundleFileName("LUM-2026-01", ' A/B:\\C*?"<>| \n  D ')).toBe("LUM-2026-01 A B C D.zip");
     expect(recordFileName("LUM-2026-01", "Rebrand Lumen", "bundle")).toBe("LUM-2026-01 Rebrand Lumen.zip");
-    expect(recordFileName("LUM-2026-01", "Rebrand Lumen", "carosello_1_1")).toBe("LUM-2026-01 Rebrand Lumen – Carosello.zip");
+    expect(recordFileName("LUM-2026-01", "Rebrand Lumen", "carosello_1_1")).toBe("Carosello – LUM-2026-01 Rebrand Lumen.zip");
   });
 
   it("hold the PDF at the root under its 5.3 name and the Carosello in a folder", () => {
-    expect(bundleEntryName("LUM-2026-01", "Rebrand Lumen", "presentazione_16_9")).toBe("LUM-2026-01 Rebrand Lumen – Presentazione.pdf");
+    expect(bundleEntryName("LUM-2026-01", "Rebrand Lumen", "presentazione_16_9")).toBe("Presentazione – LUM-2026-01 Rebrand Lumen.pdf");
     expect(bundleEntryName("LUM-2026-01", "Rebrand Lumen", "carosello_1_1")).toBe("Carosello/");
   });
 
@@ -249,9 +249,9 @@ describe("collections (Story 5.10b)", () => {
   });
 
   it("name the file after the collection, without a code", () => {
-    expect(recordFileName("", "Pitch moda", "presentazione_16_9")).toBe("Pitch moda – Presentazione.pdf");
+    expect(recordFileName("", "Pitch moda", "presentazione_16_9")).toBe("Presentazione – Pitch moda.pdf");
     expect(recordFileName("", "Pitch: moda/lusso", "bundle")).toBe("Pitch moda lusso.zip");
-    expect(bundleEntryName("", "Pitch moda", "presentazione_16_9")).toBe("Pitch moda – Presentazione.pdf");
+    expect(bundleEntryName("", "Pitch moda", "presentazione_16_9")).toBe("Presentazione – Pitch moda.pdf");
     expect(bundleEntryName("", "Pitch moda", "carosello_1_1")).toBe(`${getFormat("carosello_1_1").name}/`);
   });
 
@@ -259,8 +259,8 @@ describe("collections (Story 5.10b)", () => {
     expect(collectionFileName("Pitch moda")).toBe("Pitch moda");
     const name = collectionFileName("/:/");
     expect(name).toBe("Raccolta");
-    expect(recordFileName("", name, "presentazione_16_9")).toBe("Raccolta – Presentazione.pdf");
+    expect(recordFileName("", name, "presentazione_16_9")).toBe("Presentazione – Raccolta.pdf");
     expect(recordFileName("", name, "bundle")).toBe("Raccolta.zip");
-    expect(bundleEntryName("", name, "presentazione_16_9")).toBe("Raccolta – Presentazione.pdf");
+    expect(bundleEntryName("", name, "presentazione_16_9")).toBe("Presentazione – Raccolta.pdf");
   });
 });
