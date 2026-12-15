@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Loader2, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { PRESSABLE, PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
 import { ICON_BUTTON, SEG, SEG_BUTTON } from "@/app/(wizard)/_components/configurator/styles";
@@ -150,6 +150,18 @@ export function DownloadButton({
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"file" | "link">("file");
   const onLink = linkTab !== undefined && tab === "link";
+  // Owner 2026-12-15: the Copia link tab is never shorter than Scarica. The popup's height on
+  // Scarica is taken as the tab changes; the link tab's box then grows to make up the difference.
+  const fileHeight = useRef(0);
+  const linkBox = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = linkBox.current;
+    const popup = box?.closest("dialog");
+    if (!onLink || !open || box == null || popup == null) return;
+    box.style.minHeight = "";
+    const short = fileHeight.current - popup.getBoundingClientRect().height;
+    if (short > 0) box.style.minHeight = `${box.getBoundingClientRect().height + short}px`;
+  }, [onLink, open]);
   const [ticked, setTicked] = useState<ExportFormatId[]>(() => defaultTicked(currentFormat));
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -342,13 +354,18 @@ export function DownloadButton({
         {linkTab !== undefined && (
           <div role="group" aria-label={title} className={cn(SEG, "mb-4 flex w-full")}>
             {(["file", "link"] as const).map((key) => (
-              <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={cn(SEG_BUTTON, "flex-1")}>
+              <button key={key} type="button" aria-pressed={tab === key} onClick={(event) => {
+                  if (key === "link" && tab === "file") fileHeight.current = event.currentTarget.closest("dialog")?.getBoundingClientRect().height ?? 0;
+                  setTab(key);
+                }}
+                className={cn(SEG_BUTTON, "flex-1")}
+              >
                 {key === "file" ? it.download.action : linkTab.label}
               </button>
             ))}
           </div>
         )}
-        {onLink && open ? linkTab.content : (
+        {onLink && open ? <div ref={linkBox}>{linkTab.content}</div> : (
         <>
         <fieldset className="flex flex-col gap-2" aria-describedby={describedBy === "" ? undefined : describedBy}>
           <legend className="sr-only">{it.download.formats}</legend>
