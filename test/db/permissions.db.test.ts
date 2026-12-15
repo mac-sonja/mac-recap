@@ -291,7 +291,8 @@ describe("NFR3 guardrail: the permission matrix end to end, signed in per role (
     const admin = allowedTo("admin");
     expect(admin.filter((name) => !owner.includes(name)).sort()).toEqual(Object.keys(EXPECTED["src/app/(tool)/organization/actions.ts"].actions).map((n) => `organization.${n}`).sort());
     expect(owner.filter((name) => !admin.includes(name))).toEqual([]);
-    const sharerOnly = (name: string) => /^(export|client-export|collections|collection)\./.test(name);
+    // A share link (Stories 5.5–5.7) holds a case id and a format only: no case, client or intro row.
+    const sharerOnly = (name: string) => /^(export|client-export|share|collections|collection)\./.test(name);
     expect(allowedTo("account_sales_social").filter((name) => !sharerOnly(name))).toEqual([]);
   });
 
