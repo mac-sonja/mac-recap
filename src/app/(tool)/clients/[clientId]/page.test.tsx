@@ -233,6 +233,8 @@ describe("ClientPage", () => {
     expect(edit).toContain("lg:inline-flex");
     const newCase = html.match(new RegExp(`<a [^>]*>${dict.clients.detail.newCase}</a>`))?.[0] ?? "";
     expect(newCase).toContain(`href="${NEW_HREF}"`);
+    // With a case, the header's call to action is back (RECAP-100).
+    expect(html.indexOf(`href="${NEW_HREF}"`)).toBeLessThan(html.indexOf("client-cases-heading"));
     // The table shows no case code (owner 2026-12-14).
     expect(html).not.toContain("LUM-2026-01");
     expect(html).toContain("Rebrand");
@@ -378,8 +380,9 @@ describe("ClientPage", () => {
     list.mockResolvedValue(ok([]));
     const html = await renderPage();
     expect(html).toContain(dict.clients.detail.noCases);
-    // The header call to action and the empty state's, both preselecting the client.
-    expect(html.split(`href="${NEW_HREF}"`)).toHaveLength(3);
+    // RECAP-100: only the empty state's call to action, preselecting the client; none in the header.
+    expect(html.split(`href="${NEW_HREF}"`)).toHaveLength(2);
+    expect(html.indexOf(`href="${NEW_HREF}"`)).toBeGreaterThan(html.indexOf("client-cases-heading"));
   });
 
   it.each([

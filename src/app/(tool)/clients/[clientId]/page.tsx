@@ -181,7 +181,8 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
             <ClientPackButton clientId={client.id} name={client.name} approvedCount={approvedCount} introApproved={introApproved} size="action" />
           )}
           {canManage && <EditClientButton clientId={client.id} />}
-          {canCreate && (
+          {/* RECAP-100: with no cases the empty table's own call to action is the only one; the header's comes back with the first case. */}
+          {canCreate && rows.length > 0 && (
             <Link href={newHref} className={PRIMARY_ACTION}>
               {it.clients.detail.newCase}
             </Link>
