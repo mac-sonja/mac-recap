@@ -84,7 +84,7 @@ export function CaseRowActions({ caseId, name, status, editHref, canRename, canD
           description={it.download.caseDescription}
           failedMessage={fill(it.download.failedCase, { name })}
           {...caseDownload(caseId)}
-          linkTab={{ label: it.share.copyLink, description: it.share.description, content: <ShareLinkPanel caseId={caseId} /> }}
+          linkTab={{ label: it.share.linkTab, description: it.share.description, content: <ShareLinkPanel caseId={caseId} /> }}
           renderTrigger={({ open }) =>
             menu([...items, { key: "share", label: it.share.action, icon: Share2, onSelect: open }, ...(deleteItem === null ? [] : [deleteItem])])
           }

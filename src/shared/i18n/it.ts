@@ -760,6 +760,8 @@ export const it = {
     label: "Condividi {name}",
     download: "Scarica",
     copyLink: "Copia link",
+    /** The second tab of a row's Condividi popup (owner 2026-12-15); its button stays Copia link. */
+    linkTab: "Condividi link",
     /** The popup's title; `{name}` is the case name. */
     title: "Link di {name}",
     /** Who can open it, said plainly above the link (UX-DR22). */

@@ -459,9 +459,11 @@ describe("CaseStudiesTable", () => {
     expect(within(dialog).getByRole("button", { name: dict.download.action }).getAttribute("aria-pressed")).toBe("true");
     expect(within(dialog).getByRole("checkbox", { name: /Presentazione/ })).toBeTruthy();
     expect(getShareLink).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole("button", { name: dict.share.copyLink, pressed: false }));
+    await user.click(within(dialog).getByRole("button", { name: dict.share.linkTab, pressed: false }));
     expect(within(dialog).queryByRole("checkbox", { name: /Presentazione/ })).toBeNull();
     expect(within(dialog).getByText(dict.share.description)).toBeTruthy();
+    // The tab says Condividi link; the button inside still says Copia link.
+    expect(within(dialog).getByRole("button", { name: dict.share.copyLink })).toBeTruthy();
     expect(getShareLink).toHaveBeenCalledWith({ caseId: "aaaaaaaa-0000-4000-8000-000000000001", format: "presentazione_16_9" });
     expect(push).not.toHaveBeenCalled();
   });
