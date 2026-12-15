@@ -277,16 +277,18 @@ describe("the Editor's Raccolte (owner 2026-12-14)", () => {
     render(<CollectionsTable rows={ROWS} options={OPTIONS} candidates={[]} view="gallery" covers={{}} editorView />);
     const toolbar = screen.getByRole("searchbox").closest("div.flex-wrap")!.parentElement!;
     expect(toolbar.firstElementChild?.contains(screen.getByRole("searchbox"))).toBe(true);
-    const lines = screen.getByRole("group", { name: dict.tagFilters.businessLines });
-    expect(within(lines).getAllByRole("button").map((b) => b.textContent)).toEqual(["Branding", "Video & Motion"]);
+    // One unlabelled row (owner 2026-12-15): the Servizi A–Z, then the Settori A–Z.
+    expect(screen.queryByText(dict.tagFilters.businessLines)).toBeNull();
+    expect(screen.queryByText(dict.tagFilters.industries)).toBeNull();
+    const tags = screen.getByRole("group", { name: dict.tagFilters.all });
+    expect(within(tags).getAllByRole("button").map((b) => b.textContent)).toEqual(["Branding", "Video & Motion", "Food", "Moda"]);
     expect(document.querySelectorAll("[data-cover-tags]")).toHaveLength(2);
     // The Editor creates from the sidebar: no Crea raccolta on the toolbar.
     expect(screen.queryByRole("button", { name: copy.add })).toBeNull();
-    await user.click(within(lines).getByRole("button", { name: "Video & Motion" }));
+    await user.click(within(tags).getByRole("button", { name: "Video & Motion" }));
     expect([...document.querySelectorAll("li[data-collection-id]")].map((li) => li.getAttribute("data-collection-id"))).toEqual(["c2"]);
     // With Video picked, only the industries that still find a raccolta.
-    const industries = screen.getByRole("group", { name: dict.tagFilters.industries });
-    expect(within(industries).getAllByRole("button")).toHaveLength(1);
+    expect(within(tags).getAllByRole("button").map((b) => b.textContent)).toEqual(["Branding", "Video & Motion", "Food"]);
   });
 
   it("gives everyone else the tag filters too (owner 2026-12-15), and the tags over every cover", () => {
