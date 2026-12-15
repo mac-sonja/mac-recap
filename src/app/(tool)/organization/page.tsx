@@ -19,8 +19,8 @@ export default async function UsersPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title={it.users.title} lead={it.users.lead} action={<AddUserButton roles={ASSIGNABLE_ROLES} />} />
-      <UsersTable users={users.value} currentUserId={shell.actor.id} roles={ASSIGNABLE_ROLES} />
+      <PageHeader title={it.users.title} lead={it.users.lead} />
+      <UsersTable users={users.value} currentUserId={shell.actor.id} roles={ASSIGNABLE_ROLES} action={<AddUserButton roles={ASSIGNABLE_ROLES} />} />
     </div>
   );
 }

@@ -59,7 +59,7 @@ export interface CaseStudiesTableProps {
   /** The empty state's call to action label. */
   emptyAction?: string;
   /**
-   * Shows **Crea case history** at the left of the toolbar (the Case history page, with `create case`).
+   * Shows **Crea case history** at the right of the toolbar (the Case history page, with `create case`).
    * A client's page leaves it out: its header already has its own call to action.
    */
   showCreate?: boolean;
@@ -375,15 +375,8 @@ export function CaseStudiesTable({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* The Editor's list puts its search first, on the left (owner 2026-12-14). */}
-        {showCreate ? (
-          <Link href={newHref} className={cn(PRIMARY_ACTION, "hidden lg:inline-flex")}>
-            {it.caseStudies.add}
-          </Link>
-        ) : tagFilter !== undefined ? null : (
-          <span />
-        )}
-        <div className={cn("flex flex-wrap items-center gap-3", tagFilter === undefined ? "ml-auto justify-end" : "justify-start")}>
+        {/* Search and filters on the left, Crea case history on the right, on every list page (owner 2026-12-15). */}
+        <div className="flex flex-wrap items-center gap-3">
           <label htmlFor={searchId} className="sr-only">
             {it.caseStudies.search.label}
           </label>
@@ -402,6 +395,11 @@ export function CaseStudiesTable({
           </div>
           {showStatusFilter && <StatusSegments value={status} onChange={setStatus} counts={counts} />}
         </div>
+        {showCreate && (
+          <Link href={newHref} className={cn(PRIMARY_ACTION, "ml-auto hidden lg:inline-flex")}>
+            {it.caseStudies.add}
+          </Link>
+        )}
       </div>
 
       {tagFilter !== undefined && <TagFacets available={availableTagsNow} selected={tags} onToggle={(group, key) => setTags((t) => toggleTag(t, group, key))} industryLabel={industryLabel} />}

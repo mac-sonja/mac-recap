@@ -976,6 +976,13 @@ export const it = {
     removeLabel: "Rimuovi {name}",
     you: "tu",
     empty: "Nessun utente, per ora.",
+    search: {
+      label: "Cerca per nome, email, ruolo o permessi",
+      placeholder: "Cerca utente…",
+    },
+    /** `{query}` is filled with the search text. */
+    noResults: "Nessun utente per “{query}”.",
+    clearSearch: "Azzera la ricerca",
     addDialog: {
       title: "Aggiungi utente",
       description: "Riceverà un'email per scegliere la password.",

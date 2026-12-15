@@ -53,8 +53,8 @@ export interface CollectionsTableProps {
   /** The Galleria's covers by collection id, drawn on the server. */
   covers?: Readonly<Record<string, ReactNode>>;
   /**
-   * The Editor's Raccolte (owner 2026-12-14): the search on the left, the tags as filters (both
-   * views), and in the Galleria the tags over the cover, shown on hover.
+   * The Editor's Raccolte (owner 2026-12-14): no Crea raccolta on the toolbar (the sidebar's
+   * + Nuova raccolta). The search and the tag filters are on every role's page (owner 2026-12-15).
    */
   editorView?: boolean;
   /** Opened from the Editor's sidebar **+ Nuova raccolta** (`?nuova=1`): the create dialog starts open. */
@@ -131,8 +131,8 @@ const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
 
 /**
  * The Raccolte list (owner 2026-12-01, laid out like the Case history table). The toolbar has
- * **Crea raccolta** on the left, always (the two-step dialog, its cases picked by the tags), and
- * the search on the right: name, tag labels and creator (case- and accent-insensitive,
+ * the search on the left and **Crea raccolta** on the right (the two-step dialog, its cases picked by the tags);
+ * the search covers name, tag labels and creator (case- and accent-insensitive,
  * debounced; `/` focuses it unless focus is in a text field). Columns Raccolta, Tag, Case, Creata
  * da, the actions (no header text) and Aggiornata last, each sortable; default Aggiornata, newest
  * first. A click anywhere on a row opens the collection (as Case history: not on its links and
@@ -177,7 +177,8 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
 
   const [tags, setTags] = useState<TagSelection>(NO_TAGS);
   const searched = useMemo(() => visibleCollections(rows, query, sort, sectors), [rows, query, sort, sectors]);
-  const visible = useMemo(() => (editorView ? searched.filter((row) => matchesTags(row, tags)) : searched), [searched, tags, editorView]);
+  // The tag filters, for every role (owner 2026-12-15; the Editor's view had them first).
+  const visible = useMemo(() => searched.filter((row) => matchesTags(row, tags)), [searched, tags]);
 
   // Mounted while open: each opening starts from step 1, empty.
   function closeCreate() {
@@ -274,10 +275,9 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
 
   return (
     <div className="flex flex-col gap-4">
-      {/* The Editor's search comes first, on the left, Crea raccolta on the right (owner 2026-12-14). */}
+      {/* The search on the left, Crea raccolta on the right, on every list page (owner 2026-12-15). */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {!editorView && createButton}
-        <div className={cn("flex flex-wrap items-center gap-3", !editorView && "ml-auto justify-end")}>
+        <div className="flex flex-wrap items-center gap-3">
           <label htmlFor={searchId} className="sr-only">
             {copy.search.label}
           </label>
@@ -296,16 +296,15 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
           </div>
         </div>
         {/* The Editor creates from the sidebar's + Nuova raccolta (owner 2026-12-14). */}
+        {!editorView && <div className="ml-auto">{createButton}</div>}
       </div>
 
-      {editorView && (
-        <TagFacets
-          available={availableTags(searched, tags, BUSINESS_LINE_ORDER, sectorLabel)}
-          selected={tags}
-          onToggle={(group, key) => setTags((t) => toggleTag(t, group, key))}
-          industryLabel={sectorLabel}
-        />
-      )}
+      <TagFacets
+        available={availableTags(searched, tags, BUSINESS_LINE_ORDER, sectorLabel)}
+        selected={tags}
+        onToggle={(group, key) => setTags((t) => toggleTag(t, group, key))}
+        industryLabel={sectorLabel}
+      />
 
       {/* Always mounted, so screen readers announce the no-results message when it appears. */}
       <div role="status" className="font-body text-[15px] text-foreground empty:hidden">

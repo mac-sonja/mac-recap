@@ -147,8 +147,8 @@ export function ClientsTable({ rows, canManage, readOnly = false }: ClientsTable
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {addButton ?? <span />}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+        {/* Search and sort on the left, the call to action on the right (owner 2026-12-15). */}
+        <div className="flex flex-wrap items-center gap-3">
           <label htmlFor={searchId} className="sr-only">
             {it.clients.search.label}
           </label>
@@ -184,6 +184,7 @@ export function ClientsTable({ rows, canManage, readOnly = false }: ClientsTable
             <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2 text-foreground-muted" />
           </div>
         </div>
+        {addButton !== undefined && addButton !== null && <div className="ml-auto">{addButton}</div>}
       </div>
 
       {/* Always mounted, so screen readers announce the no-results message when it appears. */}
