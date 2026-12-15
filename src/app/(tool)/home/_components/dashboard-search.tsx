@@ -72,7 +72,7 @@ export function DashboardSearch({ items }: { items: readonly SearchItem[] }) {
     <form
       role="search"
       action="/case-studies"
-      className="relative w-full max-w-xl"
+      className="relative w-full max-w-[27rem]"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
