@@ -1,10 +1,12 @@
 "use client";
 
+import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { DANGER_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
-import { CARD, FIELD, TH } from "@/app/_components/field-styles";
+import { CARD, FIELD, SEARCH_FIELD, SEARCH_ICON, TH } from "@/app/_components/field-styles";
+import { normalizeForSearch } from "@/app/(tool)/case-studies/_components/filter-sort";
 import type { AssignableRole, ListedUser } from "@/modules/access";
 import { formatDate } from "@/shared/i18n/format";
 import { fill, it } from "@/shared/i18n/it";
@@ -14,25 +16,41 @@ import { roleName, usersError } from "./user-messages";
 
 const SMALL_ACTION = "h-8 px-3 text-xs";
 
+/** The Organizzazione search (owner 2026-12-15): name, email, Ruolo or Permessi, case- and accent-insensitive. */
+export function filterUsers(users: readonly ListedUser[], query: string): ListedUser[] {
+  const needle = normalizeForSearch(query.trim());
+  if (needle === "") return [...users];
+  return users.filter((user) =>
+    [user.displayName, user.email, user.jobTitle ?? "", roleName(user.role as AssignableRole)].some((field) => normalizeForSearch(field).includes(needle)),
+  );
+}
+
 /**
  * The Organizzazione list: name (a pending Owner request under it), email, the
  * free-text **Ruolo** (saved when the field loses focus or on Enter), the
  * **Permessi** dropdown, added-on date and **Rimuovi**. A change of Permessi
  * applies at that user's next request; **Approva** grants Owner. Failures (the last
  * admin, above all) show one line above the table and the list reloads.
- * Below 1024 px the table scrolls sideways inside its card.
+ * Below 1024 px the table scrolls sideways inside its card. The toolbar has the search on the
+ * left and `action` (**Aggiungi utente**) on the right, as on every list page (owner 2026-12-15).
  */
 export function UsersTable({
   users,
   currentUserId,
   roles,
+  action,
 }: {
   users: ListedUser[];
   currentUserId: string;
   /** The assignable roles, from the server (`system` is never among them). */
   roles: readonly AssignableRole[];
+  /** The toolbar's call to action, on the right. */
+  action?: ReactNode;
 }) {
   const router = useRouter();
+  const searchId = useId();
+  const [query, setQuery] = useState("");
+  const visible = useMemo(() => filterUsers(users, query), [users, query]);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [removing, setRemoving] = useState<ListedUser | null>(null);
@@ -69,12 +87,41 @@ export function UsersTable({
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor={searchId} className="sr-only">
+            {it.users.search.label}
+          </label>
+          <div className="relative w-72">
+            <Search aria-hidden="true" className={SEARCH_ICON} />
+            <input
+              id={searchId}
+              type="search"
+              autoComplete="off"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={it.users.search.placeholder}
+              className={SEARCH_FIELD}
+            />
+          </div>
+        </div>
+        {action !== undefined && <div className="ml-auto">{action}</div>}
+      </div>
       <p role="alert" className="font-body text-sm text-danger empty:hidden">
         {removing === null ? (failure ?? "") : ""}
       </p>
       <div className={cn(CARD, "overflow-x-auto")}>
         {users.length === 0 ? (
           <p className="px-6 py-10 text-center font-body text-sm text-foreground-muted">{it.users.empty}</p>
+        ) : visible.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+            <p role="status" className="font-body text-sm text-foreground-muted">
+              {fill(it.users.noResults, { query: query.trim() })}
+            </p>
+            <button type="button" onClick={() => setQuery("")} className={SECONDARY_ACTION}>
+              {it.users.clearSearch}
+            </button>
+          </div>
         ) : (
           <table className="w-full min-w-[880px] text-left">
             <thead className="border-b">
@@ -90,7 +137,7 @@ export function UsersTable({
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => {
+              {visible.map((user) => {
                 const pending = user.designerRequestedAt !== null && user.role !== "owner_designer";
                 const role = user.role as AssignableRole;
                 return (

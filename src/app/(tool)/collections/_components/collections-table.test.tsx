@@ -106,12 +106,12 @@ describe("the Raccolte list (Story 5.10a)", () => {
     expect(within(first).getByText("Giulia")).toBeTruthy();
   });
 
-  it("has Crea raccolta on the toolbar's left even with rows, and opens the two-step dialog", async () => {
+  it("has Crea raccolta on the toolbar's right, after the search, even with rows, and opens the two-step dialog", async () => {
     const user = userEvent.setup();
     render(table());
     const create = screen.getByRole("button", { name: copy.add });
     const search = screen.getByRole("searchbox", { name: copy.search.label });
-    expect(create.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(create.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     await user.click(create);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(copy.create.descriptionTags)).toBeTruthy();
@@ -289,9 +289,9 @@ describe("the Editor's Raccolte (owner 2026-12-14)", () => {
     expect(within(industries).getAllByRole("button")).toHaveLength(1);
   });
 
-  it("gives everyone else no tag filters, but the tags over every cover", () => {
+  it("gives everyone else the tag filters too (owner 2026-12-15), and the tags over every cover", () => {
     render(<CollectionsTable rows={ROWS} options={OPTIONS} candidates={[]} view="gallery" covers={{}} />);
-    expect(document.querySelector("[data-tag-facets]")).toBeNull();
+    expect(document.querySelector("[data-tag-facets]")).not.toBeNull();
     expect(document.querySelectorAll("[data-cover-tags]")).toHaveLength(2);
   });
 });
