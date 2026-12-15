@@ -8,7 +8,7 @@ import { DownloadButton } from "@/app/_components/download-button";
 import { StatusBadge } from "@/app/_components/status-badge";
 import type { ConfiguratorHeader } from "@/app/(wizard)/_components/configurator/top-bar";
 import type { Page } from "@/modules/generation";
-import { FORMAT_IDS, isExportFormatId, withBrandPages, type BoundValues, type FormatId, type RenderAsset } from "@/modules/rendering";
+import { caseIntroTitle, FORMAT_IDS, isExportFormatId, withBrandPages, type BoundValues, type FormatId, type RenderAsset } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
 import { ActivityCard, type ActivityCardLine } from "../../_components/activity-card";
 import { caseDownload } from "./case-download";
@@ -106,7 +106,7 @@ export function CaseView({
   const [linkOpen, setLinkOpen] = useState(false);
 
   // In Presentazione, MAC's intro (titled after the case) and outro around the case's pages, as its file has them.
-  const caseTitle = values.case.title;
+  const caseTitle = caseIntroTitle(formats.presentazione_16_9, values.case.title);
   const pages = useMemo(() => withBrandPages(formatId, formats[formatId], caseTitle), [formatId, formats, caseTitle]);
 
   function pickFormat(next: FormatId) {

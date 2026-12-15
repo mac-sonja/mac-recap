@@ -1,7 +1,7 @@
 import type { CaseClientInfo, CaseStudy, CaseStudyRevision } from "@/modules/case-study";
 import type { CaseStudyDocument, Page } from "@/modules/generation";
 import type { DetailsForm } from "@/modules/material";
-import { brandPageCount, caseBrandPages, packBrandPages } from "@/modules/rendering/brand/pages";
+import { brandPageCount, caseBrandPages, caseIntroTitle, packBrandPages } from "@/modules/rendering/brand/pages";
 import { applyCollectionEdits, applySummaryEdits, type CollectionEditSet } from "@/modules/rendering/collection-edits";
 import { composeParts, type ComposePart } from "@/modules/rendering/compose";
 import { bundleHash, collectionHash, collectionPostHash, contentHash, packHash } from "@/modules/rendering/application/content-hash";
@@ -200,7 +200,7 @@ export function drawingOfCase(source: ExportSource): ExportDrawing {
     ],
     pack: false,
     // MAC's intro titled after the case (owner 2026-12-15); drawn in Presentazione only (`composeParts`).
-    brand: caseBrandPages(source.content.case.title),
+    brand: caseBrandPages(caseIntroTitle(source.pages, source.content.case.title)),
     // The case's pages, with MAC's intro and outro around them in Presentazione (`composeParts`).
     pageCount: source.pages.length + brandPageCount(source.format),
     contentHash: source.contentHash,

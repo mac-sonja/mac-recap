@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { boundValuesOf, clientRenderAssetsOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
 import * as caseStudy from "@/modules/case-study";
 import * as material from "@/modules/material";
-import { CASE_TEMPLATE, withBrandPages } from "@/modules/rendering";
+import { CASE_TEMPLATE, caseIntroTitle, withBrandPages } from "@/modules/rendering";
 import * as sharing from "@/modules/sharing";
 import { it } from "@/shared/i18n/it";
 import { SharedPresentation, type SharedPresentationProps } from "./_components/shared-presentation";
@@ -66,7 +66,8 @@ async function resolve(token: string): Promise<SharedPresentationProps | null> {
   const doc = revision.value.doc;
   const values = boundValuesOf(current, info.value, client.value.logoUrl, form.value);
   // MAC's intro carries the case's title, as in its downloaded file.
-  const pages = withBrandPages(format, pagesOfDocument(doc.formats)[format], values.case.title);
+  const formats = pagesOfDocument(doc.formats);
+  const pages = withBrandPages(format, formats[format], caseIntroTitle(formats.presentazione_16_9, values.case.title));
   if (pages.length === 0) return null;
   return {
     name: current.name,

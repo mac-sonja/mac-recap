@@ -74,7 +74,7 @@ describe("contentHash (Story 5.3)", () => {
 
   it("pins EXPORT_RENDER_VERSION: bump it (and this) with any change to how exports are drawn, MAC's pages included", () => {
     // MAC's intro and outro (rendering/brand) are in no content hash: a change to them needs this bump.
-    expect(EXPORT_RENDER_VERSION).toBe(4);
+    expect(EXPORT_RENDER_VERSION).toBe(5);
   });
 
   it("covers EXPORT_RENDER_VERSION, so a bump draws every export again", () => {

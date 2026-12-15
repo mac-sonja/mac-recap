@@ -56,6 +56,7 @@ export {
   brandPageCount,
   caseBrandIntro,
   caseBrandPages,
+  caseIntroTitle,
   packBrandPages,
   NO_BOUND_VALUES,
   hasBrandPages,

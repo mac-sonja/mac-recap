@@ -12,6 +12,7 @@ import {
   BRAND_TITLE_ELEMENT_ID,
   caseBrandIntro,
   caseBrandPages,
+  caseIntroTitle,
   packBrandPages,
   renderFormat,
   withBrandPages,
@@ -365,6 +366,20 @@ describe("MAC's pages around a Presentazione file", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(renderComposed(composeParts([casePart("aaaa", "lumen")], P, { brand: caseBrandPages("Tre brand") }), { still: true }));
     expect(host.querySelector(`[data-brand] [data-element-id="${BRAND_TITLE_ELEMENT_ID}"]`)?.textContent).toBe("Tre brand");
+  });
+
+  it("take a single case's title from its own intro page: the bound Titolo, else its large free text", () => {
+    const pages = caseDoc("dddd").formats[P].pages;
+    const intro = pages.find((p) => p.role === "intro")!;
+    const rest = pages.filter((p) => p !== intro);
+    const withTitle = (el: Record<string, unknown>) => ({ elementId: "dddd0000-0000-4000-8000-0000000000ff", type: "text", style: "xl", provenance: "generated", ...el });
+    const introWith = (title: Record<string, unknown>) => ({ ...intro, blocks: [{ ...intro.blocks[0]!, elements: [withTitle(title)] }] }) as Page;
+    // A free text typed on the intro (what generation writes): the page's words win over the field.
+    expect(caseIntroTitle([introWith({ text: "Tre brand, un solo tono di voce." }), ...rest], "Titolo del campo")).toBe("Tre brand, un solo tono di voce.");
+    // Bound to the case history's title: the field's words.
+    expect(caseIntroTitle([introWith({ binding: { record: "case", field: "title" } }), ...rest], "Titolo del campo")).toBe("Titolo del campo");
+    // No intro page: the case history's title.
+    expect(caseIntroTitle(rest.filter((p) => p.role !== "intro"), "Titolo del campo")).toBe("Titolo del campo");
   });
 
   it("are drawn by their own renderer: the title, MAC's details, the W-Group link, numbered with the file", () => {
