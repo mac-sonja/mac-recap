@@ -125,6 +125,15 @@ export function caseBrandPages(title: string): readonly Page[] {
 }
 
 /**
+ * MAC's pages around a client's pack (owner 2026-12-15): the intro titled "MAC per" and the
+ * client's name instead of "Our projects", then the outro.
+ */
+export function packBrandPages(clientName: string): readonly Page[] {
+  const name = clientName.replace(/\s+/g, " ").trim();
+  return caseBrandPages(name === "" ? "" : `MAC per ${name}`);
+}
+
+/**
  * `pages` as a reader sees them in `formatId`: in Presentazione, MAC's intro first and its outro
  * last (only around at least one page); every other format, `pages` itself. With `caseTitle`
  * (a single case's file), MAC's intro carries it (`caseBrandIntro`).

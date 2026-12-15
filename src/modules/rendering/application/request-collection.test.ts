@@ -85,9 +85,9 @@ function textElementId(page: Page, text: string): string {
 
 /**
  * The collection's Presentazione hash at baseline 9eff76d, before Carosello drew the summary post: it must not change.
- * Changed on purpose: the case's name, then the case history's title, joined the hashed case fields (the title is the intro's); EXPORT_RENDER_VERSION 3 (owner 2026-12-15, a single case's MAC intro carries its title).
+ * Changed on purpose: the case's name, then the case history's title, joined the hashed case fields (the title is the intro's); EXPORT_RENDER_VERSION 3 (owner 2026-12-15, a single case's MAC intro carries its title), then 4 (a client pack's intro reads "MAC per" the client).
  */
-const PRESENTAZIONE_HASH = "f9ef1236b410b3c3f7355a85aedc220478b5c2c4619e41d3dfa072444f0a66c4";
+const PRESENTAZIONE_HASH = "d478a1db57535c625605ec7ad48d68738150d319c4bec370742da4b30c747972";
 
 const presentazione = () => revision().doc.formats.presentazione_16_9.pages;
 /** MAC's intro and outro, around every Presentazione file. */

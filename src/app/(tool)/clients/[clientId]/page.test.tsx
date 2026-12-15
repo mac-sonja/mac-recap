@@ -194,7 +194,12 @@ describe("ClientPage", () => {
 
     it("is offered once the client has an approved case", async () => {
       list.mockResolvedValue(ok([caseStudy({ status: "approved" }), caseStudy({ id: "aaaaaaaa-0000-4000-8000-000000000002", status: "draft" })]));
-      expect(await renderPage()).toContain(PACK);
+      const html = await renderPage();
+      expect(html).toContain(PACK);
+      // Owner 2026-12-15: Crea nuova case history first, then Scarica le case approvate.
+      expect(html).toContain(dict.download.packAction);
+      expect(html.indexOf(`>${dict.clients.detail.newCase}</a>`)).toBeGreaterThan(-1);
+      expect(html.indexOf(`>${dict.clients.detail.newCase}</a>`)).toBeLessThan(html.indexOf(PACK));
     });
 
     it("with an approved intro: Intro e… and no note", async () => {

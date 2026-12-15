@@ -85,6 +85,8 @@ describe("a client's pack (Story 5.9a)", () => {
     expect(pack.parts).toEqual([introPart, casePart("A")]);
     const all = revision().doc.formats.presentazione_16_9.pages;
     expect(pack.drawings[0].pageCount).toBe(MAC + 1 + all.filter((p) => p.role !== "intro").length + 1);
+    // MAC's intro reads "MAC per" the client (owner 2026-12-15).
+    expect(JSON.stringify(pack.drawings[0].brand)).toContain(`"MAC per Lumen Srl"`);
   });
 
   it.each(["unapproved", "none"] as const)("without an approved intro (%s): each case whole", async (intro) => {

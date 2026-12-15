@@ -181,13 +181,14 @@ export default async function ClientPage({ params, searchParams }: ClientPagePro
           </div>
           {showPack || showNewCase ? (
             <div className="flex flex-wrap items-center gap-2">
-              {showPack && (
-                <ClientPackButton clientId={client.id} name={client.name} approvedCount={approvedCount} introApproved={introApproved} size="action" />
-              )}
+              {/* Owner 2026-12-15: Crea nuova case history first, then Scarica le case approvate. */}
               {showNewCase && (
                 <Link href={newHref} className={PRIMARY_ACTION}>
                   {it.clients.detail.newCase}
                 </Link>
+              )}
+              {showPack && (
+                <ClientPackButton clientId={client.id} name={client.name} approvedCount={approvedCount} introApproved={introApproved} size="action" />
               )}
             </div>
           ) : null}

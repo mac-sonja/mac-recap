@@ -814,7 +814,7 @@ export const it = {
     /** Read by screen readers on a client card's button; `{name}` is the client name. */
     packLabel: "Scarica il pack di {name}",
     /** The client page's button, top right (owner 2026-12-14), for every role. */
-    packAction: "Scarica case history",
+    packAction: "Scarica le case approvate",
     packTitle: "Pack di {name}",
     /** `{n}` approved cases of the client. */
     packDescription: "Intro e {n} case approvate in un solo file.",
