@@ -19,6 +19,8 @@ vi.mock("@/app/(tool)/case-studies/export-actions", () => ({
 vi.mock("@/app/_lib/browser-export/browser-download", () => ({ startBrowserFile: () => "browser-1", pollBrowserFile: () => ({ kind: "pending" }) }));
 
 vi.mock("@/app/(tool)/collections/actions", () => ({ createCollection: vi.fn() }));
+const getShareLink = vi.fn<(input: unknown) => Promise<{ ok: true; value: null }>>(async () => ({ ok: true, value: null }));
+vi.mock("@/app/(tool)/case-studies/share-actions", () => ({ getShareLink: (input: unknown) => getShareLink(input), copyShareLink: vi.fn(), turnOffShareLink: vi.fn() }));
 const rename = vi.fn();
 vi.mock("@/app/(wizard)/case-studies/[caseId]/configurator/actions", () => ({ renameCase: (input: unknown) => rename(input) }));
 
@@ -442,6 +444,19 @@ describe("CaseStudiesTable", () => {
     expect(await menuOf(user, "Émile")).toEqual([RENAME, DUPLICATE, DELETE]);
     await user.keyboard("{Escape}");
     expect(rowButtons("Gamma")).toEqual([]);
+  });
+
+  it("offers Copia link on an Approvato row only, with create link, and opens the link popup (owner 2026-12-15)", async () => {
+    const user = userEvent.setup();
+    render(<CaseStudiesTable rows={rows} canCreate canEdit canDelete canShare />);
+    expect(await menuOf(user, "Alfa")).toEqual([RENAME, DUPLICATE, DELETE]);
+    await user.keyboard("{Escape}");
+    expect(await menuOf(user, "Zeta")).toEqual([RENAME, DUPLICATE, dict.share.copyLink, DELETE]);
+    await user.keyboard("{Escape}");
+    await pick(user, "Zeta", dict.share.copyLink);
+    expect(screen.getByRole("dialog", { name: fill(dict.share.title, { name: "Zeta" }) })).toBeTruthy();
+    expect(getShareLink).toHaveBeenCalledWith({ caseId: "aaaaaaaa-0000-4000-8000-000000000001", format: "presentazione_16_9" });
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("offers no button without create case, edit or delete case, and no menu", () => {
