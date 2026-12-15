@@ -64,7 +64,9 @@ async function resolve(token: string): Promise<SharedPresentationProps | null> {
     : {};
 
   const doc = revision.value.doc;
-  const pages = withBrandPages(format, pagesOfDocument(doc.formats)[format]);
+  const values = boundValuesOf(current, info.value, client.value.logoUrl, form.value);
+  // MAC's intro carries the case's title, as in its downloaded file.
+  const pages = withBrandPages(format, pagesOfDocument(doc.formats)[format], values.case.title);
   if (pages.length === 0) return null;
   return {
     name: current.name,
@@ -72,7 +74,7 @@ async function resolve(token: string): Promise<SharedPresentationProps | null> {
     template: doc.template ?? CASE_TEMPLATE,
     pages,
     assets: { ...caseAssets, ...clientAssets },
-    values: boundValuesOf(current, info.value, client.value.logoUrl, form.value),
+    values,
   };
 }
 

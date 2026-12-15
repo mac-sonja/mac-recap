@@ -10,7 +10,10 @@ import {
   BRAND_PAGES,
   BRAND_TEMPLATE,
   BRAND_TITLE_ELEMENT_ID,
+  caseBrandIntro,
+  caseBrandPages,
   renderFormat,
+  withBrandPages,
   CASE_TEMPLATE,
   composeParts,
   FORMAT_IDS,
@@ -337,6 +340,27 @@ describe("MAC's pages around a Presentazione file", () => {
     expect(BRAND_INTRO.blocks.flatMap((b) => b.elements)).toEqual([expect.objectContaining({ elementId: BRAND_TITLE_ELEMENT_ID, type: "text", text: "Our projects" })]);
     expect(BRAND_OUTRO.blocks).toEqual([]);
     expect(Object.isFrozen(BRAND_INTRO.blocks[0]!.elements[0])).toBe(true);
+  });
+
+  it("carry a single case's title in MAC's intro (owner 2026-12-15); a blank title keeps \"Our projects\"", () => {
+    const titleOf = (page: Page) => page.blocks.flatMap((b) => b.elements).find((el) => el.elementId === BRAND_TITLE_ELEMENT_ID);
+    const intro = caseBrandIntro("  Tre brand,\n un solo tono di voce. ");
+    expect(titleOf(intro)).toMatchObject({ type: "text", text: "Tre brand, un solo tono di voce." });
+    expect(pageSchema.safeParse(intro).success).toBe(true);
+    expect(intro.pageKey).toBe(BRAND_INTRO_KEY);
+    expect(intro.name).toBe("MAC · Tre brand, un solo tono di voce.");
+    expect(titleOf(BRAND_INTRO)).toMatchObject({ text: "Our projects" });
+    expect(caseBrandIntro("   ")).toBe(BRAND_INTRO);
+    expect(caseBrandPages("")).toBe(BRAND_PAGES);
+    expect(caseBrandPages("Tre brand")).toEqual([caseBrandIntro("Tre brand"), BRAND_OUTRO]);
+    const casePages = caseDoc("cccc").formats[P].pages;
+    expect(titleOf(withBrandPages(P, casePages, "Tre brand")[0]!)).toMatchObject({ text: "Tre brand" });
+    expect(withBrandPages(P, casePages)[0]).toBe(BRAND_INTRO);
+    expect(withBrandPages("carosello_1_1", casePages, "Tre brand")).toBe(casePages);
+    // Drawn in a single case's file: composeParts takes them as its `brand`.
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(renderComposed(composeParts([casePart("aaaa", "lumen")], P, { brand: caseBrandPages("Tre brand") }), { still: true }));
+    expect(host.querySelector(`[data-brand] [data-element-id="${BRAND_TITLE_ELEMENT_ID}"]`)?.textContent).toBe("Tre brand");
   });
 
   it("are drawn by their own renderer: the title, MAC's details, the W-Group link, numbered with the file", () => {

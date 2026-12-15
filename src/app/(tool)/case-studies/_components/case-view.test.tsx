@@ -70,6 +70,7 @@ function setup({
   deleteCaseId = CASE_ID as string | null,
   activity = LINES as ActivityCardLine[] | null,
   exportCaseId = CASE_ID as string | null,
+  values = VALUES,
 } = {}) {
   return render(
     <CaseView
@@ -78,7 +79,7 @@ function setup({
       template="mac-case@1"
       formats={pages}
       assets={{ [IMAGE]: { url: "https://cdn.test/a.webp", kind: "image" } }}
-      values={VALUES}
+      values={values}
       trial={trial}
       editHref={editHref}
       deleteCaseId={deleteCaseId}
@@ -255,6 +256,14 @@ describe("CaseView", () => {
     expect(canvas().querySelector("[data-selected]")).toBeNull();
     expect(canvas().querySelector("[data-frame]")).toBeNull();
     expect(pages[0]!.className).not.toContain("cursor-pointer");
+  });
+
+  it("titles MAC's intro after the case history's title, not \"Our projects\" (owner 2026-12-15)", () => {
+    setup({ values: { ...VALUES, case: { ...VALUES.case, title: "Tre brand, un solo tono di voce." } } });
+    const intro = canvas().querySelector('[data-slide] [data-template="mac-brand@1"]');
+    expect(intro?.textContent).toContain("Tre brand, un solo tono di voce.");
+    expect(intro?.textContent).not.toContain("Our projects");
+    expect(slideCaption()).toContain("MAC · Tre brand, un solo tono di voce.");
   });
 
   it("pages Presentazione with → too, MAC's intro first: twice shows the case's second page", () => {

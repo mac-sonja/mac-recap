@@ -149,6 +149,10 @@ describe("export handler (Story 5.3)", () => {
     expect(sections(seen[0].html)).toBe(5);
     expect(seen[0].html.indexOf('data-page-key="mac-brand-intro"')).toBeLessThan(seen[0].html.indexOf('data-template="mac-case@1"'));
     expect(seen[0].html.lastIndexOf('data-page-key="mac-brand-outro"')).toBeGreaterThan(seen[0].html.lastIndexOf('data-template="mac-case@1"'));
+    // MAC's intro carries the case history's title, not "Our projects" (owner 2026-12-15).
+    const intro = seen[0].html.slice(seen[0].html.indexOf('data-page-key="mac-brand-intro"'), seen[0].html.indexOf('data-template="mac-case@1"'));
+    expect(intro).toContain("Una casa piena di luce");
+    expect(seen[0].html).not.toContain("Our projects");
     const [[target, bytes]] = vi.mocked(all.storage.upload).mock.calls as unknown as [[{ contentHash: string; format: string }, Uint8Array]];
     expect(target).toEqual({ contentHash: job.inputHash, format: "presentazione_16_9" });
     expect(bytes).toEqual(fakePdf(5));
