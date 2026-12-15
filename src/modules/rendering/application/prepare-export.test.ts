@@ -75,6 +75,11 @@ describe("prepare an export for the browser (owner 2026-12-11)", () => {
     const prepared = await makePreparePack({ ...packDeps(), ...drawDeps() })({ clientId: CLIENT_ID, formats: ["presentazione_16_9"] });
     if (!prepared.ok) throw new Error(prepared.error.code);
     expect(prepared.value.fileName).toContain("Lumen");
+    // As the browser draws it: MAC's intro reads "MAC per" the client, not "Our projects" (owner 2026-12-15).
+    const [drawing] = prepared.value.drawings;
+    const html = exportHtmlOf(JSON.parse(JSON.stringify(drawing!.input)), drawing!.size, "");
+    expect(html).toContain("MAC per Lumen Srl");
+    expect(html).not.toContain("Our projects");
   });
 
   it("a collection is named after it; a Presentazione per client group, each part drawn as plain data", async () => {
