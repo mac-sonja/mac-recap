@@ -220,13 +220,13 @@ describe("ClientPage", () => {
     });
   });
 
-  it("shows the name, the code, Modifica, the new-case call to action and the client's cases only", async () => {
+  it("shows the name (no code, owner 2026-12-15), Modifica, the new-case call to action and the client's cases only", async () => {
     const html = await renderPage();
     expect(requireSurface).toHaveBeenCalledWith(CLIENTS_SURFACE);
     expect(getClient).toHaveBeenCalledWith(LUMEN.id);
     expect(list).toHaveBeenCalledExactlyOnceWith({ clientId: LUMEN.id });
     expect(html).toMatch(/<h1[^>]*>Lumen Srl<\/h1>/);
-    expect(html).toMatch(/font-mono[^>]*>.*LUM<\/p>/);
+    expect(html).not.toContain(">LUM<");
     const edit = html.match(new RegExp(`<a [^>]*>(?:(?!</a>).)*${dict.clients.edit}</a>`))?.[0] ?? "";
     expect(edit).toContain(`href="/clients/${LUMEN.id}?modifica=1"`);
     expect(edit).toContain("hidden");
@@ -409,7 +409,7 @@ describe("ClientPage", () => {
       const html = await renderPage();
       expect(list).toHaveBeenCalledExactlyOnceWith({ status: "approved", clientId: LUMEN.id });
       expect(html).toMatch(/<h1[^>]*>Lumen Srl<\/h1>/);
-      expect(html).toMatch(/font-mono[^>]*>.*LUM<\/p>/);
+      expect(html).not.toContain(">LUM<");
       expect(html).toContain("Energia");
       expect(html).toContain("Brand di moda.");
       expect(html).toContain("Campagna");

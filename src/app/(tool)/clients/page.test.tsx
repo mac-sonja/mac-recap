@@ -82,7 +82,7 @@ beforeEach(() => {
 });
 
 describe("ClientsPage", () => {
-  it("guards on list clients and shows a card per client with name, code (mono) and the case count; the uuid only in hrefs", async () => {
+  it("guards on list clients and shows a card per client with name and the case count, no code (owner 2026-12-15); the uuid only in hrefs", async () => {
     requireSurface.mockResolvedValue(shell("owner_designer"));
     listClientSummaries.mockResolvedValue(ok([ACME, LUMEN]));
     const html = await renderPage();
@@ -91,7 +91,7 @@ describe("ClientsPage", () => {
     expect(html).toContain(dict.clients.lead);
     expect(html).toContain(`<ul aria-label="${dict.clients.table.caption}"`);
     expect(html.match(/<li data-client-id=/g)).toHaveLength(2);
-    expect(html).toMatch(/<span class="[^"]*font-mono[^"]*"><span class="sr-only">Codice <\/span>LUM<\/span>/);
+    expect(html).not.toContain(">LUM<");
     expect(html).toContain(`href="/clients/${LUMEN.id}"`);
     expect(html).toMatch(new RegExp(`<span class="[^"]*tabular-nums[^"]*">${fill(dict.clients.caseCount, { n: 2 })}</span>`));
     expect(html).not.toMatch(new RegExp(`>${LUMEN.id}<`));

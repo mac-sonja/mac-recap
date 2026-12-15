@@ -230,10 +230,7 @@ function ClientCard({ row, readOnly }: { row: ClientRow; readOnly: boolean }) {
           <ClientMark row={row} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-label text-[15px] font-semibold text-foreground-strong">{row.name}</span>
-            <span className="font-mono text-xs text-foreground-muted">
-              <span className="sr-only">{`${it.clients.detail.code} `}</span>
-              {row.code}
-            </span>
+            {/* Owner 2026-12-15: no client code under the name. */}
           </span>
         </span>
         <span className="mt-auto flex flex-wrap items-center gap-1.5">
