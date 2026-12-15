@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DANGER_ACTION, PRIMARY_ACTION, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import type { ActionResult } from "@/app/_lib/action-result";
-import { CaseExportButton } from "@/app/(tool)/case-studies/_components/case-export-button";
+import { CaseShareButton } from "@/app/(tool)/case-studies/_components/case-share-button";
 import type { ThemeChoice } from "@/app/_lib/theme";
 import {
   CURRENT_SCHEMA_VERSION,
@@ -129,8 +129,10 @@ export interface ConfiguratorProps {
    * **Esporta** for an Approvato case (owner 2026-11-30), at the right of the top bar while no copy
    * is pending; a copy shows **Scarta le modifiche** and **Salva le modifiche** in its place.
    * `caseId` null without the `export` permission (the dialog shows, its Esporta stays inactive).
+   * Owner 2026-12-15: it is **Condividi**, a menu of **Scarica** (that dialog) and **Copia link**;
+   * `shareCaseId` null without the `create link` permission (no Copia link).
    */
-  exportCase?: { caseId: string | null; name: string };
+  exportCase?: { caseId: string | null; shareCaseId: string | null; name: string };
   back: { href: string; label: string };
   /** The document's template ref (`mac-case@1`). */
   template: string;
@@ -1821,7 +1823,7 @@ export function Configurator({
           // mounted, so a file still being made reaches the browser after the first edit).
           exportAction={
             approvedCase && exportCase !== undefined ? (
-              <CaseExportButton caseId={exportCase.caseId} name={exportCase.name} currentFormat={formatId} />
+              <CaseShareButton caseId={exportCase.caseId} shareCaseId={exportCase.shareCaseId} name={exportCase.name} currentFormat={formatId} />
             ) : undefined
           }
         />

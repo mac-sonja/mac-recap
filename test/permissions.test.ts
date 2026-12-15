@@ -82,6 +82,11 @@ vi.mock("@/modules/rendering/adapters/supabase/export-repository", () => ({
 }));
 // Collections (Story 5.10a): what runs after `authorize` doesn't matter here.
 vi.mock("@/modules/collection", () => stubbedUseCases(() => vi.importActual("@/modules/collection")));
+// Share links (Stories 5.5–5.7): past the policy, a link comes back.
+vi.mock("@/modules/sharing", async () => ({
+  ...(await stubbedUseCases(() => vi.importActual("@/modules/sharing"))),
+  getOrCreateLink: vi.fn(async () => ok({ token: "AbCdEfGhIjKlMnOpQrStUvWxYz012345", createdAt: "2026-12-15T10:00:00Z" })),
+}));
 
 const clients = await import("@/app/(tool)/clients/actions");
 const organization = await import("@/app/(tool)/organization/actions");
@@ -233,8 +238,13 @@ describe("NFR3 guardrail: no role, admin included, changes a guardrail or a perm
     // Exporting an approved case writes no content (only its file and an `export` event). A
     // collection (Story 5.10a, every role) holds case ids only: it never writes a case, a revision or a client.
     // A client's pack (Story 5.9b) is an export too: its file and an `export` event per case, no content.
+    // A share link (Stories 5.5–5.7) holds a case id and a format only: it never writes a case, a revision or a client.
     const ownsNoContent = (name: string) =>
-      name.startsWith("export.") || name.startsWith("client-export.") || name.startsWith("collections.") || name.startsWith("collection.");
+      name.startsWith("export.") ||
+      name.startsWith("client-export.") ||
+      name.startsWith("share.") ||
+      name.startsWith("collections.") ||
+      name.startsWith("collection.");
     const writable = cells.filter((c) => c.role === "account_sales_social" && c.allowed && !ownsNoContent(c.name));
     expect(writable).toEqual([]);
     // Story 5.11a: the collection's own edits are there and allowed for every role; they too
@@ -249,6 +259,7 @@ describe("NFR3 guardrail: no role, admin included, changes a guardrail or a perm
     expect(cells.filter((c) => c.name.startsWith("client-export.") && c.allowed).map((c) => c.role)).toEqual(
       expect.arrayContaining(["account_sales_social"]),
     );
+    expect(cells.filter((c) => c.name.startsWith("share.") && c.allowed).map((c) => c.role)).toEqual(expect.arrayContaining(["account_sales_social"]));
   });
 });
 

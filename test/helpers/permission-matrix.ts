@@ -116,6 +116,11 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
     label: "export",
     actions: { requestCaseExport: SHARERS, getCaseExportStatus: SHARERS, prepareCaseExport: SHARERS },
   },
+  // Stories 5.5–5.7 (owner 2026-12-15): Copia link and Disattiva on an approved case, Presentazione only.
+  "src/app/(tool)/case-studies/share-actions.ts": {
+    label: "share",
+    actions: { copyShareLink: SHARERS, getShareLink: SHARERS, turnOffShareLink: SHARERS },
+  },
   // Story 5.9a: Scarica on a client (its pack); Story 5.9b: every role (`download client pack`).
   "src/app/(tool)/clients/export-actions.ts": {
     label: "client-export",

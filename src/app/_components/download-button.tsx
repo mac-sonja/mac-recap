@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, Loader2, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { PRESSABLE, PRIMARY_ACTION, PRIMARY_ACTION_INACTIVE, ROW_PILL, SECONDARY_ACTION } from "@/app/_components/button-styles";
 import { Dialog } from "@/app/_components/dialog";
 import { EXPORT_FORMAT_IDS, isExportFormatId, type ExportFormatId, type FormatId } from "@/modules/rendering";
@@ -78,6 +78,11 @@ export interface DownloadButtonProps {
    * with unsaved changes offers to save them first).
    */
   onBeforeOpen?: () => boolean | Promise<boolean>;
+  /**
+   * Draws the opener instead of the pill (owner 2026-12-15: **Scarica** in a case's **Condividi**
+   * menu): `open` shows the picker, `busy` is true while a file is made.
+   */
+  renderTrigger?: (trigger: { open: () => void; busy: boolean }) => ReactNode;
 }
 
 type Phase =
@@ -126,6 +131,7 @@ export function DownloadButton({
   buttonLabel,
   size = "row",
   onBeforeOpen,
+  renderTrigger,
 }: DownloadButtonProps) {
   const [open, setOpen] = useState(false);
   const [ticked, setTicked] = useState<ExportFormatId[]>(() => defaultTicked(currentFormat));
@@ -225,28 +231,34 @@ export function DownloadButton({
     };
   }, [phase]);
 
+  function openPicker() {
+    if (busy) return;
+    const show = () => {
+      setRefusal(null);
+      setStartNote(null);
+      setTicked(defaultTicked(currentFormat));
+      setOpen(true);
+    };
+    const go = onBeforeOpen === undefined ? true : onBeforeOpen();
+    if (go === true) show();
+    // A late answer after the button is gone only sets state nobody sees.
+    else if (go !== false)
+      void go.then((yes) => {
+        if (yes) show();
+      });
+  }
+
   return (
     <>
+      {renderTrigger !== undefined ? (
+        renderTrigger({ open: openPicker, busy })
+      ) : (
       <button
         type="button"
         aria-label={label}
         aria-busy={busy ? "true" : undefined}
         aria-disabled={busy ? "true" : undefined}
-        onClick={() => {
-          if (busy) return;
-          const show = () => {
-            setRefusal(null);
-            setStartNote(null);
-            setTicked(defaultTicked(currentFormat));
-            setOpen(true);
-          };
-          const go = onBeforeOpen === undefined ? true : onBeforeOpen();
-          if (go === true) show();
-          else if (go !== false)
-            void go.then((yes) => {
-              if (yes && mounted.current) show();
-            });
-        }}
+        onClick={openPicker}
         className={cn(ROW_PILL, PRESSABLE, size === "action" && "h-9 px-4 text-sm", "aria-busy:text-foreground-muted")}
       >
         {busy ? (
@@ -261,6 +273,7 @@ export function DownloadButton({
           </>
         )}
       </button>
+      )}
       {/* Only while there is something to say: a table holds one picker per row. */}
       {(busy || announcement !== "") && (
         <span role="status" className="sr-only">

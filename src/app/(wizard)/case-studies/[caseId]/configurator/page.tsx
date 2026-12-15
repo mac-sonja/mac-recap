@@ -147,8 +147,17 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
       header={{ name: current.name, code: current.code, status: current.status }}
       // Owner 2026-12-04: the name is renamed from the top bar, in either status, with the case's other field edits' permission.
       onRename={can(shell.actor, "fill details") ? renameCase : undefined}
-      // Owner 2026-11-30: Esporta on an approved case (the configurator shows it while no copy is pending).
-      exportCase={current.status === "approved" && current.approvedRevisionId !== null ? { caseId: can(shell.actor, "export", { status: "approved" }) ? id : null, name: current.name } : undefined}
+      // Owner 2026-11-30: Esporta on an approved case (the configurator shows it while no copy is pending);
+      // owner 2026-12-15: as Condividi, with Copia link for a role that may `create link`.
+      exportCase={
+        current.status === "approved" && current.approvedRevisionId !== null
+          ? {
+              caseId: can(shell.actor, "export", { status: "approved" }) ? id : null,
+              shareCaseId: can(shell.actor, "create link", { status: "approved" }) ? id : null,
+              name: current.name,
+            }
+          : undefined
+      }
       // Owner 2026-12-10: an Approvato case goes back to Bozza from its badge (only the status changes).
       statusAction={current.status === "approved" && can(shell.actor, "approve") ? <CaseStatusMenu caseId={id} name={current.name} after="list" /> : undefined}
       // Owner 2026-11-30: a Da approvare case can be deleted from here (owner/designer and admin, as `edit`).
