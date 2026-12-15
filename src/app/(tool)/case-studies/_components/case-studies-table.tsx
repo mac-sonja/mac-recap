@@ -93,10 +93,10 @@ export const SEARCH_DEBOUNCE_MS = 250;
 
 const COLUMNS: ReadonlyArray<{ key: SortKey; label: string }> = [
   // Owner 2026-12-14: no ID column (its sort key still works, and the search still finds codes);
-  // Stato comes first.
+  // Stato comes first. Owner 2026-12-15: Stato, Cliente, Case history, Anno.
   { key: "status", label: it.caseStudies.table.columns.status },
-  { key: "name", label: it.caseStudies.table.columns.name },
   { key: "client", label: it.caseStudies.table.columns.client },
+  { key: "name", label: it.caseStudies.table.columns.name },
   { key: "year", label: it.caseStudies.table.columns.year },
   // Servizi is hidden from the table (owner, 2026-11-10), and Aggiornata (owner, 2026-12-14): the
   // list still sorts by it, newest first, and its sort keys still work.
@@ -496,6 +496,7 @@ export function CaseStudiesTable({
                         <StatusBadge status={row.status} />
                       )}
                     </td>
+                    <td className="px-4 py-3.5 text-foreground">{row.clientName}</td>
                     {/* A long name is cut here only, the whole one in its tooltip and accessible name. */}
                     <td className="px-4 py-3.5 font-medium text-foreground-strong" title={rowName(row.name) === row.name ? undefined : row.name}>
                       {href === null ? (
@@ -506,7 +507,6 @@ export function CaseStudiesTable({
                         </Link>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 text-foreground">{row.clientName}</td>
                     <td className="px-4 py-3.5 text-foreground-muted tabular-nums">{row.year}</td>
                     {showDownload && (
                       <td className="w-0 px-4 py-2">{row.status === "approved" && <CaseRowDownload caseId={row.id} name={row.name} />}</td>
