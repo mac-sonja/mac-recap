@@ -138,7 +138,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
     expect(createCollection).toHaveBeenCalledWith({ name: "Pitch moda", businessLines: ["branding", "video"], industries: ["moda"], caseIds: ["a1", "a2", "b1"] });
   });
 
-  it("says what's missing and sends nothing: no name, no business line, no industry", async () => {
+  it("says what's missing and sends nothing: no name, no business line (Settori are optional)", async () => {
     const user = userEvent.setup();
     renderLibrary();
     await user.click(screen.getByRole("checkbox", { name: fill(copy.card, { name: "Caso A1" }) }));
@@ -147,7 +147,7 @@ describe("the library's selection mode (Story 5.10a)", () => {
     await user.click(within(dialog).getByRole("button", { name: dict.collections.create.next }));
     expect(within(dialog).getByText(dict.collections.form.errors.name)).toBeTruthy();
     expect(within(dialog).getByText(dict.collections.form.errors.businessLines)).toBeTruthy();
-    expect(within(dialog).getByText(dict.collections.form.errors.industries)).toBeTruthy();
+    expect(within(dialog).queryByText(dict.collections.form.errors.industries)).toBeNull();
     expect(createCollection).not.toHaveBeenCalled();
   });
 

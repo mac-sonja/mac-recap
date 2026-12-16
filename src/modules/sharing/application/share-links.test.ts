@@ -7,13 +7,17 @@ import { makeShareLinkUseCases } from "./share-links";
 const actor: Actor = { id: "00000000-0000-4000-8000-0000000000aa", email: "a@menatcode.it", displayName: "A", role: "owner_designer" };
 const CASE = "11111111-1111-4111-8111-111111111111";
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+const COLLECTION = "22222222-2222-4222-8222-222222222222";
 
 function setup(links: Partial<ShareLinkRepository> = {}) {
   const repo: ShareLinkRepository = {
     getOrCreate: vi.fn(async () => ok({ token: TOKEN, createdAt: "2026-12-15T10:00:00Z", created: true })),
     turnOff: vi.fn(async () => ok(true)),
     findLive: vi.fn(async () => ok(null)),
-    open: vi.fn(async () => ok({ caseId: CASE, format: "presentazione_16_9" as const })),
+    open: vi.fn(async () => ok({ kind: "case" as const, caseId: CASE, format: "presentazione_16_9" as const })),
+    getOrCreateForCollection: vi.fn(async () => ok({ token: TOKEN, createdAt: "2026-12-16T10:00:00Z", created: true })),
+    turnOffForCollection: vi.fn(async () => ok(true)),
+    findLiveForCollection: vi.fn(async () => ok(null)),
     ...links,
   };
   const recordEvent = vi.fn(async () => ok({}));
@@ -64,7 +68,7 @@ describe("share links", () => {
 
   it("opens a well-formed token only, and never asks the database about a malformed one", async () => {
     const { repo, useCases } = setup();
-    expect(await useCases.open(TOKEN)).toEqual(ok({ caseId: CASE, format: "presentazione_16_9" }));
+    expect(await useCases.open(TOKEN)).toEqual(ok({ kind: "case", caseId: CASE, format: "presentazione_16_9" }));
     for (const bad of ["short", "has/slash-and-is-long-enough-xx", 42, null]) expect(await useCases.open(bad)).toEqual(ok(null));
     expect(repo.open).toHaveBeenCalledTimes(1);
   });
@@ -78,5 +82,40 @@ describe("share links", () => {
       now: () => new Date(),
     });
     expect((await failing.getOrCreate(actor, { caseId: CASE, format: "presentazione_16_9" })).ok).toBe(true);
+  });
+
+  describe("a raccolta's link (owner 2026-12-16)", () => {
+    it("creates or hands back the collection's Presentazione link, with no case event", async () => {
+      const { repo, recordEvent, useCases } = setup();
+      const result = await useCases.getOrCreateForCollection(actor, { collectionId: COLLECTION.toUpperCase(), format: "presentazione_16_9" });
+      expect(result).toEqual(ok({ token: TOKEN, createdAt: "2026-12-16T10:00:00Z" }));
+      expect(repo.getOrCreateForCollection).toHaveBeenCalledWith(COLLECTION, "presentazione_16_9", TOKEN, actor.id);
+      expect(recordEvent).not.toHaveBeenCalled();
+    });
+
+    it("refuses a bad input before the database, and passes NOT_APPROVED through", async () => {
+      const { repo, useCases } = setup({ getOrCreateForCollection: vi.fn(async () => err({ code: "NOT_APPROVED", message: "draft" })) });
+      for (const input of [{ collectionId: "nope", format: "presentazione_16_9" }, { collectionId: COLLECTION, format: "video_9_16" }, { caseId: CASE, format: "presentazione_16_9" }]) {
+        const refused = await useCases.getOrCreateForCollection(actor, input);
+        expect(refused.ok ? null : refused.error.code).toBe("INVALID_INPUT");
+      }
+      expect(repo.getOrCreateForCollection).not.toHaveBeenCalled();
+      const draft = await useCases.getOrCreateForCollection(actor, { collectionId: COLLECTION, format: "presentazione_16_9" });
+      expect(draft.ok ? null : draft.error.code).toBe("NOT_APPROVED");
+    });
+
+    it("reads and turns off the collection's live link", async () => {
+      const { repo, useCases } = setup();
+      expect(await useCases.findLiveForCollection({ collectionId: COLLECTION, format: "presentazione_16_9" })).toEqual(ok(null));
+      expect(repo.findLiveForCollection).toHaveBeenCalledWith(COLLECTION, "presentazione_16_9");
+      expect((await useCases.turnOffForCollection(actor, { collectionId: COLLECTION, format: "presentazione_16_9" })).ok).toBe(true);
+      expect(repo.turnOffForCollection).toHaveBeenCalledWith(COLLECTION, "presentazione_16_9", actor.id);
+    });
+
+    it("opens a collection's token as a collection", async () => {
+      const opened = { kind: "collection" as const, collectionId: COLLECTION, format: "presentazione_16_9" as const };
+      const { useCases } = setup({ open: vi.fn(async () => ok(opened)) });
+      expect(await useCases.open(TOKEN)).toEqual(ok(opened));
+    });
   });
 });

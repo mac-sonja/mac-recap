@@ -788,12 +788,20 @@ export const it = {
     failed: "Non siamo riusciti a creare il link. Riprova.",
     turnOffFailed: "Non siamo riusciti a disattivare il link. Riprova.",
     notApproved: "Questa case non ha una versione approvata da condividere.",
+    /** A raccolta's Condividi (owner 2026-12-16). Read by screen readers on the button, and the popup's title; `{name}` is the raccolta. */
+    collectionLabel: "Condividi la raccolta {name}",
+    /** Who can open a raccolta's link, said plainly above it. */
+    collectionDescription: "Chiunque abbia il link vede la presentazione della raccolta, sempre aggiornata alle versioni approvate. Non può scaricarla.",
+    /** A raccolta still a draft: only an approved one can be shared. */
+    collectionNotApproved: "Approva la raccolta prima di condividerla.",
     close: "Chiudi",
     /** The shared link's page, outside the app. */
     page: {
       /** The tab title when the link doesn't open (also the page's heading). */
       goneTitle: "Questa case non è più disponibile",
       goneBody: "Chiedi a chi te l’ha mandata un nuovo link.",
+      /** A raccolta's link that doesn't open any more (owner 2026-12-16). */
+      collectionGoneTitle: "Questa raccolta non è più disponibile",
       fullscreen: "Schermo intero",
       exitFullscreen: "Esci dallo schermo intero",
       previous: "Pagina precedente",

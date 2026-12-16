@@ -1,4 +1,4 @@
-import { isShareFormat } from "@/modules/sharing/domain/share-link";
+import { isShareFormat, type ShareLink } from "@/modules/sharing/domain/share-link";
 import type { ShareLinkRepository } from "@/modules/sharing/ports/share-link-repository";
 import { log } from "@/shared/log";
 import { err, ok, type AppError } from "@/shared/result";
@@ -14,6 +14,18 @@ const REFUSALS: Readonly<Record<string, AppError>> = {
     message: "Only an approved case study can be shared.",
   },
 };
+
+const COLLECTION_REFUSALS: Readonly<Record<string, AppError>> = {
+  NOT_FOUND: { code: "NOT_FOUND", message: "No collection with this id." },
+  NOT_APPROVED: { code: "NOT_APPROVED", message: "Only an approved collection can be shared." },
+};
+
+/** The `{ token, createdAt, created }` the get-or-create functions return, or null when it is not that. */
+function linkOf(data: unknown): (ShareLink & { created: boolean }) | null {
+  const value = data as { token?: unknown; createdAt?: unknown; created?: unknown } | null;
+  if (value === null || typeof value.token !== "string" || typeof value.createdAt !== "string" || typeof value.created !== "boolean") return null;
+  return { token: value.token, createdAt: value.createdAt, created: value.created };
+}
 
 const failed = (what: string, details: Record<string, string>): AppError => ({
   code: "SHARE_LINK_FAILED",
@@ -74,14 +86,65 @@ export function createSupabaseShareLinkRepository(client: () => ReturnType<typeo
     },
 
     async open(token, now) {
-      const { data, error } = await client().from("share_link").select("case_id, format, revoked_at, expires_at").eq("token", token).maybeSingle();
+      const { data, error } = await client().from("share_link").select("case_id, collection_id, format, revoked_at, expires_at").eq("token", token).maybeSingle();
       if (error) {
         log.error(`share link open failed: ${error.code}`);
         return err(failed("open the link", {}));
       }
       if (data === null || data.revoked_at !== null || !isShareFormat(data.format)) return ok(null);
       if (data.expires_at !== null && new Date(data.expires_at).getTime() <= now.getTime()) return ok(null);
-      return ok({ caseId: data.case_id, format: data.format });
+      if (data.case_id !== null) return ok({ kind: "case", caseId: data.case_id, format: data.format });
+      if (data.collection_id !== null) return ok({ kind: "collection", collectionId: data.collection_id, format: data.format });
+      return ok(null);
+    },
+
+    async getOrCreateForCollection(collectionId, format, token, actorId) {
+      const { data, error } = await client().rpc("get_or_create_collection_share_link", {
+        p_collection_id: collectionId,
+        p_format: format,
+        p_token: token,
+        p_actor_id: actorId,
+      });
+      if (error) {
+        if (error.code === RAISE_EXCEPTION && Object.hasOwn(COLLECTION_REFUSALS, error.message))
+          return err({ ...COLLECTION_REFUSALS[error.message]!, details: { collectionId } });
+        log.error(`collection share link create failed: ${error.code}`, { collectionId });
+        return err(failed("create the link", { collectionId }));
+      }
+      const link = linkOf(data);
+      if (link === null) {
+        log.error("collection share link create failed: unexpected result", { collectionId });
+        return err(failed("create the link", { collectionId }));
+      }
+      return ok(link);
+    },
+
+    async turnOffForCollection(collectionId, format, actorId) {
+      const { data, error } = await client().rpc("turn_off_collection_share_link", {
+        p_collection_id: collectionId,
+        p_format: format,
+        p_actor_id: actorId,
+      });
+      if (error) {
+        log.error(`collection share link turn off failed: ${error.code}`, { collectionId });
+        return err(failed("turn off the link", { collectionId }));
+      }
+      return ok(typeof data === "string");
+    },
+
+    async findLiveForCollection(collectionId, format) {
+      const { data, error } = await client()
+        .from("share_link")
+        .select("token, created_at")
+        .eq("collection_id", collectionId)
+        .eq("format", format)
+        .is("revoked_at", null)
+        .maybeSingle();
+      if (error) {
+        log.error(`collection share link lookup failed: ${error.code}`, { collectionId });
+        return err(failed("read the link", { collectionId }));
+      }
+      return ok(data === null ? null : { token: data.token, createdAt: data.created_at });
     },
   };
 }

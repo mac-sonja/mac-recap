@@ -46,13 +46,14 @@ const id = () => z.uuid().transform((value) => value.toLowerCase());
 const unique = <T>(values: readonly T[]) => new Set(values).size === values.length;
 
 /**
- * A collection's tags: at least one business line and at least one industry, each once.
+ * A collection's tags: at least one business line and any number of industries (none is fine),
+ * each once.
  * Business lines are checked against `BUSINESS_LINES` by the use case (the domain imports no
  * other module); industries exist in `client_sector` (checked in SQL).
  */
 export const collectionTagsSchema = z.object({
   businessLines: z.array(z.string().min(1).max(48)).min(1).max(20).refine(unique),
-  industries: z.array(z.string().regex(SECTOR_KEY)).min(1).max(100).refine(unique),
+  industries: z.array(z.string().regex(SECTOR_KEY)).max(100).refine(unique),
 });
 export type CollectionTags = z.infer<typeof collectionTagsSchema>;
 

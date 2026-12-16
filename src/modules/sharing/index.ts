@@ -37,6 +37,21 @@ export function turnOffLink(actor: Actor, input: unknown): Promise<Result<void>>
   return shareLinks().turnOff(actor, input);
 }
 
+/** A raccolta's **Copia link**: input `{ collectionId, format }`. Authorize `create link` and check the actor may see it first. */
+export function getOrCreateCollectionLink(actor: Actor, input: unknown): Promise<Result<ShareLink>> {
+  return shareLinks().getOrCreateForCollection(actor, input);
+}
+
+/** A raccolta's live link to a format, or null: input `{ collectionId, format }`. */
+export function findLiveCollectionLink(input: unknown): Promise<Result<ShareLink | null>> {
+  return shareLinks().findLiveForCollection(input);
+}
+
+/** A raccolta's **Disattiva**: input `{ collectionId, format }`. Authorize `turn off link` first. */
+export function turnOffCollectionLink(actor: Actor, input: unknown): Promise<Result<void>> {
+  return shareLinks().turnOffForCollection(actor, input);
+}
+
 /** What a token opens, or null. Public: no actor. */
 export function openLink(token: unknown): Promise<Result<OpenedShareLink | null>> {
   return shareLinks().open(token);

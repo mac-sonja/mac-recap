@@ -697,14 +697,14 @@ isOneToOne: false
                   ]
                 },"share_link": {
                   Row: {
-                    "access_mode": string,"case_id": string,"created_at": string,"created_by": string,"expires_at": string | null,"format": string,"id": string,"revoked_at": string | null,"revoked_by": string | null,"token": string
+                    "access_mode": string,"case_id": string | null,"collection_id": string | null,"created_at": string,"created_by": string,"expires_at": string | null,"format": string,"id": string,"revoked_at": string | null,"revoked_by": string | null,"token": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_mode"?: string,"case_id": string,"created_at"?: string,"created_by": string,"expires_at"?: string | null,"format": string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"token": string
+                    "access_mode"?: string,"case_id"?: string | null,"collection_id"?: string | null,"created_at"?: string,"created_by": string,"expires_at"?: string | null,"format": string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"token": string
                   }
                   Update: {
-                    "access_mode"?: string,"case_id"?: string,"created_at"?: string,"created_by"?: string,"expires_at"?: string | null,"format"?: string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"token"?: string
+                    "access_mode"?: string,"case_id"?: string | null,"collection_id"?: string | null,"created_at"?: string,"created_by"?: string,"expires_at"?: string | null,"format"?: string,"id"?: string,"revoked_at"?: string | null,"revoked_by"?: string | null,"token"?: string
                   }
                   Relationships: [
                     {
@@ -712,6 +712,12 @@ isOneToOne: false
       columns: ["case_id"]
 isOneToOne: false
       referencedRelation: "case_study"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "share_link_collection_id_fkey"
+      columns: ["collection_id"]
+isOneToOne: false
+      referencedRelation: "collection"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "share_link_created_by_fkey"
@@ -1069,6 +1075,9 @@ isOneToOne: false
 "fork_intro_head":
 { Args: { "p_actor_id": string,"p_client_intro_id": string,"p_expected_head_version": number }; Returns: Json
                            },
+"get_or_create_collection_share_link":
+{ Args: { "p_actor_id": string,"p_collection_id": string,"p_format": string,"p_token": string }; Returns: Json
+                           },
 "get_or_create_share_link":
 { Args: { "p_actor_id": string,"p_case_id": string,"p_format": string,"p_token": string }; Returns: Json
                            },
@@ -1362,6 +1371,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"turn_off_collection_share_link":
+{ Args: { "p_actor_id": string,"p_collection_id": string,"p_format": string }; Returns: string
+                           },
 "turn_off_share_link":
 { Args: { "p_actor_id": string,"p_case_id": string,"p_format": string }; Returns: string
                            },

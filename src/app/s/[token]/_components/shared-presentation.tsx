@@ -17,6 +17,11 @@ export interface SharedPresentationProps {
   pages: readonly Page[];
   assets: Readonly<Record<string, RenderAsset>>;
   values: BoundValues;
+  /**
+   * A raccolta's pages (owner 2026-12-16): each page's own part's template and bound values, by
+   * its key (a case's, a client intro's, MAC's); a page it doesn't name uses `template` and `values`.
+   */
+  parts?: Readonly<Record<string, { template: string; values: BoundValues }>>;
 }
 
 /** The room around the slide, in px (none in full screen). */
@@ -41,7 +46,7 @@ function subscribeReducedMotion(onChange: () => void) {
  * and a horizontal swipe page; full screen where the browser allows it. Each slide's text is in
  * the page for screen readers; with reduced motion the slides switch without a fade.
  */
-export function SharedPresentation({ name, formatId, template, pages, assets, values }: SharedPresentationProps) {
+export function SharedPresentation({ name, formatId, template, pages, assets, values, parts }: SharedPresentationProps) {
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -167,7 +172,15 @@ export function SharedPresentation({ name, formatId, template, pages, assets, va
             className={cn("relative shrink-0 overflow-hidden", !full && "rounded-md shadow-page", !still && moved && "animate-enter")}
             style={{ width: slideWidth } as CSSProperties}
           >
-            <RenderedPage formatId={formatId} template={templateOfPage(page, template)} page={page} number={index + 1} assets={assets} values={values} animateTexts={false} />
+            <RenderedPage
+              formatId={formatId}
+              template={templateOfPage(page, parts?.[page.pageKey]?.template ?? template)}
+              page={page}
+              number={index + 1}
+              assets={assets}
+              values={parts?.[page.pageKey]?.values ?? values}
+              animateTexts={false}
+            />
           </div>
         )}
       </main>

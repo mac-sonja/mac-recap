@@ -19,17 +19,21 @@ export const shareLinkInputSchema = z.object({
 });
 export type ShareLinkInput = z.infer<typeof shareLinkInputSchema>;
 
+/** What a raccolta's **Copia link** and **Disattiva** name (owner 2026-12-16): one collection and one format. */
+export const collectionShareLinkInputSchema = z.object({
+  collectionId: z.uuid(),
+  format: z.enum(SHARE_FORMATS),
+});
+export type CollectionShareLinkInput = z.infer<typeof collectionShareLinkInputSchema>;
+
 /** A case's live link to one format. */
 export interface ShareLink {
   token: string;
   createdAt: string;
 }
 
-/** What a token opens: one format of one case, when the link is live. */
-export interface OpenedShareLink {
-  caseId: string;
-  format: ShareFormat;
-}
+/** What a token opens, when the link is live: one format of one case, or of one collection (owner 2026-12-16). */
+export type OpenedShareLink = { kind: "case"; caseId: string; format: ShareFormat } | { kind: "collection"; collectionId: string; format: ShareFormat };
 
 /** Link events in the case's log (`case_event.type`). `data` is `{ format }`. */
 export const LINK_CREATED = "link_created";

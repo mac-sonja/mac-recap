@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { boundValuesOf, clientRenderAssetsOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
+import { collectionSegments } from "@/app/(wizard)/collections/[collectionId]/_components/collection-file";
+import { collectionGroupsOf, viewEditsOf } from "@/app/(wizard)/collections/[collectionId]/collection-data";
 import * as caseStudy from "@/modules/case-study";
+import * as collection from "@/modules/collection";
 import * as material from "@/modules/material";
-import { CASE_TEMPLATE, clientBrandTitle, withBrandPages } from "@/modules/rendering";
+import { CASE_TEMPLATE, clientBrandTitle, NO_BOUND_VALUES, withBrandPages, type FormatId } from "@/modules/rendering";
 import * as sharing from "@/modules/sharing";
 import { it } from "@/shared/i18n/it";
 import { SharedPresentation, type SharedPresentationProps } from "./_components/shared-presentation";
@@ -26,11 +29,9 @@ const BASE_METADATA: Metadata = {
  * deleted, and has an approved revision. The live approved revision is resolved now, so an
  * update of the approved version shows at the next open and a working copy never does.
  */
-async function resolve(token: string): Promise<SharedPresentationProps | null> {
-  const opened = await sharing.openLink(token);
-  if (!opened.ok) throw new Error(`Share link could not be opened: ${opened.error.code}`);
-  if (opened.value === null) return null;
-  const { caseId, format } = opened.value;
+async function resolve(opened: sharing.OpenedShareLink): Promise<SharedPresentationProps | null> {
+  if (opened.kind === "collection") return resolveCollection(opened.collectionId, opened.format);
+  const { caseId, format } = opened;
 
   const found = await caseStudy.get(caseId);
   if (!found.ok) {
@@ -79,28 +80,77 @@ async function resolve(token: string): Promise<SharedPresentationProps | null> {
   };
 }
 
+/**
+ * A raccolta's link (owner 2026-12-16): its Presentazione as the raccolta's page draws it now (its
+ * cases' live approved revisions, the raccolta's own edits laid over, MAC's intro and outro), or
+ * null when the raccolta was deleted, is not approved, or has no page to show.
+ */
+async function resolveCollection(collectionId: string, format: FormatId): Promise<SharedPresentationProps | null> {
+  const found = await collection.getCollection(collectionId);
+  if (!found.ok) {
+    if (found.error.code === "COLLECTION_NOT_FOUND") return null;
+    throw new Error(`Collection could not be loaded: ${found.error.code}`);
+  }
+  const detail = found.value;
+  if (detail.approvedAt === null) return null;
+  const sectors = await caseStudy.listClientSectors();
+  const [drawn, edits] = await Promise.all([collectionGroupsOf(detail, sectors.ok ? sectors.value : []), collection.getCollectionEdits(detail.id)]);
+  if (!drawn.ok) throw new Error(`Collection cases could not be loaded: ${drawn.error.code}`);
+  if (!edits.ok) throw new Error(`Collection edits could not be loaded: ${edits.error.code}`);
+
+  const segments = collectionSegments(drawn.value.groups, format, viewEditsOf(edits.value));
+  const pages = segments.flatMap((segment) => segment.pages);
+  if (pages.length === 0) return null;
+  // Each page draws with its own part's template and values (a case's, a client intro's, MAC's).
+  const parts = Object.fromEntries(segments.flatMap((segment) => segment.pages.map((page) => [page.pageKey, { template: segment.template, values: segment.values }] as const)));
+  return {
+    name: detail.name,
+    formatId: format,
+    template: CASE_TEMPLATE,
+    pages,
+    assets: drawn.value.assets,
+    values: NO_BOUND_VALUES,
+    parts,
+  };
+}
+
+/** The opened link's name for the tab: the case's or the raccolta's, while it can be shown. */
+async function titleOf(opened: sharing.OpenedShareLink): Promise<string | null> {
+  if (opened.kind === "collection") {
+    const found = await collection.getCollection(opened.collectionId);
+    return found.ok && found.value.approvedAt !== null ? found.value.name : null;
+  }
+  const found = await caseStudy.get(opened.caseId);
+  return found.ok && found.value.status === "approved" ? found.value.name : null;
+}
+
 export async function generateMetadata({ params }: SharedLinkPageProps): Promise<Metadata> {
   const { token } = await params;
   const opened = await sharing.openLink(token);
   if (!opened.ok || opened.value === null) return BASE_METADATA;
-  const found = await caseStudy.get(opened.value.caseId);
-  return found.ok && found.value.status === "approved" ? { ...BASE_METADATA, title: found.value.name } : BASE_METADATA;
+  const title = await titleOf(opened.value);
+  if (title !== null) return { ...BASE_METADATA, title };
+  return opened.value.kind === "collection" ? { ...BASE_METADATA, title: it.share.page.collectionGoneTitle } : BASE_METADATA;
 }
 
 /**
  * A shared link (Stories 5.6, 5.7): open to anyone with it, no sign-in (the proxy lets `/s/`
- * through), no app chrome. A live link shows its format of the case's live approved revision,
- * read-only, with the same renderer as the app. An unknown, turned-off or expired link, or one
+ * through), no app chrome. A live link shows its format of the case's live approved revision
+ * (or of a raccolta, owner 2026-12-16), read-only, with the same renderer as the app. An unknown, turned-off or expired link, or one
  * whose case was deleted or is no longer approved, says the case isn't available any more.
  */
 export default async function SharedLinkPage({ params }: SharedLinkPageProps) {
   const { token } = await params;
-  const shown = await resolve(token);
+  const opened = await sharing.openLink(token);
+  if (!opened.ok) throw new Error(`Share link could not be opened: ${opened.error.code}`);
+  const shown = opened.value === null ? null : await resolve(opened.value);
   if (shown === null) {
     return (
       <main className="grid min-h-dvh place-items-center bg-surface px-6">
         <div className="flex max-w-md flex-col gap-3 text-center">
-          <h1 className="font-display text-2xl font-semibold text-foreground-strong">{it.share.page.goneTitle}</h1>
+          <h1 className="font-display text-2xl font-semibold text-foreground-strong">
+            {opened.value?.kind === "collection" ? it.share.page.collectionGoneTitle : it.share.page.goneTitle}
+          </h1>
           <p className="font-label text-sm text-foreground-muted">{it.share.page.goneBody}</p>
         </div>
       </main>

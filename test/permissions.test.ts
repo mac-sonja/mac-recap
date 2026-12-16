@@ -239,10 +239,12 @@ describe("NFR3 guardrail: no role, admin included, changes a guardrail or a perm
     // collection (Story 5.10a, every role) holds case ids only: it never writes a case, a revision or a client.
     // A client's pack (Story 5.9b) is an export too: its file and an `export` event per case, no content.
     // A share link (Stories 5.5–5.7) holds a case id and a format only: it never writes a case, a revision or a client.
+    // A raccolta's link (owner 2026-12-16) holds a collection id and a format, the same way.
     const ownsNoContent = (name: string) =>
       name.startsWith("export.") ||
       name.startsWith("client-export.") ||
       name.startsWith("share.") ||
+      name.startsWith("collection-share.") ||
       name.startsWith("collections.") ||
       name.startsWith("collection.");
     const writable = cells.filter((c) => c.role === "account_sales_social" && c.allowed && !ownsNoContent(c.name));
