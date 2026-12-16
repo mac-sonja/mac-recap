@@ -1,7 +1,7 @@
 import type { CaseClientInfo, CaseStudy, CaseStudyRevision } from "@/modules/case-study";
 import type { CaseStudyDocument, Page } from "@/modules/generation";
 import type { DetailsForm } from "@/modules/material";
-import { brandPageCount, caseBrandPages, caseIntroTitle, packBrandPages } from "@/modules/rendering/brand/pages";
+import { brandPageCount, clientBrandPages } from "@/modules/rendering/brand/pages";
 import { applyCollectionEdits, applySummaryEdits, type CollectionEditSet } from "@/modules/rendering/collection-edits";
 import { composeParts, type ComposePart } from "@/modules/rendering/compose";
 import { bundleHash, collectionHash, collectionPostHash, contentHash, packHash } from "@/modules/rendering/application/content-hash";
@@ -199,8 +199,8 @@ export function drawingOfCase(source: ExportSource): ExportDrawing {
       { kind: "case_history", caseId: source.caseStudy.id, clientId: source.info.clientId, revision: source.revision, content: source.content },
     ],
     pack: false,
-    // MAC's intro titled after the case (owner 2026-12-15); drawn in Presentazione only (`composeParts`).
-    brand: caseBrandPages(caseIntroTitle(source.pages, source.content.case.title)),
+    // MAC's intro titled "MAC per" the client (owner 2026-12-16); drawn in Presentazione only (`composeParts`).
+    brand: clientBrandPages(source.content.client.name),
     // The case's pages, with MAC's intro and outro around them in Presentazione (`composeParts`).
     pageCount: source.pages.length + brandPageCount(source.format),
     contentHash: source.contentHash,
@@ -368,7 +368,7 @@ export async function readPackSources(deps: PackSourceDeps, clientId: string, fo
       parts,
       pack: true,
       // MAC's intro titled "MAC per" the client (owner 2026-12-15); drawn in Presentazione only (`composeParts`).
-      brand: packBrandPages(pack.client.name),
+      brand: clientBrandPages(pack.client.name),
       pageCount: composed.segments.reduce((sum, segment) => sum + segment.pages.length, 0),
       contentHash: packHash(pack.client, contents, format),
       code: pack.client.code,

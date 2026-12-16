@@ -1,4 +1,4 @@
-import type { DocumentElement, Page, TextElement } from "@/modules/generation";
+import type { Page } from "@/modules/generation";
 import type { FormatId } from "@/modules/rendering/domain/formats";
 import type { BoundValues } from "@/modules/rendering/templates/types";
 
@@ -110,7 +110,8 @@ export function caseBrandIntro(title: string): Page {
   if (text === "") return BRAND_INTRO;
   return {
     ...BRAND_INTRO,
-    name: `MAC · ${text}`,
+    // "MAC per …" names itself; any other title is prefixed with MAC.
+    name: text.startsWith("MAC ") ? text : `MAC · ${text}`,
     blocks: BRAND_INTRO.blocks.map((block) => ({
       ...block,
       elements: block.elements.map((el) => (el.elementId === BRAND_TITLE_ELEMENT_ID && el.type === "text" ? { ...el, text } : el)),
@@ -118,47 +119,38 @@ export function caseBrandIntro(title: string): Page {
   };
 }
 
-/** Every text of `elements`, in order, the items of Testi groups and rows included. */
-const textsOf = (elements: readonly DocumentElement[]): TextElement[] =>
-  elements.flatMap((el) => (el.type === "text" ? [el] : el.type === "text_group" || el.type === "row" ? textsOf(el.items) : []));
-
 /**
- * The title on a case's own intro page (owner 2026-12-15), what MAC's intro of its file carries:
- * the intro's text bound to the case history's title (`caseTitle`, Titolo della case history), or,
- * when the intro holds no such binding, its first large (`xl`) free text. `caseTitle` when the
- * case has no intro page or no title on it.
+ * The title of MAC's intro in a client's files (owner 2026-12-15, extended to single cases
+ * 2026-12-16): "MAC per" and the client's name, so it never repeats the case's own cover title.
+ * Blank when the client has no name (MAC's intro then keeps "Our projects").
  */
-export function caseIntroTitle(pages: readonly Page[], caseTitle: string): string {
-  const intro = pages.find((p) => p.role === "intro");
-  if (intro === undefined) return caseTitle;
-  const texts = intro.blocks.flatMap((b) => textsOf(b.elements));
-  if (texts.some((t) => t.binding?.record === "case" && t.binding.field === "title")) return caseTitle;
-  return texts.find((t) => t.style === "xl" && t.text !== undefined && t.text.trim() !== "")?.text ?? caseTitle;
+export function clientBrandTitle(clientName: string): string {
+  const name = clientName.replace(/\s+/g, " ").trim();
+  return name === "" ? "" : `MAC per ${name}`;
 }
 
-/** MAC's pages around a single case's file: the intro titled after the case (`caseBrandIntro`), then the outro. */
+/** MAC's pages around a file: the intro carrying `title` (`caseBrandIntro`), then the outro. */
 export function caseBrandPages(title: string): readonly Page[] {
   const intro = caseBrandIntro(title);
   return intro === BRAND_INTRO ? BRAND_PAGES : [intro, BRAND_OUTRO];
 }
 
 /**
- * MAC's pages around a client's pack (owner 2026-12-15): the intro titled "MAC per" and the
- * client's name instead of "Our projects", then the outro.
+ * MAC's pages around a client's files, a single case's or a pack (owner 2026-12-15/16): the
+ * intro titled "MAC per" and the client's name (`clientBrandTitle`), then the outro.
  */
-export function packBrandPages(clientName: string): readonly Page[] {
-  const name = clientName.replace(/\s+/g, " ").trim();
-  return caseBrandPages(name === "" ? "" : `MAC per ${name}`);
+export function clientBrandPages(clientName: string): readonly Page[] {
+  return caseBrandPages(clientBrandTitle(clientName));
 }
 
 /**
  * `pages` as a reader sees them in `formatId`: in Presentazione, MAC's intro first and its outro
- * last (only around at least one page); every other format, `pages` itself. With `caseTitle`
- * (a single case's file), MAC's intro carries it (`caseBrandIntro`).
+ * last (only around at least one page); every other format, `pages` itself. With `title`
+ * (a single case's file: `clientBrandTitle`), MAC's intro carries it (`caseBrandIntro`).
  */
-export function withBrandPages(formatId: string, pages: readonly Page[], caseTitle = ""): readonly Page[] {
+export function withBrandPages(formatId: string, pages: readonly Page[], title = ""): readonly Page[] {
   if (!hasBrandPages(formatId) || pages.length === 0) return pages;
-  return [caseBrandIntro(caseTitle), ...pages, BRAND_OUTRO];
+  return [caseBrandIntro(title), ...pages, BRAND_OUTRO];
 }
 
 /** The ref a page is drawn with: MAC's for its own pages, else the part's `template`. */
