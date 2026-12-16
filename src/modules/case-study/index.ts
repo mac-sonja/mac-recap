@@ -74,7 +74,8 @@ import {
   type ClientResultsSaved,
   type ClientTestimonialSaved,
 } from "@/modules/case-study/application/save-client-brief-field";
-import type { LogoDeps } from "@/modules/case-study/application/logo-deps";
+import type { LogoDeps, LogoMeasurer } from "@/modules/case-study/application/logo-deps";
+import { makeMeasureClientLogos, type LogoMeasureResult } from "@/modules/case-study/application/measure-client-logos";
 import {
   makeRequestClientLogoUpload,
   type PresignedClientLogoUpload,
@@ -181,6 +182,8 @@ export type {
 } from "@/modules/case-study/application/save-client-brief-field";
 export type { ClientDeleted } from "@/modules/case-study/application/delete-client";
 export type { ClientLogoFile } from "@/modules/case-study/application/read-client-logo";
+export type { LogoMeasurer } from "@/modules/case-study/application/logo-deps";
+export type { LogoMeasureResult } from "@/modules/case-study/application/measure-client-logos";
 export { TRANSITION_EVENTS } from "@/modules/case-study/domain/transition";
 export {
   APPROVED_VERSION_UPDATED,
@@ -527,8 +530,18 @@ export function requestClientLogoUpload(actor: Actor, input: unknown): Promise<R
  * `authorize(actor, 'manage clients')`. Errors: `INVALID_INPUT`, `CLIENT_LOGO_INVALID`
  * (no row written), `CLIENT_NOT_FOUND`, `STORAGE_FAILED`, `CLIENT_WRITE_FAILED`.
  */
-export function confirmClientLogoUpload(actor: Actor, input: unknown): Promise<Result<{ logoId: string }>> {
-  return makeConfirmClientLogoUpload(logoDeps())(actor, input);
+export function confirmClientLogoUpload(actor: Actor, input: unknown, measure?: LogoMeasurer): Promise<Result<{ logoId: string }>> {
+  return makeConfirmClientLogoUpload({ ...logoDeps(), measure })(actor, input);
+}
+
+/**
+ * Measures the current logos of live clients that are not measured with the current
+ * algorithm (`all`: every current logo) and stores each drawing (balanced logos,
+ * 2026-12-16). Files, clients and logo links are never changed. `dryRun` measures and
+ * reports without writing. Run by the backfill script with the service role.
+ */
+export function measureClientLogos(options: { measure: LogoMeasurer; all: boolean; dryRun: boolean; onResult?: (result: LogoMeasureResult) => void }) {
+  return makeMeasureClientLogos(createSupabaseClientRepository(), logoStorage())(options);
 }
 
 /**

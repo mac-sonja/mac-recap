@@ -97,6 +97,9 @@ export const BASE_CSS = [
   // Logos: the client's, a divider, MAC's; white on a photo.
   `.mr-brand{display:flex;align-items:center;gap:${u(20)};flex-shrink:0}`,
   `.mr-clogo{height:${u(40)};width:auto;max-width:${u(180)};object-fit:contain;display:block}`,
+  // Balanced logos (2026-12-16): a measured logo's box (size inline) shows only its drawing.
+  `.mr-clogo-fit{position:relative;overflow:hidden;max-width:none;flex-shrink:0}`,
+  `.mr-clogo-fit>img{position:absolute;display:block;max-width:none;max-height:none;margin:0}`,
   `.mr-on-photo .mr-clogo{filter:brightness(0) invert(1)}`,
   `.mr-dv{width:1px;height:${u(48)};display:block;background:#012234}`,
   `.mr-on-photo .mr-dv{background:#FFFFFF}`,

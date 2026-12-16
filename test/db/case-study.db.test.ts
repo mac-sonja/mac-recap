@@ -1952,7 +1952,40 @@ describe("client info (Story 2.14, AD-22)", () => {
     const { rows } = await pool.query<{ column_name: string }>(
       "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'client_logo' order by column_name",
     );
-    expect(rows.map((r) => r.column_name)).toEqual(["client_id", "created_at", "created_by", "id", "mime_type", "path", "size_bytes"]);
+    expect(rows.map((r) => r.column_name)).toEqual([
+      "client_id",
+      "created_at",
+      "created_by",
+      // Balanced logos (20261216160000): the measured drawing, all null until measured.
+      "fit_crop_h",
+      "fit_crop_w",
+      "fit_crop_x",
+      "fit_crop_y",
+      "fit_optical",
+      "fit_ratio",
+      "fit_version",
+      "id",
+      "mime_type",
+      "path",
+      "size_bytes",
+    ]);
+  });
+
+  it("stores a logo's measured drawing all at once, within range, or none of it (20261216160000, 20261216170000)", async () => {
+    const client = await createTestClient(pool, TEST_ACTOR_ID);
+    const logoId = await insertLogo(client.id);
+    const set = "update public.client_logo set fit_ratio = $2, fit_optical = $3, fit_crop_x = $4, fit_crop_y = $5, fit_crop_w = $6, fit_crop_h = $7, fit_version = $8 where id = $1";
+    const good = [logoId, 2, 0.95, 0.1, 0.3, 0.8, 0.4, 1];
+    expect((await inRolledBackTx(set, good)).rowCount).toBe(1);
+    for (const bad of [
+      [logoId, 2, 0.95, 0.1, 0.3, 0.8, null, 1], // partial
+      [logoId, 0, 0.95, 0.1, 0.3, 0.8, 0.4, 1], // ratio not positive
+      [logoId, 2, 3, 0.1, 0.3, 0.8, 0.4, 1], // optical out of range
+      [logoId, 2, 0.95, 0.1, 0.3, 1.2, 0.4, 1], // crop wider than the image
+      [logoId, 2, 0.95, 0.1, 0.3, 0.8, 0.4, 0], // no version
+    ]) {
+      await expect(inRolledBackTx(set, bad)).rejects.toMatchObject({ code: "23514" });
+    }
   });
 
   it("accepts a description of any length and refuses a blank one (20261210120000)", async () => {

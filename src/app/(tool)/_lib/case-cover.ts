@@ -1,4 +1,4 @@
-import { boundValuesOf, pagesOfDocument, renderAssetsOf } from "@/app/(wizard)/_lib/configurator-data";
+import { boundValuesOf, pagesOfDocument, renderAssetsOf, type ClientLogoView } from "@/app/(wizard)/_lib/configurator-data";
 import { viewEditsOf } from "@/app/(wizard)/collections/[collectionId]/collection-data";
 import type { CollectionEdits } from "@/modules/collection";
 import { BRAND_INTRO, BRAND_PART_KEY, BRAND_TEMPLATE, NO_BOUND_VALUES, wordedPage } from "@/modules/rendering";
@@ -8,8 +8,11 @@ import * as material from "@/modules/material";
 import { log } from "@/shared/log";
 import type { LibraryCover } from "../library/_components/library-card";
 
+/** No logo: drawn without one. */
+const NO_LOGO: ClientLogoView = { logoUrl: null };
+
 /** A client's logo link, read once per client per request (several cards share a client). */
-export type LogoOf = (clientId: string) => Promise<string | null>;
+export type LogoOf = (clientId: string) => Promise<ClientLogoView>;
 
 /**
  * A card's cover: page 1 of Presentazione 16:9 in the case's live (approved) revision, never
@@ -38,7 +41,7 @@ export async function coverOf(c: ListedCaseStudy, logoOf: LogoOf): Promise<Libra
     if (!info.ok) throw new Error(info.error.code);
     if (!form.ok) throw new Error(form.error.code);
     if (!listed.ok) throw new Error(listed.error.code);
-    const [logoUrl, assets] = await Promise.all([
+    const [logo, assets] = await Promise.all([
       logoOf(info.value.clientId),
       renderAssetsOf(
         listed.value.filter((asset) => used.has(asset.id.toLowerCase())),
@@ -46,7 +49,7 @@ export async function coverOf(c: ListedCaseStudy, logoOf: LogoOf): Promise<Libra
         material.getVideoOriginal,
       ),
     ]);
-    return { template: doc.template, page, assets, values: boundValuesOf(c, info.value, logoUrl, form.value) };
+    return { template: doc.template, page, assets, values: boundValuesOf(c, info.value, logo, form.value) };
   } catch (error) {
     log.warn(`library cover could not be read: ${error instanceof Error ? error.message : "unknown"}`, { caseId: c.id });
     return null;
@@ -55,18 +58,18 @@ export async function coverOf(c: ListedCaseStudy, logoOf: LogoOf): Promise<Libra
 
 /** A logo lookup for one request: each client's logo is read once, however many covers share it. */
 export function clientLogos(): LogoOf {
-  const logos = new Map<string, Promise<string | null>>();
+  const logos = new Map<string, Promise<ClientLogoView>>();
   return (clientId) => {
     let logo = logos.get(clientId);
     if (logo === undefined) {
       // A failed lookup draws the covers without the logo; it never blanks them.
       logo = caseStudy.getClient(clientId).then(
         (client) => {
-          if (client.ok) return client.value.logoUrl;
+          if (client.ok) return { logoUrl: client.value.logoUrl, logoFit: client.value.logoFit };
           log.warn(`library logo could not be read: ${client.error.code}`, { clientId });
-          return null;
+          return NO_LOGO;
         },
-        () => null,
+        () => NO_LOGO,
       );
       logos.set(clientId, logo);
     }

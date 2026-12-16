@@ -23,8 +23,13 @@ const PHOTO_JOBS_ENTRY = "src/server/photo-jobs.ts";
 const PHOTO_JOBS_IMPORT = "@/server/photo-jobs";
 /** What the photo entry may reach of the worker-only code: the material photo entry and its sharp adapter. */
 const PHOTOS = /^src\/modules\/material\/(photo-worker\.ts$|adapters\/sharp\/)/;
-/** Both inline-job entries, left external to check everything else in web code. */
-const INLINE_ENTRIES = [AI_JOBS_IMPORT, PHOTO_JOBS_IMPORT];
+/** Balanced client logos (2026-12-16): the web app's one entry into logo measuring, with sharp. */
+const LOGO_MEASURE_ENTRY = "src/server/logo-measure.ts";
+const LOGO_MEASURE_IMPORT = "@/server/logo-measure";
+/** What the logo entry may reach of the worker-only code: the case-study logo entry and its sharp adapter. */
+const LOGOS = /^src\/modules\/case-study\/(logo-measure\.ts$|adapters\/sharp\/)/;
+/** The inline entries, left external to check everything else in web code. */
+const INLINE_ENTRIES = [AI_JOBS_IMPORT, PHOTO_JOBS_IMPORT, LOGO_MEASURE_IMPORT];
 
 describe("web code never imports worker-only packages (AD-10)", () => {
   it("holds for src/app, src/proxy.ts and src/instrumentation*.ts, apart from the inline jobs entries", async () => {
@@ -40,7 +45,8 @@ describe("web code never imports worker-only packages (AD-10)", () => {
     expect(found.length).toBeGreaterThan(0);
     const allowed = (f: { path: string; importer: string }) =>
       (/^@anthropic-ai\/sdk(\/|$)/.test(f.path) && f.importer.startsWith("src/modules/generation/adapters/anthropic/")) ||
-      (/^sharp(\/|$)/.test(f.path) && f.importer.startsWith("src/modules/material/adapters/sharp/"));
+      (/^sharp(\/|$)/.test(f.path) && f.importer.startsWith("src/modules/material/adapters/sharp/")) ||
+      (/^sharp(\/|$)/.test(f.path) && f.importer.startsWith("src/modules/case-study/adapters/sharp/"));
     expect(found.filter((f) => !allowed(f))).toEqual([]);
     expect(found.some((f) => f.path === "sharp")).toBe(true);
   });
@@ -58,6 +64,17 @@ describe("worker-only module entries (Story 3.2)", () => {
     expect(reached).toContain("src/modules/rendering/index.ts");
     expect(reached.filter((file) => WORKER_ONLY.test(file))).toEqual([]);
     expect(reached).not.toContain("src/modules/material/photo-worker.ts");
+    expect(reached).not.toContain("src/modules/case-study/logo-measure.ts");
+  });
+
+  it("the logo measuring entry reaches the case-study logo entry and sharp only (AD-10 amended)", async () => {
+    const reached = await reachedSources(root, webEntries());
+    expect(reached).toContain(LOGO_MEASURE_ENTRY);
+    expect(reached).toContain("src/modules/case-study/logo-measure.ts");
+    expect(reached).toContain("src/modules/case-study/adapters/sharp/logo-raster.ts");
+    expect(await importersOf(root, webEntries(), "src/modules/case-study/logo-measure.ts")).toEqual([LOGO_MEASURE_ENTRY]);
+    const source = readFileSync(`${root}${LOGO_MEASURE_ENTRY}`, "utf8");
+    expect(source).not.toMatch(/modules\/(material|rendering|generation|case-study)\/worker"/);
   });
 
   it("the AI jobs entry reaches the generation worker entry and its AI and document adapters only (AD-10 amended)", async () => {
@@ -65,7 +82,7 @@ describe("worker-only module entries (Story 3.2)", () => {
     expect(reached).toContain(AI_JOBS_ENTRY);
     expect(reached).toContain("src/modules/generation/worker.ts");
     expect(reached).toContain("src/modules/generation/adapters/anthropic/narrative-generator.ts");
-    expect(reached.filter((file) => WORKER_ONLY.test(file) && !AI_WRITING.test(file) && !PHOTOS.test(file))).toEqual([]);
+    expect(reached.filter((file) => WORKER_ONLY.test(file) && !AI_WRITING.test(file) && !PHOTOS.test(file) && !LOGOS.test(file))).toEqual([]);
     expect(reached).not.toContain("src/modules/material/worker.ts");
     expect(reached).not.toContain("src/modules/rendering/worker.ts");
     // One web-side entry only: nothing else imports the generation worker entry.

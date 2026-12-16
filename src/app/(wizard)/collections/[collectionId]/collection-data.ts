@@ -57,7 +57,7 @@ async function caseOf(item: CollectionItem, client: ClientDetail): Promise<{ par
     }
     const assets = await renderAssetsOf(listed.value, (assetId, spec) => material.getRendition(assetId, spec), material.getVideoOriginal);
     return {
-      part: { template: revision.doc.template, formats: pagesOfDocument(revision.doc.formats), values: boundValuesOf(item.case, info.value, client.logoUrl, form.value) },
+      part: { template: revision.doc.template, formats: pagesOfDocument(revision.doc.formats), values: boundValuesOf(item.case, info.value, client, form.value) },
       assets,
     };
   } catch (error) {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { normalizeClientConfirmName } from "@/shared/client-name";
 import { normalizeSectorLabel } from "@/shared/sector-label";
 import { CASE_STATUSES } from "@/shared/case-status";
+import type { LogoFit } from "@/shared/logo-fit";
 
 export { normalizeSectorLabel, sectorLabelKey } from "@/shared/sector-label";
 
@@ -237,7 +238,12 @@ export type Client = z.infer<typeof clientSchema>;
  * A client on its page or in its wizard: with its brief and a signed URL for its
  * logo, or null (no logo, or it could not be signed).
  */
-export type ClientDetail = Client & { brief: ClientBrief; logoUrl: string | null };
+export type ClientDetail = Client & {
+  brief: ClientBrief;
+  logoUrl: string | null;
+  /** The logo's measured drawing (balanced logos, 2026-12-16); absent when not measured. */
+  logoFit?: LogoFit;
+};
 
 /**
  * Whether every required client field is filled: name, a sector, description and

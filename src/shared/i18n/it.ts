@@ -662,6 +662,11 @@ export const it = {
       logoHint: "PNG, JPEG, WebP o SVG fino a {size} MB. Per PNG, JPEG e WebP almeno {px} px sul lato corto.",
       /** Under the logo of a client that has one. */
       logoReplaceHint: "Se lo sostituisci, il vecchio logo viene eliminato.",
+      /** Notes on a picked SVG logo (it is accepted all the same). */
+      logoNotes: {
+        text: "Questo SVG ha testi non trasformati in tracciati: senza il font giusto il logo cambia aspetto.",
+        raster: "Questo SVG contiene un’immagine raster, quindi non è del tutto vettoriale.",
+      },
       logoChoose: "Carica il logo",
       logoReplace: "Cambia logo",
       /** The logo preview's alt text; `{name}` is the client name. */

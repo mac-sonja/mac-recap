@@ -6,6 +6,7 @@ import * as caseStudy from "@/modules/case-study";
 import * as jobs from "@/modules/jobs";
 import * as material from "@/modules/material";
 import { kickAiJobs } from "@/server/ai-jobs";
+import { measureLogo } from "@/server/logo-measure";
 import { kickPhotoJobs } from "@/server/photo-jobs";
 import type {
   Client,
@@ -158,7 +159,8 @@ export async function confirmClientLogoUpload(input: unknown): Promise<ActionRes
   if (!actor.ok) return failure(actor.error);
   const decision = authorize(actor.value, "manage clients");
   if (!decision.ok) return failure(decision.error);
-  const confirmed = await caseStudy.confirmClientLogoUpload(actor.value, input);
+  // The logo's drawing is measured here, once, for the balanced slides (src/server/logo-measure.ts).
+  const confirmed = await caseStudy.confirmClientLogoUpload(actor.value, input, measureLogo);
   return confirmed.ok ? confirmed : failure(confirmed.error);
 }
 

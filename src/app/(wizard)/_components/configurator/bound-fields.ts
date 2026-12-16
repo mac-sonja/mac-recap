@@ -480,7 +480,7 @@ export interface ShownContext {
 /**
  * `values` showing `next` (the fields after a change) at once, while the save runs and until
  * the page reloads the bound values: only what the fields hold changes. A new logo shows its
- * picked file (`logoUrl`) until then.
+ * picked file (`logoUrl`) until then, unmeasured: drawn as before until the reload brings its measure.
  */
 export function shownValues(values: BoundValues, next: AnyEditableFields, change: FieldChange, ctx: ShownContext): BoundValues {
   const sector =
@@ -493,7 +493,7 @@ export function shownValues(values: BoundValues, next: AnyEditableFields, change
         name: next.client.name,
         description: next.client.description,
         ...(sector === undefined ? {} : { sector }),
-        ...(change.field === "logo" && change.previewUrl !== null ? { logoUrl: change.previewUrl } : {}),
+        ...(change.field === "logo" && change.previewUrl !== null ? { logoUrl: change.previewUrl, logoFit: null } : {}),
         results: next.record.results.map((r) => ({ ...r })),
         testimonial: next.record.testimonial.quote === "" ? null : { ...next.record.testimonial },
       },
@@ -506,7 +506,7 @@ export function shownValues(values: BoundValues, next: AnyEditableFields, change
       ...values.client,
       name: next.client.name,
       ...(sector === undefined ? {} : { sector }),
-      ...(change.field === "logo" && change.previewUrl !== null ? { logoUrl: change.previewUrl } : {}),
+      ...(change.field === "logo" && change.previewUrl !== null ? { logoUrl: change.previewUrl, logoFit: null } : {}),
     },
     case: {
       ...values.case,

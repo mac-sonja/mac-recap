@@ -11,7 +11,8 @@ import {
 import { parseInput } from "@/modules/case-study/domain/validation";
 import { err, ok, type Result } from "@/shared/result";
 import { scanSvgBytes } from "@/shared/svg-safety";
-import { logoInvalid, type LogoDeps } from "./logo-deps";
+import type { LogoFit } from "@/shared/logo-fit";
+import { logoInvalid, type ConfirmLogoDeps } from "./logo-deps";
 
 /** The format the stored bytes must have for each declared raster type (`LogoImage.format`). */
 const FORMAT_OF: Readonly<Record<Exclude<LogoContentType, "image/svg+xml">, string>> = {
@@ -28,10 +29,12 @@ const FORMAT_OF: Readonly<Record<Exclude<LogoContentType, "image/svg+xml">, stri
  * (`scanSvg`, no pixel rules; a failed safety check carries `details.reason: "unsafe_svg"`). Anything else is `CLIENT_LOGO_INVALID` and no row is written (the
  * object stays orphaned, harmlessly). The logo is not
  * shown yet: the dialog's save links it with `updateClient`. The caller has already
- * authorized `manage clients`. Errors: `INVALID_INPUT`, `CLIENT_LOGO_INVALID`,
+ * authorized `manage clients`. With a `measure`, the accepted file is measured (balanced
+ * logos, 2026-12-16) and the row stores its drawing; a logo that can't be measured is
+ * recorded all the same, unmeasured, and shows as before. Errors: `INVALID_INPUT`, `CLIENT_LOGO_INVALID`,
  * `CLIENT_NOT_FOUND`, `STORAGE_FAILED`, `CLIENT_WRITE_FAILED`.
  */
-export function makeConfirmClientLogoUpload({ clients, storage }: LogoDeps) {
+export function makeConfirmClientLogoUpload({ clients, storage, measure }: ConfirmLogoDeps) {
   return async function confirmClientLogoUpload(actor: Actor, input: unknown): Promise<Result<{ logoId: string }>> {
     const parsed = parseInput(confirmClientLogoUploadInputSchema, input);
     if (!parsed.ok) return parsed;
@@ -50,6 +53,7 @@ export function makeConfirmClientLogoUpload({ clients, storage }: LogoDeps) {
     if (!isLogoSizeAllowed(sizeBytes)) return logoInvalid("size", { clientId, logoId, sizeBytes });
     if (storedType !== contentType) return logoInvalid("type", { clientId, logoId, storedType });
 
+    let bytes: Uint8Array | null = null;
     if (isSvgLogoType(contentType)) {
       const body = await storage.read(target);
       if (!body.ok) return body;
@@ -58,6 +62,7 @@ export function makeConfirmClientLogoUpload({ clients, storage }: LogoDeps) {
       const scan = scanSvgBytes(body.value);
       if (scan === "invalid") return logoInvalid("not an svg", { clientId, logoId });
       if (scan === "unsafe") return logoInvalid("unsafe svg", { clientId, logoId, reason: "unsafe_svg" });
+      bytes = body.value;
     } else {
       const image = await storage.dimensions(target);
       if (!image.ok) return image;
@@ -69,7 +74,16 @@ export function makeConfirmClientLogoUpload({ clients, storage }: LogoDeps) {
       }
     }
 
-    const inserted = await clients.insertLogo({ id: logoId, clientId, contentType, sizeBytes, createdBy: actor.id });
+    let fit: LogoFit | null = null;
+    if (measure !== undefined) {
+      if (bytes === null) {
+        const body = await storage.read(target);
+        bytes = body.ok ? body.value : null;
+      }
+      if (bytes !== null && bytes.byteLength > 0) fit = await measure(bytes, contentType);
+    }
+
+    const inserted = await clients.insertLogo({ id: logoId, clientId, contentType, sizeBytes, createdBy: actor.id, ...(fit === null ? {} : { fit }) });
     if (!inserted.ok) return inserted;
     return ok({ logoId: inserted.value.id });
   };

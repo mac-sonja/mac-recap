@@ -6,7 +6,8 @@ import type { ActionResult } from "@/app/_lib/action-result";
 import { confirmClientLogoUpload, requestClientLogoUpload } from "@/app/(tool)/clients/actions";
 import { normalizeContentType, uploadFile } from "@/app/(wizard)/_lib/upload";
 import { fill, it } from "@/shared/i18n/it";
-import { scanSvgBytes, type SvgScan } from "@/shared/svg-safety";
+import { svgLogoNotes, type SvgLogoNote } from "@/shared/logo-fit";
+import { decodeUtf8, scanSvgBytes, type SvgScan } from "@/shared/svg-safety";
 import type { ClientLimits } from "../_lib/client-limits";
 
 /** The logo field's value: the client's current logo, a picked file not linked yet, or none (a client made before logos were required). */
@@ -71,8 +72,20 @@ export async function scanSvgFile(file: File): Promise<SvgScan> {
   }
 }
 
+/** What a picked SVG holds that whoever uploads it should know (it is accepted all the same). */
+export async function svgFileNotes(file: File): Promise<SvgLogoNote[]> {
+  try {
+    const text = decodeUtf8(new Uint8Array(await file.arrayBuffer()));
+    return text === null ? [] : svgLogoNotes(text);
+  } catch {
+    return [];
+  }
+}
+
 export interface ClientLogo {
   logo: ClientLogoValue;
+  /** Notes on the picked SVG (live text, an embedded raster image); empty otherwise. */
+  notes: SvgLogoNote[];
   /** The preview to show: the picked file's object URL or the current logo's signed URL. */
   previewUrl: string | null;
   error: string | null;
@@ -118,6 +131,7 @@ export function useClientLogo(
     initial.logoId !== null ? { kind: "current", id: initial.logoId, url: initial.logoUrl } : { kind: "none" },
   );
   const [error, setError] = useState<string | null>(null);
+  const [notes, setNotes] = useState<SvgLogoNote[]>([]);
 
   useEffect(
     () => () => {
@@ -145,6 +159,7 @@ export function useClientLogo(
     if (file === undefined || isBusy()) return;
     const seq = ++pickSeq.current;
     setError(null);
+    setNotes([]);
     const contentType = normalizeContentType(file, limits.logoTypes);
     if (contentType === null) return showError(it.clients.errors.logoType);
     if (file.size < 1) return showError(it.clients.errors.logoEmpty);
@@ -157,6 +172,9 @@ export function useClientLogo(
       if (seq !== pickSeq.current || isBusy()) return;
       if (scan === "invalid") return showError(it.clients.errors.logoUnreadable);
       if (scan === "unsafe") return showError(it.clients.errors.logoUnsafe);
+      const found = await svgFileNotes(file);
+      if (seq !== pickSeq.current || isBusy()) return;
+      setNotes(found);
     } else {
       const size = await imageSize(file);
       // A newer pick or a save started meanwhile: this result is stale.
@@ -199,5 +217,5 @@ export function useClientLogo(
 
   const previewUrl = logo.kind === "new" ? logo.previewUrl : logo.kind === "current" ? logo.url : null;
 
-  return { logo, previewUrl, error, showError, inputRef, chooseRef, choose, onPick, upload, linked };
+  return { logo, notes, previewUrl, error, showError, inputRef, chooseRef, choose, onPick, upload, linked };
 }

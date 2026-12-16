@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSupabaseClientRepository } from "./client-repository";
+import { createSupabaseClientRepository, logoFitOf } from "./client-repository";
 
 const client = (over: Record<string, unknown> = {}) => ({
   id: "cccccccc-0000-4000-8000-000000000001",
@@ -468,6 +468,18 @@ describe("createSupabaseClientRepository() logos", () => {
     const down = stubClient({ data: null, error: null }, { data: null, error: { code: "PGRST000", message: "down" } });
     const { result } = await quietly(() => createSupabaseClientRepository(down.factory).deleteLogo(LOGO_ID));
     expect(result.ok || result.error.code).toBe("CLIENT_WRITE_FAILED");
+  });
+
+  it("balanced logos: inserts and reads a measured drawing; an unmeasured or unusable one is left out", async () => {
+    const fit = { ratio: 2, optical: 0.9, crop: { x: 0.1, y: 0.2, w: 0.8, h: 0.5 } };
+    const columns = { fit_ratio: 2, fit_optical: 0.9, fit_crop_x: 0.1, fit_crop_y: 0.2, fit_crop_w: 0.8, fit_crop_h: 0.5 };
+    const { factory, insert } = stubClient({ data: { ...logoRow, ...columns }, error: null });
+    const result = await createSupabaseClientRepository(factory).insertLogo({ id: LOGO_ID, clientId: client().id, contentType: "image/png", sizeBytes: 2048, createdBy: ACTOR_ID, fit });
+    expect(result).toEqual({ ok: true, value: { ...logo, fit } });
+    expect(insert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ...columns, fit_version: 1 }));
+    expect(logoFitOf({ ...columns, fit_crop_w: null })).toBeNull();
+    expect(logoFitOf({ ...columns, fit_ratio: 0 })).toBeNull();
+    expect(logoFitOf({ ...columns, fit_crop_x: 0.5 })).toBeNull(); // 0.5 + 0.8 runs off the image
   });
 
   it("finds a logo row, or null", async () => {

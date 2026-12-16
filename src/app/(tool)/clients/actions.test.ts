@@ -66,6 +66,8 @@ vi.mock("@/modules/material", () => ({ enqueueClientRenditions }));
 vi.mock("@/modules/jobs", () => ({ enqueue: enqueueJob }));
 const kickAiJobs = vi.hoisted(() => vi.fn());
 vi.mock("@/server/ai-jobs", () => ({ kickAiJobs }));
+const measureLogo = vi.hoisted(() => vi.fn());
+vi.mock("@/server/logo-measure", () => ({ measureLogo }));
 
 const actions = await import("./actions");
 const {
@@ -209,7 +211,9 @@ describe("client actions", () => {
     getActor.mockResolvedValue(ok(actor("owner_designer")));
     useCase.mockResolvedValue(ok(LUMEN));
     expect(await action(input)).toEqual({ ok: true, value: LUMEN });
-    expect(useCase).toHaveBeenCalledExactlyOnceWith(actor("owner_designer"), input);
+    // Confirming a logo also hands over the logo measurer (balanced logos, src/server/logo-measure.ts).
+    const extra = useCase === confirmLogoUseCase ? [measureLogo] : [];
+    expect(useCase).toHaveBeenCalledExactlyOnceWith(actor("owner_designer"), input, ...extra);
     expect(useCase.mock.calls[0][1]).toBe(input);
   });
 

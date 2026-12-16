@@ -855,6 +855,11 @@ export function ClientPanel({
             <p id={ids.logoReplaceHint} className={FIELD_HINT}>
               {copy.logoReplaceHint}
             </p>
+            {logo.notes.map((note) => (
+              <p key={note} className={FIELD_HINT}>
+                {copy.logoNotes[note]}
+              </p>
+            ))}
             {logoError === null ? null : (
               <p id={ids.logoError} className={ERROR}>
                 {logoError}

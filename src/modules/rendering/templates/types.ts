@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { DocumentKind, Page, TextStyle } from "@/modules/generation";
 import type { FormatId } from "@/modules/rendering/domain/formats";
+import type { LogoFit } from "@/shared/logo-fit";
 
 /**
  * The shapes every template version implements (Story 3.4). Kept outside the
@@ -149,6 +150,11 @@ export interface BoundValues {
     sector: string;
     description: string;
     logoUrl: string | null;
+    /**
+     * The logo's measured drawing (balanced logos, 2026-12-16): the slides size it to MAC's
+     * visual weight and cut its empty margin. Absent or null: drawn as before.
+     */
+    logoFit?: LogoFit | null;
     results: readonly BoundResult[];
     testimonial: BoundTestimonial | null;
   };

@@ -65,7 +65,7 @@ async function resolve(opened: sharing.OpenedShareLink): Promise<SharedPresentat
     : {};
 
   const doc = revision.value.doc;
-  const values = boundValuesOf(current, info.value, client.value.logoUrl, form.value);
+  const values = boundValuesOf(current, info.value, client.value, form.value);
   // MAC's intro reads "MAC per" the client, as in its downloaded file.
   const formats = pagesOfDocument(doc.formats);
   const pages = withBrandPages(format, formats[format], clientBrandTitle(values.client.name));

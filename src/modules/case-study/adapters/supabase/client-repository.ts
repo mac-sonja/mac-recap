@@ -22,6 +22,7 @@ import {
   type StoredClientSummary,
 } from "@/modules/case-study/domain/case-study";
 import { log } from "@/shared/log";
+import { isLogoFit, LOGO_FIT_VERSION, type LogoFit } from "@/shared/logo-fit";
 import { err, ok, type AppError, type Result } from "@/shared/result";
 import { createSupabaseAdminClient } from "./admin";
 import { RAISE_EXCEPTION, refusalOf, type Refusals } from "./refusal";
@@ -35,7 +36,7 @@ const BRIEF_COLUMNS = "context, solution, results, testimonial_quote, testimonia
  * embedded through `client.logo_id` (named: `client_logo` also points back at `client`).
  */
 const CLIENT_SUMMARY_COLUMNS = `${CLIENT_COLUMNS}, client_brief(${BRIEF_COLUMNS}), case_study(count), logo:client_logo!client_logo_id_fkey(id, mime_type)`;
-const LOGO_COLUMNS = "id, client_id, mime_type, size_bytes";
+const LOGO_COLUMNS = "id, client_id, mime_type, size_bytes, fit_ratio, fit_optical, fit_crop_x, fit_crop_y, fit_crop_w, fit_crop_h";
 const ASSET_COLUMNS = "id, client_id, position, file_name, mime_type, size_bytes, width, height, created_at";
 /** The client file types that get renditions (images and videos), for the renditions backfill. */
 const CLIENT_MEDIA_TYPES = CLIENT_MATERIAL_CONTENT_TYPES.filter((type) => {
@@ -241,11 +242,44 @@ export function toClientSummary(
 }
 
 /** Maps a `client_logo` row; an unknown mime type fails validation. */
-export function toClientLogo(row: { id: string; client_id: string; mime_type: string; size_bytes: number }): Result<ClientLogo> {
+interface LogoFitColumns {
+  fit_ratio?: number | null;
+  fit_optical?: number | null;
+  fit_crop_x?: number | null;
+  fit_crop_y?: number | null;
+  fit_crop_w?: number | null;
+  fit_crop_h?: number | null;
+}
+
+/** A logo row's measured drawing, or null when it isn't measured (or the values are unusable). */
+export function logoFitOf(row: LogoFitColumns): LogoFit | null {
+  const { fit_ratio, fit_optical, fit_crop_x, fit_crop_y, fit_crop_w, fit_crop_h } = row;
+  if (fit_ratio == null || fit_optical == null || fit_crop_x == null || fit_crop_y == null || fit_crop_w == null || fit_crop_h == null) {
+    return null;
+  }
+  const fit = { ratio: fit_ratio, optical: fit_optical, crop: { x: fit_crop_x, y: fit_crop_y, w: fit_crop_w, h: fit_crop_h } };
+  return isLogoFit(fit) ? fit : null;
+}
+
+/** The columns that store `fit` (the current algorithm's version). */
+export function logoFitColumns(fit: LogoFit) {
+  return {
+    fit_ratio: fit.ratio,
+    fit_optical: fit.optical,
+    fit_crop_x: fit.crop.x,
+    fit_crop_y: fit.crop.y,
+    fit_crop_w: fit.crop.w,
+    fit_crop_h: fit.crop.h,
+    fit_version: LOGO_FIT_VERSION,
+  };
+}
+
+export function toClientLogo(row: { id: string; client_id: string; mime_type: string; size_bytes: number } & LogoFitColumns): Result<ClientLogo> {
   if (!isLogoContentType(row.mime_type)) {
     return err({ code: "CLIENT_INVALID", message: "A client logo row failed validation.", details: { id: row.id } });
   }
-  return ok({ id: row.id, clientId: row.client_id, contentType: row.mime_type, sizeBytes: Number(row.size_bytes) });
+  const fit = logoFitOf(row);
+  return ok({ id: row.id, clientId: row.client_id, contentType: row.mime_type, sizeBytes: Number(row.size_bytes), ...(fit === null ? {} : { fit }) });
 }
 
 interface AssetRow {
@@ -477,6 +511,7 @@ export function createSupabaseClientRepository(
           mime_type: logo.contentType,
           size_bytes: logo.sizeBytes,
           created_by: logo.createdBy,
+          ...(logo.fit != null && isLogoFit(logo.fit) ? logoFitColumns(logo.fit) : {}),
         })
         .select(LOGO_COLUMNS)
         .single();
@@ -489,6 +524,37 @@ export function createSupabaseClientRepository(
         return err({ code: "CLIENT_WRITE_FAILED", message: "Could not record the logo.", details: { clientId: logo.clientId } });
       }
       return toClientLogo(data);
+    },
+
+    async saveLogoFit(id, fit) {
+      if (!isLogoFit(fit)) return err({ code: "CLIENT_WRITE_FAILED", message: "The logo measure is not usable.", details: { id } });
+      const { data, error } = await client().from("client_logo").update(logoFitColumns(fit)).eq("id", id).select("id");
+      if (error) {
+        log.error(`client logo fit save failed: ${error.code}`);
+        return err({ code: "CLIENT_WRITE_FAILED", message: "Could not save the logo measure.", details: { id } });
+      }
+      return ok(data.length > 0);
+    },
+
+    async listLogosToMeasure({ all }) {
+      let query = client()
+        .from("client_logo")
+        .select("id, client_id, mime_type, fit_version, client:client!client_logo_client_id_fkey(name, logo_id, deleted_at)")
+        .order("created_at", { ascending: true });
+      if (!all) query = query.or(`fit_version.is.null,fit_version.lt.${LOGO_FIT_VERSION}`);
+      const { data, error } = await query;
+      if (error) {
+        log.error(`client logo list failed: ${error.code}`);
+        return err({ code: "CLIENT_LOOKUP_FAILED", message: "Could not list the logos." });
+      }
+      const logos = [];
+      for (const row of data) {
+        const owner = Array.isArray(row.client) ? row.client[0] : row.client;
+        // Only a client's current logo is shown anywhere: others are skipped.
+        if (!owner || owner.deleted_at !== null || owner.logo_id !== row.id || !isLogoContentType(row.mime_type)) continue;
+        logos.push({ id: row.id, clientId: row.client_id, clientName: owner.name, contentType: row.mime_type });
+      }
+      return ok(logos);
     },
 
     async deleteLogo(id) {
