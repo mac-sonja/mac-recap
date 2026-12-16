@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Page } from "@/modules/generation";
-import { BRAND_INTRO, BRAND_OUTRO, FORMAT_IDS, starterPages, type BoundValues, type FormatId } from "@/modules/rendering";
+import { BRAND_OUTRO, FORMAT_IDS, starterPages, type BoundValues, type FormatId } from "@/modules/rendering";
 import { fill, it as dict } from "@/shared/i18n/it";
 import type { ActivityCardLine } from "../../_components/activity-card";
 import { CaseView } from "./case-view";
@@ -258,19 +258,20 @@ describe("CaseView", () => {
     expect(pages[0]!.className).not.toContain("cursor-pointer");
   });
 
-  it("titles MAC's intro after the case history's title, not \"Our projects\" (owner 2026-12-15)", () => {
+  it("titles MAC's intro \"MAC per\" the client, not the case's title again (owner 2026-12-16)", () => {
     setup({ values: { ...VALUES, case: { ...VALUES.case, title: "Tre brand, un solo tono di voce." } } });
     const intro = canvas().querySelector('[data-slide] [data-template="mac-brand@1"]');
-    expect(intro?.textContent).toContain("Tre brand, un solo tono di voce.");
+    expect(intro?.textContent).toContain("MAC per Lumen Srl");
+    expect(intro?.textContent).not.toContain("Tre brand, un solo tono di voce.");
     expect(intro?.textContent).not.toContain("Our projects");
-    expect(slideCaption()).toContain("MAC · Tre brand, un solo tono di voce.");
+    expect(slideCaption()).toContain("MAC per Lumen Srl");
   });
 
   it("pages Presentazione with → too, MAC's intro first: twice shows the case's second page", () => {
     setup();
     // The case's pages between MAC's intro and outro.
     const n = formats.presentazione_16_9.length + 2;
-    expect(slideCaption()).toBe(fill(preview.slide, { i: 1, n, name: BRAND_INTRO.name }));
+    expect(slideCaption()).toBe(fill(preview.slide, { i: 1, n, name: "MAC per Lumen Srl" }));
     expect(canvas().querySelector('[data-slide] [data-template="mac-brand@1"]')).toBeTruthy();
     expect(fireEvent.keyDown(document, { key: "ArrowRight" })).toBe(false);
     fireEvent.keyDown(document, { key: "ArrowRight" });

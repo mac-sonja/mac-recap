@@ -320,8 +320,8 @@ describe("CaseViewPage", () => {
     expect(html.match(/data-canvas-page="/g)).toHaveLength(1);
     expect(html).toContain('data-template="mac-brand@1"');
     const pages = revision.doc.formats.presentazione_16_9!.pages;
-    // MAC's intro carries the title on the case's own intro page (owner 2026-12-15).
-    expect(html).toContain(`1 di ${pages.length + 2} · MAC · Il titolo del progetto.`);
+    // MAC's intro reads "MAC per" the client, not the case's title again (owner 2026-12-16).
+    expect(html).toContain(`1 di ${pages.length + 2} · MAC per Lumen Srl`);
     expect(html).not.toContain(BRAND_INTRO.name);
     // The case's own pages, as the renderer draws them.
     expect(lastProps().formats.presentazione_16_9).toEqual(pages);
@@ -379,7 +379,7 @@ describe("CaseViewPage", () => {
     const html = await render();
     expect(html).toContain("Bozza di prova");
     // The starter's three pages between MAC's intro and outro.
-    expect(html).toContain(`1 di 5 · ${BRAND_INTRO.name}`);
+    expect(html).toContain("1 di 5 · MAC per Lumen Srl");
     expect(lastProps().formats.presentazione_16_9!.map((p) => p.name)[0]).toBe("Intro");
     expect(JSON.stringify(lastProps().values)).toContain("Illuminazione");
     expect(JSON.stringify(lastProps().values)).toContain("Web design");
