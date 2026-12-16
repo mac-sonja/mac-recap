@@ -1971,7 +1971,7 @@ describe("client info (Story 2.14, AD-22)", () => {
     ]);
   });
 
-  it("stores a logo's measured drawing all at once, within range, or none of it (20261216160000)", async () => {
+  it("stores a logo's measured drawing all at once, within range, or none of it (20261216160000, 20261216170000)", async () => {
     const client = await createTestClient(pool, TEST_ACTOR_ID);
     const logoId = await insertLogo(client.id);
     const set = "update public.client_logo set fit_ratio = $2, fit_optical = $3, fit_crop_x = $4, fit_crop_y = $5, fit_crop_w = $6, fit_crop_h = $7, fit_version = $8 where id = $1";
