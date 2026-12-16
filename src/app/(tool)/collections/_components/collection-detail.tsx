@@ -30,6 +30,8 @@ export interface CollectionDetailProps {
   post: ViewPost;
   /** What **Scarica** puts in the file: the cases with an approved revision, and the ones it leaves out. */
   exportCounts: { available: number; unavailable: number };
+  /** Owner 2026-12-16: approved, and the role may share by link: **Scarica** reads **Condividi**, with a Condividi link tab. */
+  canShare?: boolean;
   /** Where **Modifica** goes (the collection's editor). */
   editHref: string;
   /** Each case's own page by its id; a case left out has no link. */
@@ -69,7 +71,7 @@ const typing = (target: EventTarget | null) =>
  * at a time (← →), Video and Carosello showing the summary post. Then the cases in it, each a
  * link to its own page ("Non disponibile" when it has no approved revision any more).
  */
-export function CollectionDetail({ id, name, tags, groups, edits, assets, post, exportCounts, editHref, caseHrefs, activity = [], now }: CollectionDetailProps) {
+export function CollectionDetail({ id, name, tags, groups, edits, assets, post, exportCounts, canShare = false, editHref, caseHrefs, activity = [], now }: CollectionDetailProps) {
   const [formatId, setFormatId] = useState<FormatId>("presentazione_16_9");
   const [slide, setSlide] = useState(0);
   const still = useReducedMotion();
@@ -144,6 +146,7 @@ export function CollectionDetail({ id, name, tags, groups, edits, assets, post, 
             currentFormat={formatId}
             wording="download"
             size="action"
+            share={canShare}
           />
           <Link href={editHref} className={PRIMARY_ACTION}>
             <Pencil aria-hidden="true" className="size-4" />

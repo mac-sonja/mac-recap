@@ -17,6 +17,13 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/app/(wizard)/collections/[collectionId]/actions", () => ({ prepareCollectionExport: vi.fn() }));
+const shareActions = vi.hoisted(() => ({
+  getCollectionShareLink: vi.fn(async () => ({ ok: true as const, value: null })),
+  copyCollectionShareLink: vi.fn(async () => ({ ok: true as const, value: { path: "/s/AbCdEfGhIjKlMnOpQrStUvWxYz012345", createdAt: "2026-12-16T10:00:00Z" } })),
+  turnOffCollectionShareLink: vi.fn(async () => ({ ok: true as const, value: null })),
+}));
+vi.mock("@/app/(tool)/collections/share-actions", () => shareActions);
+vi.mock("@/app/(tool)/case-studies/share-actions", () => ({ getShareLink: vi.fn(), copyShareLink: vi.fn(), turnOffShareLink: vi.fn() }));
 vi.mock("@/app/_lib/browser-export/browser-download", () => ({ startBrowserFile: () => "browser-1", pollBrowserFile: () => ({ kind: "pending" }) }));
 
 const { CollectionDetail } = await import("./collection-detail");
@@ -51,7 +58,7 @@ const GROUPS: CollectionGroup[] = [
 
 afterEach(cleanup);
 
-function detail() {
+function detail(canShare = false) {
   return (
     <CollectionDetail
       id="c1"
@@ -65,6 +72,7 @@ function detail() {
       assets={{}}
       post={NO_POST}
       exportCounts={{ available: 1, unavailable: 1 }}
+      canShare={canShare}
       editHref="/collections/c1/configurator"
       caseHrefs={{ a1: "/case-studies/a1", b1: "/case-studies/b1" }}
     />
@@ -100,5 +108,20 @@ describe("a collection's detail page (owner 2026-12-14)", () => {
     expect(within(list).getByRole("link", { name: "Caso A1" }).getAttribute("href")).toBe("/case-studies/a1");
     expect(within(list).queryByRole("link", { name: "Caso B1" })).toBeNull();
     expect(within(list).getByText(dict.collections.detail.unavailable)).toBeTruthy();
+  });
+
+  it("on an approved raccolta reads Condividi, with a Condividi link tab that copies its link (owner 2026-12-16)", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(detail(true));
+    expect(screen.queryByRole("button", { name: fill(dict.download.collectionDownloadLabel, { name: "Pitch moda" }) })).toBeNull();
+    await user.click(screen.getByRole("button", { name: fill(dict.share.collectionLabel, { name: "Pitch moda" }) }));
+    await user.click(screen.getByRole("button", { name: dict.share.linkTab }));
+    expect(screen.getByText(dict.share.collectionDescription)).toBeTruthy();
+    expect(shareActions.getCollectionShareLink).toHaveBeenCalledWith({ collectionId: "c1", format: "presentazione_16_9" });
+    await user.click(screen.getByRole("button", { name: dict.share.copyLink }));
+    expect(shareActions.copyCollectionShareLink).toHaveBeenCalledWith({ collectionId: "c1", format: "presentazione_16_9" });
+    expect(await screen.findByText(dict.share.copiedStatus)).toBeTruthy();
   });
 });

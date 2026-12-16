@@ -3,10 +3,12 @@ import type { ShareLinkRepository } from "@/modules/sharing/ports/share-link-rep
 import {
   LINK_CREATED,
   LINK_TURNED_OFF,
+  collectionShareLinkInputSchema,
   shareLinkInputSchema,
   shareTokenSchema,
   type OpenedShareLink,
   type ShareLink,
+  type CollectionShareLinkInput,
   type ShareLinkInput,
 } from "@/modules/sharing/domain/share-link";
 import { log } from "@/shared/log";
@@ -33,6 +35,13 @@ function parse(input: unknown): Result<ShareLinkInput> {
     message: "Invalid share link input.",
     details: { fields },
   });
+}
+
+function parseCollection(input: unknown): Result<CollectionShareLinkInput> {
+  const parsed = collectionShareLinkInputSchema.safeParse(input);
+  if (parsed.success) return ok({ collectionId: parsed.data.collectionId.toLowerCase(), format: parsed.data.format });
+  const fields = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0] ?? "input")))];
+  return err({ code: "INVALID_INPUT", message: "Invalid share link input.", details: { fields } });
 }
 
 async function record(deps: ShareLinkDeps, actor: Actor, caseId: string, type: string, format: string) {
@@ -87,9 +96,36 @@ export function makeShareLinkUseCases(deps: ShareLinkDeps) {
     },
 
     /**
+     * A raccolta's **Copia link** (owner 2026-12-16): its live link to the format, or a new one.
+     * Authorize `create link` and check the actor may see the collection first. Errors:
+     * `INVALID_INPUT`, `NOT_FOUND`, `NOT_APPROVED` (a draft: the database checks), `SHARE_LINK_FAILED`.
+     */
+    async getOrCreateForCollection(actor: Actor, input: unknown): Promise<Result<ShareLink>> {
+      const parsed = parseCollection(input);
+      if (!parsed.ok) return parsed;
+      const link = await deps.links.getOrCreateForCollection(parsed.value.collectionId, parsed.value.format, deps.newToken(), actor.id);
+      return link.ok ? ok({ token: link.value.token, createdAt: link.value.createdAt }) : link;
+    },
+
+    /** A raccolta's live link to the format, or null. */
+    async findLiveForCollection(input: unknown): Promise<Result<ShareLink | null>> {
+      const parsed = parseCollection(input);
+      if (!parsed.ok) return parsed;
+      return deps.links.findLiveForCollection(parsed.value.collectionId, parsed.value.format);
+    },
+
+    /** A raccolta's **Disattiva**: turns off its live link; with none live, nothing happens. */
+    async turnOffForCollection(actor: Actor, input: unknown): Promise<Result<void>> {
+      const parsed = parseCollection(input);
+      if (!parsed.ok) return parsed;
+      const turned = await deps.links.turnOffForCollection(parsed.value.collectionId, parsed.value.format, actor.id);
+      return turned.ok ? ok(undefined) : turned;
+    },
+
+    /**
      * What `/s/{token}` shows (Story 5.6): the case and format of a live, unexpired link, or null
      * (unknown, malformed, turned off, expired). No actor: anyone with the link may open it. The
-     * caller still checks the case is approved and not deleted.
+     * caller still checks the case (or collection) is approved and not deleted.
      */
     async open(token: unknown): Promise<Result<OpenedShareLink | null>> {
       const parsed = shareTokenSchema.safeParse(token);

@@ -121,6 +121,12 @@ export const EXPECTED: Record<string, { label: string; actions: Record<string, r
     label: "share",
     actions: { copyShareLink: SHARERS, getShareLink: SHARERS, turnOffShareLink: SHARERS },
   },
+  // Owner 2026-12-16: Copia link and Disattiva on an approved raccolta, Presentazione only
+  // (`manage collections` and `create link` / `turn off link`).
+  "src/app/(tool)/collections/share-actions.ts": {
+    label: "collection-share",
+    actions: { copyCollectionShareLink: SHARERS, getCollectionShareLink: SHARERS, turnOffCollectionShareLink: SHARERS },
+  },
   // Story 5.9a: Scarica on a client (its pack); Story 5.9b: every role (`download client pack`).
   "src/app/(tool)/clients/export-actions.ts": {
     label: "client-export",
