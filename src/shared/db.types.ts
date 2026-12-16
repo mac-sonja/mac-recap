@@ -327,14 +327,14 @@ isOneToOne: false
                   ]
                 },"client_logo": {
                   Row: {
-                    "client_id": string,"created_at": string,"created_by": string,"id": string,"mime_type": string,"path": string,"size_bytes": number
+                    "client_id": string,"created_at": string,"created_by": string,"fit_crop_h": number | null,"fit_crop_w": number | null,"fit_crop_x": number | null,"fit_crop_y": number | null,"fit_optical": number | null,"fit_ratio": number | null,"fit_version": number | null,"id": string,"mime_type": string,"path": string,"size_bytes": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_id": string,"created_at"?: string,"created_by": string,"id"?: string,"mime_type": string,"path": string,"size_bytes": number
+                    "client_id": string,"created_at"?: string,"created_by": string,"fit_crop_h"?: number | null,"fit_crop_w"?: number | null,"fit_crop_x"?: number | null,"fit_crop_y"?: number | null,"fit_optical"?: number | null,"fit_ratio"?: number | null,"fit_version"?: number | null,"id"?: string,"mime_type": string,"path": string,"size_bytes": number
                   }
                   Update: {
-                    "client_id"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"mime_type"?: string,"path"?: string,"size_bytes"?: number
+                    "client_id"?: string,"created_at"?: string,"created_by"?: string,"fit_crop_h"?: number | null,"fit_crop_w"?: number | null,"fit_crop_x"?: number | null,"fit_crop_y"?: number | null,"fit_optical"?: number | null,"fit_ratio"?: number | null,"fit_version"?: number | null,"id"?: string,"mime_type"?: string,"path"?: string,"size_bytes"?: number
                   }
                   Relationships: [
                     {

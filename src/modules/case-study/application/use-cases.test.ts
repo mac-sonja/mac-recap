@@ -26,6 +26,8 @@ import { makeListClientMaterial } from "./list-client-material";
 import { makeRemoveClientMaterial } from "./remove-client-material";
 import { makeRequestClientMaterialUpload } from "./request-client-material-upload";
 import { makeConfirmClientLogoUpload } from "./confirm-client-logo-upload";
+import type { LogoMeasurer } from "./logo-deps";
+import { makeMeasureClientLogos, type LogoMeasureResult } from "./measure-client-logos";
 import { makeGetClientInfoForCase } from "./get-client-info-for-case";
 import { makeRequestClientLogoUpload } from "./request-client-logo-upload";
 import { makeUpdateClient } from "./update-client";
@@ -619,12 +621,25 @@ function fakeClientRepository(rows: ClientSeed[] = []) {
       return ok(changed);
     }),
     findLogo: vi.fn<ClientRepository["findLogo"]>(async (id) => ok(logos.get(id) ?? null)),
-    insertLogo: vi.fn<ClientRepository["insertLogo"]>(async ({ id, clientId, contentType, sizeBytes }) => {
-      const logo = { id, clientId, contentType, sizeBytes };
+    insertLogo: vi.fn<ClientRepository["insertLogo"]>(async ({ id, clientId, contentType, sizeBytes, fit }) => {
+      const logo = { id, clientId, contentType, sizeBytes, ...(fit ? { fit } : {}) };
       if (logos.has(logo.id)) return err({ code: "CLIENT_LOGO_INVALID", message: "already confirmed" });
       logos.set(logo.id, logo);
       return ok(logo);
     }),
+    saveLogoFit: vi.fn<ClientRepository["saveLogoFit"]>(async (id, fit) => {
+      const logo = logos.get(id);
+      if (!logo) return ok(false);
+      logos.set(id, { ...logo, fit });
+      return ok(true);
+    }),
+    listLogosToMeasure: vi.fn<ClientRepository["listLogosToMeasure"]>(async ({ all }) =>
+      ok(
+        [...clients.values()]
+          .filter((c) => c.logoId !== null && logos.has(c.logoId) && (all || logos.get(c.logoId)?.fit === undefined))
+          .map((c) => ({ id: c.logoId as string, clientId: c.id, clientName: c.name, contentType: logos.get(c.logoId as string)!.contentType })),
+      ),
+    ),
     deleteLogo: vi.fn<ClientRepository["deleteLogo"]>(async (id) => {
       if ([...clients.values()].some((c) => c.logoId === id)) return err({ code: "CLIENT_LOGO_IN_USE", message: "in use" });
       return ok(logos.delete(id));
@@ -1146,6 +1161,42 @@ describe("confirmClientLogoUpload", () => {
     const again = await run(actor, input);
     expect(again.ok || again.error.code).toBe("CLIENT_LOGO_INVALID");
     expect(logos.size).toBe(1);
+  });
+
+  describe("with a measurer (balanced logos)", () => {
+    const FIT = { ratio: 2, optical: 0.95, crop: { x: 0.1, y: 0.3, w: 0.8, h: 0.4 } };
+    const withMeasure = (measure: LogoMeasurer) => {
+      const clients = fakeClientRepository([LUMEN]);
+      const storage = fakeLogoStorage();
+      const run = makeConfirmClientLogoUpload({ clients: clients.repo, storage: storage.storage, newId: () => LOGO_ID, measure });
+      return { ...clients, ...storage, run };
+    };
+
+    it("measures the accepted file once and stores its drawing with the row", async () => {
+      const measure = vi.fn<LogoMeasurer>(async () => FIT);
+      const { run, put, logos } = withMeasure(measure);
+      put(LUMEN.id, LOGO_ID);
+      expect(await run(actor, input)).toEqual(ok({ logoId: LOGO_ID }));
+      expect(measure).toHaveBeenCalledExactlyOnceWith(expect.any(Uint8Array), "image/png");
+      expect(logos.get(LOGO_ID)?.fit).toEqual(FIT);
+    });
+
+    it("records a logo that can't be measured all the same, unmeasured", async () => {
+      const { run, put, logos } = withMeasure(async () => null);
+      put(LUMEN.id, LOGO_ID);
+      expect(await run(actor, input)).toEqual(ok({ logoId: LOGO_ID }));
+      expect(logos.get(LOGO_ID)).toBeDefined();
+      expect(logos.get(LOGO_ID)?.fit).toBeUndefined();
+    });
+
+    it("never measures a refused file", async () => {
+      const measure = vi.fn<LogoMeasurer>(async () => FIT);
+      const { run, put } = withMeasure(measure);
+      put(LUMEN.id, LOGO_ID, { width: 1200, height: 399 });
+      const result = await run(actor, input);
+      expect(result.ok || result.error.code).toBe("CLIENT_LOGO_INVALID");
+      expect(measure).not.toHaveBeenCalled();
+    });
   });
 
   it("refuses a GIF content type before reading storage", async () => {
@@ -2135,5 +2186,40 @@ describe("deleteClient", () => {
     expect(removed.ok || removed.error.code).toBe("CLIENT_NOT_FOUND");
     const read = await makeGetClient(repo, fakeLogoStorage().storage)(LUMEN.id);
     expect(read.ok || read.error.code).toBe("CLIENT_NOT_FOUND");
+  });
+});
+
+describe("measureClientLogos (the backfill's use case)", () => {
+  const FIT = { ratio: 3, optical: 1.05, crop: { x: 0, y: 0.25, w: 1, h: 0.5 } };
+
+  async function setup() {
+    const clients = fakeClientRepository([LUMEN]);
+    const storage = fakeLogoStorage();
+    storage.put(LUMEN.id, LOGO_ID);
+    await clients.repo.insertLogo({ id: LOGO_ID, clientId: LUMEN.id, contentType: "image/png", sizeBytes: 2048, createdBy: actor.id });
+    clients.clients.get(LUMEN.id)!.logoId = LOGO_ID;
+    return { ...clients, ...storage, run: makeMeasureClientLogos(clients.repo, storage.storage) };
+  }
+
+  it("measures each current logo still to measure and stores its drawing", async () => {
+    const { run, logos } = await setup();
+    const seen: LogoMeasureResult[] = [];
+    const done = await run({ measure: async () => FIT, all: false, dryRun: false, onResult: (r) => seen.push(r) });
+    expect(done).toEqual(ok([{ logoId: LOGO_ID, clientId: LUMEN.id, clientName: LUMEN.name, fit: FIT }]));
+    expect(seen).toHaveLength(1);
+    expect(logos.get(LOGO_ID)?.fit).toEqual(FIT);
+    // Measured now: a second run has nothing left, unless forced.
+    expect(await run({ measure: async () => FIT, all: false, dryRun: false })).toEqual(ok([]));
+    expect((await run({ measure: async () => FIT, all: true, dryRun: true })).ok).toBe(true);
+  });
+
+  it("writes nothing on a dry run, and reports a logo it can't measure or read", async () => {
+    const { run, logos, repo, storage } = await setup();
+    expect(await run({ measure: async () => FIT, all: false, dryRun: true })).toEqual(ok([expect.objectContaining({ fit: FIT })]));
+    expect(repo.saveLogoFit).not.toHaveBeenCalled();
+    expect(logos.get(LOGO_ID)?.fit).toBeUndefined();
+    expect(await run({ measure: async () => null, all: false, dryRun: false })).toEqual(ok([expect.objectContaining({ fit: null, problem: "not_measured" })]));
+    storage.read.mockResolvedValueOnce(ok(null));
+    expect(await run({ measure: async () => FIT, all: false, dryRun: false })).toEqual(ok([expect.objectContaining({ fit: null, problem: "unreadable" })]));
   });
 });

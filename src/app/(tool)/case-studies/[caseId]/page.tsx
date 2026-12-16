@@ -95,7 +95,7 @@ export default async function CaseViewPage({ params }: CaseViewPageProps) {
       template={doc?.template ?? CASE_TEMPLATE}
       formats={doc === null ? starterPagesOf(listed.value, form.value) : pagesOfDocument(doc.formats)}
       assets={assets}
-      values={boundValuesOf(current, info.value, client.value.logoUrl, form.value)}
+      values={boundValuesOf(current, info.value, client.value, form.value)}
       trial={doc === null}
       editHref={canEdit ? configuratorHref(id) : null}
       deleteCaseId={canDelete ? id : null}

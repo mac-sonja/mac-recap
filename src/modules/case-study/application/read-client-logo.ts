@@ -2,12 +2,15 @@ import { z } from "zod";
 import type { LogoContentType } from "@/modules/case-study/domain/case-study";
 import type { ClientRepository } from "@/modules/case-study/ports/client-repository";
 import type { LogoStorage } from "@/modules/case-study/ports/logo-storage";
+import type { LogoFit } from "@/shared/logo-fit";
 import { err, ok, type Result } from "@/shared/result";
 
 /** A client's current logo file. */
 export interface ClientLogoFile {
   bytes: Uint8Array;
   contentType: LogoContentType;
+  /** Its measured drawing (balanced logos, 2026-12-16); absent when not measured. */
+  fit?: LogoFit;
 }
 
 /**
@@ -30,6 +33,8 @@ export function makeReadClientLogo(clients: Pick<ClientRepository, "findById" | 
     const target = { clientId: found.value.id, logoId: logo.value.id, contentType: logo.value.contentType };
     const bytes = await storage.read(target);
     if (!bytes.ok) return bytes;
-    return bytes.value === null ? ok(null) : ok({ bytes: bytes.value, contentType: logo.value.contentType });
+    if (bytes.value === null) return ok(null);
+    const fit = logo.value.fit;
+    return ok({ bytes: bytes.value, contentType: logo.value.contentType, ...(fit === undefined ? {} : { fit }) });
   };
 }

@@ -10,6 +10,7 @@ import type {
   LogoContentType,
 } from "@/modules/case-study/domain/case-study";
 import type { ClientAsset, ClientMaterialContentType, StoredClientAsset } from "@/modules/case-study/domain/client-material";
+import type { LogoFit } from "@/shared/logo-fit";
 import type { Result } from "@/shared/result";
 
 /** A `client_logo` row as the module sees it. A replaced or removed logo's row is deleted. */
@@ -18,6 +19,16 @@ export interface ClientLogo {
   clientId: string;
   contentType: LogoContentType;
   sizeBytes: number;
+  /** The measured drawing (balanced logos, 2026-12-16); absent when not measured. */
+  fit?: LogoFit;
+}
+
+/** A client's current logo still to measure (the backfill). */
+export interface LogoToMeasure {
+  id: string;
+  clientId: string;
+  clientName: string;
+  contentType: LogoContentType;
 }
 
 /** A confirmed logo to record: its object is already stored and checked. */
@@ -27,6 +38,8 @@ export interface NewClientLogo {
   contentType: LogoContentType;
   sizeBytes: number;
   createdBy: string;
+  /** Its measured drawing, when the measure worked. */
+  fit?: LogoFit | null;
 }
 
 /** A confirmed client file to record: its object is already stored and checked. The position is chosen in SQL. */
@@ -120,6 +133,13 @@ export interface ClientRepository {
   deleteLogo(id: string): Promise<Result<boolean>>;
   /** Inserts one `client_logo` row (the path is built by the adapter). `err` when the write fails. */
   insertLogo(logo: NewClientLogo): Promise<Result<ClientLogo>>;
+  /** Stores a logo's measured drawing; `ok(false)` when no row has this id. `err` when the write fails. */
+  saveLogoFit(id: string, fit: LogoFit): Promise<Result<boolean>>;
+  /**
+   * The current logos of live clients that are not measured with the current algorithm
+   * (`all`: every current logo), oldest first. `err` only when the read fails.
+   */
+  listLogosToMeasure(options: { all: boolean }): Promise<Result<LogoToMeasure[]>>;
   /**
    * The client's files, in position order, without removed ones (Story 4.5c-2: a removed
    * file is soft-deleted and counts as gone everywhere, the media guardrail and approval

@@ -8,6 +8,9 @@ import { log } from "@/shared/log";
 import type { ClientEditableFields, EditableFields } from "../_components/configurator/bound-fields";
 import type { Result } from "@/shared/result";
 
+/** A client's logo as the pages draw it: its signed URL and, when measured, its drawing. */
+export type ClientLogoView = Pick<ClientDetail, "logoUrl" | "logoFit">;
+
 /** Each registry format's pages, in order (`[]` for a format the document lacks). */
 export type FormatPagesById = Readonly<Record<FormatId, readonly Page[]>>;
 
@@ -16,14 +19,15 @@ export type FormatPagesById = Readonly<Record<FormatId, readonly Page[]>>;
  * client info, the client's logo, the case itself and its details form. Read per
  * request, never stored in the document.
  */
-export function boundValuesOf(caseStudy: CaseStudy, info: CaseClientInfo, logoUrl: string | null, form: DetailsForm): BoundValues {
+export function boundValuesOf(caseStudy: CaseStudy, info: CaseClientInfo, logo: ClientLogoView, form: DetailsForm): BoundValues {
   const { brief } = info;
   return {
     client: {
       name: info.name,
       sector: info.industry?.label ?? "",
       description: info.description ?? "",
-      logoUrl,
+      logoUrl: logo.logoUrl,
+      logoFit: logo.logoFit ?? null,
       results: brief.results,
       testimonial: brief.testimonialQuote === "" ? null : { quote: brief.testimonialQuote, author: brief.testimonialAuthor },
     },
@@ -75,6 +79,7 @@ export function clientBoundValuesOf(client: ClientDetail, sector: string): Bound
       sector,
       description: client.description ?? "",
       logoUrl: client.logoUrl,
+      logoFit: client.logoFit ?? null,
       results: brief.results,
       testimonial: brief.testimonialQuote === "" ? null : { quote: brief.testimonialQuote, author: brief.testimonialAuthor },
     },

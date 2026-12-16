@@ -4,8 +4,10 @@ import type { Binding, Crop, DocumentElement, Page, RowElement, TextElement, Tex
 import { Animation } from "@/modules/rendering/templates/mac-case/v1/render/animation";
 import { MacLogo } from "@/modules/rendering/templates/mac-case/v1/render/art";
 import { u } from "@/modules/rendering/templates/mac-case/v1/render/css";
+import { clientLogoSizeU } from "@/modules/rendering/templates/mac-case/v1/render/logo-size";
 import { cx, Media, shownAsset, type RenderContext, type Style } from "@/modules/rendering/templates/mac-case/v1/render/media";
 import type { BoundValues } from "@/modules/rendering/templates/types";
+import { isLogoFit, type LogoFit } from "@/shared/logo-fit";
 
 /**
  * mac-case v1: every v2 element, drawn as the configurator mockup's `renderItem` does.
@@ -147,6 +149,29 @@ function Services({ elementId, ctx }: { elementId: string; ctx: RenderContext })
   );
 }
 
+/** Up to 4 decimals, as CSS reads them. */
+const num = (n: number) => String(Number(n.toFixed(4)));
+
+/**
+ * The client's logo. Measured (balanced logos, 2026-12-16): a box with MAC's visual weight
+ * (`clientLogoSizeU`) that shows only the drawing, its empty margin cut in the page (the file
+ * is never changed). Not measured: the plain image, exactly as before.
+ */
+function ClientLogo({ url, name, fit }: { url: string; name: string; fit: LogoFit | null | undefined }) {
+  if (!isLogoFit(fit)) return <img className="mr-clogo" src={url} alt={name} />;
+  const { height, width } = clientLogoSizeU(fit);
+  const { x, y, w, h } = fit.crop;
+  return (
+    <span className="mr-clogo mr-clogo-fit" style={{ height: u(Number(height.toFixed(3))), width: u(Number(width.toFixed(3))) }}>
+      <img
+        src={url}
+        alt={name}
+        style={{ left: `${num((-x / w) * 100)}%`, top: `${num((-y / h) * 100)}%`, width: `${num(100 / w)}%`, height: `${num(100 / h)}%` }}
+      />
+    </span>
+  );
+}
+
 /** The client's logo (when it has one), a divider, MAC's logo. */
 function Logos({ elementId, ctx }: { elementId: string; ctx: RenderContext }) {
   const vin = vinOf(elementId, ctx);
@@ -155,7 +180,7 @@ function Logos({ elementId, ctx }: { elementId: string; ctx: RenderContext }) {
     <div className={cx("mr-brand", vin.className)} style={vin.style} data-element-id={elementId}>
       {logoUrl ? (
         <>
-          <img className="mr-clogo" src={logoUrl} alt={ctx.values.client?.name ?? ""} />
+          <ClientLogo url={logoUrl} name={ctx.values.client?.name ?? ""} fit={ctx.values.client?.logoFit} />
           <span className="mr-dv" aria-hidden="true" />
         </>
       ) : null}

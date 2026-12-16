@@ -174,7 +174,7 @@ export default async function ConfiguratorPage({ params }: ConfiguratorPageProps
       assets={{ ...assets, ...clientAssets }}
       generatedTexts={generatedTextsOf(head?.generatedDoc ?? null)}
       images={head === null ? [] : imagePoolOf(listed.value, [head.doc, head.generatedDoc])}
-      values={boundValuesOf(current, info.value, client.value.logoUrl, form.value)}
+      values={boundValuesOf(current, info.value, client.value, form.value)}
       trial={doc === null}
       theme={theme}
       media={listed.value.filter(isMedia)}

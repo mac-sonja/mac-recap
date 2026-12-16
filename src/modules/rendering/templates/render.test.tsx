@@ -244,6 +244,29 @@ describe("elements", () => {
     expect(root.querySelector(".mr-ring")?.getAttribute("style")).toContain("mr-an-spin");
   });
 
+  it("balanced logos: a measured client logo gets MAC's visual weight and shows only its drawing", () => {
+    const logos = () => pageOf([block([{ elementId: ids(), type: "logos" }])]);
+    const fit = { ratio: 2, optical: 1, crop: { x: 0.25, y: 0.4, w: 0.5, h: 0.25 } };
+    const measured = { ...VALUES, client: { ...VALUES.client, logoFit: fit } };
+    for (const format of FORMAT_IDS) {
+      const root = dom(html(format, inputOf([logos()], { values: measured })));
+      const box = root.querySelector<HTMLElement>(".mr-brand .mr-clogo.mr-clogo-fit")!;
+      // 48.777 × 1 ÷ √2 = 34.491u tall, twice as wide.
+      expect(box.getAttribute("style")).toContain("height:calc(var(--u) * 34.491)");
+      expect(box.getAttribute("style")).toContain("width:calc(var(--u) * 68.981)");
+      const img = box.querySelector("img")!;
+      expect(img.getAttribute("src")).toBe("https://cdn.test/lumen.svg");
+      expect(img.getAttribute("alt")).toBe("Lumen S.r.l.");
+      expect(img.getAttribute("style")).toBe("left:-50%;top:-160%;width:200%;height:400%");
+    }
+    // Not measured (or an unusable measure): the plain image, as before.
+    for (const logoFit of [undefined, null, { ...fit, ratio: 0 }]) {
+      const root = dom(html("presentazione_16_9", inputOf([logos()], { values: { ...VALUES, client: { ...VALUES.client, logoFit } } })));
+      expect(root.querySelector("img.mr-clogo")?.getAttribute("style")).toBeNull();
+      expect(root.querySelector(".mr-clogo-fit")).toBeNull();
+    }
+  });
+
   it("a block whose only element is a Riempi image ignores its padding", () => {
     const page = pageOf([block([{ elementId: ids(), type: "image", assetId: IMAGES[0], fit: "fill" }], { padding: 40 })]);
     const blk = dom(html("presentazione_16_9", inputOf([page]))).querySelector<HTMLElement>(".mr-blk")!;

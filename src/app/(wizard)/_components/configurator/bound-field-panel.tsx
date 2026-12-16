@@ -380,6 +380,11 @@ function LogoField({
         <ImageUp aria-hidden="true" className="size-4" />
         {t.replaceLogo}
       </button>
+      {logo.notes.map((note) => (
+        <p key={note} className="font-label text-[12.5px] text-foreground-muted">
+          {it.clientPanel.details.logoNotes[note]}
+        </p>
+      ))}
       {error !== null && (
         <p id={errorId} className={ERROR}>
           {error}

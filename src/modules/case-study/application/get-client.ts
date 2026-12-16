@@ -42,6 +42,7 @@ export function makeGetClient(clients: ClientRepository, storage: LogoStorage) {
       log.warn("client logo could not be signed", { clientId: client.id });
       return ok({ ...client, logoUrl: null });
     }
-    return ok({ ...client, logoUrl: signed.value });
+    const fit = logo.value.fit;
+    return ok({ ...client, logoUrl: signed.value, ...(fit === undefined ? {} : { logoFit: fit }) });
   };
 }

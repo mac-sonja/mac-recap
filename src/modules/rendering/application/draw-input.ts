@@ -6,6 +6,7 @@ import type { BoundValues, RenderAsset } from "@/modules/rendering/templates/typ
 import { it } from "@/shared/i18n/it";
 import { log } from "@/shared/log";
 import { err, ok, type Result } from "@/shared/result";
+import type { LogoFit } from "@/shared/logo-fit";
 
 /** A case or client image or video, as its listing gives it. */
 export interface MediaFile {
@@ -26,7 +27,7 @@ export interface DrawInputDeps {
   /** The client files' renditions (exports resolve client files through `client_rendition`). */
   getClientRendition: GetRendition;
   /** The client's current logo file, or `null` when it has none or its object is missing. */
-  readClientLogo(clientId: string): Promise<Result<{ bytes: Uint8Array; contentType: string } | null>>;
+  readClientLogo(clientId: string): Promise<Result<{ bytes: Uint8Array; contentType: string; fit?: LogoFit } | null>>;
 }
 
 /**
@@ -112,10 +113,26 @@ export function composeOptionsOf(drawing: ExportDrawing): ComposeOptions {
   return { ...(drawing.pack ? { pack: true } : {}), ...(drawing.brand === undefined ? {} : { brand: drawing.brand }) };
 }
 
-function valuesOf(part: DrawPart, logo: string | null): BoundValues {
+/** A client's logo as the pages draw it: its URL (or none) and, when measured, its drawing. */
+interface DrawnLogo {
+  url: string | null;
+  fit: LogoFit | null;
+}
+
+const NO_LOGO: DrawnLogo = { url: null, fit: null };
+
+function valuesOf(part: DrawPart, logo: DrawnLogo): BoundValues {
   const { client, case: c } = part.content;
   return {
-    client: { name: client.name, sector: client.sector, description: client.description, logoUrl: logo, results: client.results, testimonial: client.testimonial },
+    client: {
+      name: client.name,
+      sector: client.sector,
+      description: client.description,
+      logoUrl: logo.url,
+      logoFit: logo.fit,
+      results: client.results,
+      testimonial: client.testimonial,
+    },
     case: { name: c.name, title: c.title, year: c.year, services: c.services.filter(isBusinessLine).map((line) => it.businessLines[line]), results: c.results, testimonial: c.testimonial },
   };
 }
@@ -211,29 +228,37 @@ export function makeDrawInput(deps: DrawInputDeps, mode: DrawMode) {
     return ok(assets);
   }
 
-  async function logoUrl(drawing: ExportDrawing, client: { id: string; logoId: string | null }): Promise<Result<string | null>> {
-    if (client.logoId === null) return ok(null);
+  async function logoOf(drawing: ExportDrawing, client: { id: string; logoId: string | null }): Promise<Result<DrawnLogo>> {
+    const url = await logoUrl(drawing, client);
+    if (!url.ok) return url;
+    if (url.value.url === null) return ok(NO_LOGO);
+    return ok({ url: url.value.url, fit: url.value.fit });
+  }
+
+  async function logoUrl(drawing: ExportDrawing, client: { id: string; logoId: string | null }): Promise<Result<{ url: string | null; fit: LogoFit | null }>> {
+    if (client.logoId === null) return ok(NO_LOGO);
     const logo = await deps.readClientLogo(client.id);
     if (!logo.ok) return logo;
-    if (logo.value === null || logo.value.bytes.length === 0) return ok(null);
+    if (logo.value === null || logo.value.bytes.length === 0) return ok(NO_LOGO);
+    const fit = logo.value.fit ?? null;
     // In the browser an SVG is drawn as an image: no script of it runs.
     if (logo.value.contentType === "image/svg+xml" && mode.kind === "inline") {
       const png = await mode.rasteriseSvg(logo.value.bytes);
-      if (png.ok) return ok(dataUrl("image/png", png.value));
+      if (png.ok) return ok({ url: dataUrl("image/png", png.value), fit });
       if (!LOGO_SKIPPED.has(png.error.code)) return png;
       // A case of this client: a collection's parts belong to several.
       const caseId = drawing.parts.find((p) => p.caseId !== null && p.clientId.toLowerCase() === client.id.toLowerCase())?.caseId ?? undefined;
       log.warn(`export drawn without the logo: ${png.error.code}`, { caseId, clientId: client.id });
-      return ok(null);
+      return ok(NO_LOGO);
     }
-    return ok(dataUrl(logo.value.contentType, logo.value.bytes));
+    return ok({ url: dataUrl(logo.value.contentType, logo.value.bytes), fit });
   }
 
   /** Each client's logo as the pages draw it, by client id (lower case). */
-  async function logoUrls(drawing: ExportDrawing): Promise<Result<Map<string, string | null>>> {
-    const logos = new Map<string, string | null>();
+  async function logoUrls(drawing: ExportDrawing): Promise<Result<Map<string, DrawnLogo>>> {
+    const logos = new Map<string, DrawnLogo>();
     for (const client of clientsOf(drawing)) {
-      const logo = await logoUrl(drawing, client);
+      const logo = await logoOf(drawing, client);
       if (!logo.ok) return logo;
       logos.set(client.id.toLowerCase(), logo.value);
     }
@@ -245,7 +270,7 @@ export function makeDrawInput(deps: DrawInputDeps, mode: DrawMode) {
     // A summary post binds no client field: no logo is read.
     const [assets, logos] = await Promise.all([
       mediaAssets(drawing, signal),
-      summary !== undefined ? Promise.resolve(ok(new Map<string, string | null>())) : logoUrls(drawing),
+      summary !== undefined ? Promise.resolve(ok(new Map<string, DrawnLogo>())) : logoUrls(drawing),
     ]);
     if (!assets.ok) return assets;
     if (!logos.ok) return logos;
@@ -255,7 +280,7 @@ export function makeDrawInput(deps: DrawInputDeps, mode: DrawMode) {
     }
     return ok({
       kind: "parts",
-      parts: drawing.parts.map((part) => composePartOf(part, valuesOf(part, logos.value.get(part.clientId.toLowerCase()) ?? null), assets.value)),
+      parts: drawing.parts.map((part) => composePartOf(part, valuesOf(part, logos.value.get(part.clientId.toLowerCase()) ?? NO_LOGO), assets.value)),
       format,
       compose: composeOptionsOf(drawing),
     });

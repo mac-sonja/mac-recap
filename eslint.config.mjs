@@ -66,6 +66,12 @@ const MODULE_INTERNALS_BUT_PHOTO_WORKER = {
   regex: "^@/modules/(?!material/photo-worker$)[^/]+/.+",
   message: "Import a module only through its public index `@/modules/<module>`; only the photo entry `@/modules/material/photo-worker` is allowed here (AD-10).",
 };
+// Balanced client logos (owner 2026-12-16): src/server/logo-measure.ts may also import the
+// case-study logo measuring entry (sharp only). Nothing else in web code.
+const MODULE_INTERNALS_BUT_LOGO_MEASURE = {
+  regex: "^@/modules/(?!case-study/logo-measure$)[^/]+/.+",
+  message: "Import a module only through its public index `@/modules/<module>`; only the logo entry `@/modules/case-study/logo-measure` is allowed here (AD-10).",
+};
 const WORKER_ENTRY = {
   regex: "^(@/modules/[^/]+/|\\./)worker$",
   message: "A module's worker entry (`worker.ts`) is imported only by src/worker (AD-10).",
@@ -198,6 +204,14 @@ const PHOTO_JOBS = [
   RELATIVE_INTO_MODULES,
   ALIAS_DOTDOT,
 ];
+const LOGO_MEASURE = [
+  VENDOR_SDK,
+  RESERVED_INTEGRATION,
+  DB_TYPES,
+  MODULE_INTERNALS_BUT_LOGO_MEASURE,
+  RELATIVE_INTO_MODULES,
+  ALIAS_DOTDOT,
+];
 const WORKER = [
   VENDOR_SDK,
   RESERVED_INTEGRATION,
@@ -256,6 +270,9 @@ export default defineConfig(
 
   // The web app's photo jobs entry (AD-10 amended): the same, plus the material photo entry only.
   layer(["src/server/photo-jobs.ts"], PHOTO_JOBS),
+
+  // The web app's logo measuring entry (AD-10 amended): the same, plus the case-study logo entry only.
+  layer(["src/server/logo-measure.ts"], LOGO_MEASURE),
 
   // Worker entry: the same, plus each module's worker-only entry (`@/modules/<module>/worker`).
   layer([`src/worker/${SOURCE}`], WORKER),

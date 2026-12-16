@@ -99,7 +99,7 @@ export async function casePartOf(client: ClientDetail, caseId: string, assets?: 
     formats: pagesOfDocument(head.doc.formats),
     generatedTexts: generatedTextsOf(head.generatedDoc),
     images: imagePoolOf(listed.value, [head.doc, head.generatedDoc]),
-    values: boundValuesOf(current, info.value, client.logoUrl, form.value),
+    values: boundValuesOf(current, info.value, client, form.value),
     revision: { id: head.id, version: head.version, editable: fork || pendingCopy, kind: head.doc.kind, fork },
     headVersion: current.headVersion,
     assets: drawn,
