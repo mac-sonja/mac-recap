@@ -10,6 +10,7 @@ import {
   type ShareLink,
   type CollectionShareLinkInput,
   type ShareLinkInput,
+  type ShareLinkKind,
 } from "@/modules/sharing/domain/share-link";
 import { log } from "@/shared/log";
 import { err, ok, type Result } from "@/shared/result";
@@ -131,6 +132,16 @@ export function makeShareLinkUseCases(deps: ShareLinkDeps) {
       const parsed = shareTokenSchema.safeParse(token);
       if (!parsed.success) return ok(null);
       return deps.links.open(parsed.data, deps.now());
+    },
+
+    /**
+     * Whether a token was made for a case or a raccolta, even once turned off or expired (owner
+     * 2026-12-16: the "no longer available" page names which), or null. No actor, as `open`.
+     */
+    async kindOf(token: unknown): Promise<Result<ShareLinkKind | null>> {
+      const parsed = shareTokenSchema.safeParse(token);
+      if (!parsed.success) return ok(null);
+      return deps.links.kindOf(parsed.data);
     },
   };
 }

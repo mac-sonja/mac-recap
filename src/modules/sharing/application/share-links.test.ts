@@ -18,6 +18,7 @@ function setup(links: Partial<ShareLinkRepository> = {}) {
     getOrCreateForCollection: vi.fn(async () => ok({ token: TOKEN, createdAt: "2026-12-16T10:00:00Z", created: true })),
     turnOffForCollection: vi.fn(async () => ok(true)),
     findLiveForCollection: vi.fn(async () => ok(null)),
+    kindOf: vi.fn(async () => ok("collection" as const)),
     ...links,
   };
   const recordEvent = vi.fn(async () => ok({}));
@@ -117,5 +118,13 @@ describe("share links", () => {
       const { useCases } = setup({ open: vi.fn(async () => ok(opened)) });
       expect(await useCases.open(TOKEN)).toEqual(ok(opened));
     });
+  });
+
+  it("says what a token was made for, even turned off, and never asks about a malformed one (owner 2026-12-16)", async () => {
+    const { repo, useCases } = setup();
+    expect(await useCases.kindOf(TOKEN)).toEqual(ok("collection"));
+    expect(repo.kindOf).toHaveBeenCalledWith(TOKEN);
+    expect(await useCases.kindOf("short")).toEqual(ok(null));
+    expect(repo.kindOf).toHaveBeenCalledTimes(1);
   });
 });

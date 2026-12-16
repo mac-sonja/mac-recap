@@ -124,20 +124,29 @@ async function titleOf(opened: sharing.OpenedShareLink): Promise<string | null> 
   return found.ok && found.value.status === "approved" ? found.value.name : null;
 }
 
+/**
+ * The "no longer available" title: a raccolta's when the token was made for one (live but not
+ * shown, turned off or expired, owner 2026-12-16), a case's otherwise (an unknown token too).
+ */
+async function goneTitleOf(token: string, opened: sharing.OpenedShareLink | null): Promise<string> {
+  const kind = opened !== null ? opened.kind : await sharing.linkKind(token).then((found) => (found.ok ? found.value : null));
+  return kind === "collection" ? it.share.page.collectionGoneTitle : it.share.page.goneTitle;
+}
+
 export async function generateMetadata({ params }: SharedLinkPageProps): Promise<Metadata> {
   const { token } = await params;
   const opened = await sharing.openLink(token);
-  if (!opened.ok || opened.value === null) return BASE_METADATA;
-  const title = await titleOf(opened.value);
-  if (title !== null) return { ...BASE_METADATA, title };
-  return opened.value.kind === "collection" ? { ...BASE_METADATA, title: it.share.page.collectionGoneTitle } : BASE_METADATA;
+  if (!opened.ok) return BASE_METADATA;
+  const title = opened.value === null ? null : await titleOf(opened.value);
+  return { ...BASE_METADATA, title: title ?? (await goneTitleOf(token, opened.value)) };
 }
 
 /**
  * A shared link (Stories 5.6, 5.7): open to anyone with it, no sign-in (the proxy lets `/s/`
  * through), no app chrome. A live link shows its format of the case's live approved revision
- * (or of a raccolta, owner 2026-12-16), read-only, with the same renderer as the app. An unknown, turned-off or expired link, or one
- * whose case was deleted or is no longer approved, says the case isn't available any more.
+ * (or of a raccolta, owner 2026-12-16), read-only, with the same renderer as the app. An unknown,
+ * turned-off or expired link, or one whose case or raccolta can't be shown any more, says so,
+ * naming a raccolta when the link was made for one.
  */
 export default async function SharedLinkPage({ params }: SharedLinkPageProps) {
   const { token } = await params;
@@ -145,12 +154,11 @@ export default async function SharedLinkPage({ params }: SharedLinkPageProps) {
   if (!opened.ok) throw new Error(`Share link could not be opened: ${opened.error.code}`);
   const shown = opened.value === null ? null : await resolve(opened.value);
   if (shown === null) {
+    const goneTitle = await goneTitleOf(token, opened.value);
     return (
       <main className="grid min-h-dvh place-items-center bg-surface px-6">
         <div className="flex max-w-md flex-col gap-3 text-center">
-          <h1 className="font-display text-2xl font-semibold text-foreground-strong">
-            {opened.value?.kind === "collection" ? it.share.page.collectionGoneTitle : it.share.page.goneTitle}
-          </h1>
+          <h1 className="font-display text-2xl font-semibold text-foreground-strong">{goneTitle}</h1>
           <p className="font-label text-sm text-foreground-muted">{it.share.page.goneBody}</p>
         </div>
       </main>
