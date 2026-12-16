@@ -49,6 +49,8 @@ export default async function CollectionsPage({ searchParams }: { searchParams?:
   }));
   // The Editor's Raccolte (owner 2026-12-14): tag filters, search first, the Presentazione cover.
   const editorView = !can(shell.actor, "list cases");
+  // Owner 2026-12-16: an approved raccolta's Scarica becomes Condividi (with its link) for a role that may share.
+  const canShare = can(shell.actor, "create link", { status: "approved" });
   // The Galleria's covers, for every role (owner 2026-12-14): each raccolta's Presentazione cover,
   // with its own title.
   const coverFor = async (c: (typeof listed.value)[number]) => {
@@ -73,7 +75,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams?:
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title={it.collections.title} lead={it.collections.lead} action={toggle} />
-      <CollectionsTable rows={rows} options={options} candidates={candidates.ok ? candidates.value : []} view={view} covers={covers} editorView={editorView} startCreating={params?.nuova === "1"} />
+      <CollectionsTable rows={rows} options={options} candidates={candidates.ok ? candidates.value : []} view={view} covers={covers} editorView={editorView} canShare={canShare} startCreating={params?.nuova === "1"} />
     </div>
   );
 }

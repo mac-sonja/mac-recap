@@ -63,6 +63,8 @@ export default async function CollectionDetailPage({ params }: CollectionDetailP
       assets={drawn.value.assets}
       post={viewPostOf(post.value)}
       exportCounts={exportCountsOf(detail)}
+      // Owner 2026-12-16: an approved raccolta can be shared by link (a draft is its creator's alone).
+      canShare={detail.approvedAt !== null && can(actor, "create link", { status: "approved" })}
       editHref={collectionEditHref(detail.id)}
       caseHrefs={caseHrefs}
       // A log that can't be read leaves the page working: Attività says so.

@@ -59,6 +59,8 @@ export interface CollectionsTableProps {
   editorView?: boolean;
   /** Opened from the Editor's sidebar **+ Nuova raccolta** (`?nuova=1`): the create dialog starts open. */
   startCreating?: boolean;
+  /** Owner 2026-12-16: the role may share by link: an approved raccolta's Scarica reads Condividi, with a Condividi link tab. */
+  canShare?: boolean;
 }
 
 /** The sortable columns. */
@@ -141,7 +143,7 @@ const COLUMNS: ReadonlyArray<{ key: CollectionSortKey; label: string }> = [
  * **Elimina** (after a confirmation; a soft delete). With no collection, the
  * empty card's action opens the same dialog.
  */
-export function CollectionsTable({ rows, options, candidates, view = "table", covers = {}, editorView = false, startCreating = false }: CollectionsTableProps) {
+export function CollectionsTable({ rows, options, candidates, view = "table", covers = {}, editorView = false, startCreating = false, canShare = false }: CollectionsTableProps) {
   const copy = it.collections;
   const router = useRouter();
   const searchId = useId();
@@ -226,7 +228,14 @@ export function CollectionsTable({ rows, options, candidates, view = "table", co
   function actionsOf(row: CollectionRow, layout: "row" | "card" = "row") {
     return (
       <div className={cn("flex items-center gap-1.5", layout === "card" ? "w-full" : "justify-end")}>
-        <CollectionExportButton collectionId={row.id} name={row.name} availableCount={row.caseCount} unavailableCount={0} wording="download" />
+        <CollectionExportButton
+          collectionId={row.id}
+          name={row.name}
+          availableCount={row.caseCount}
+          unavailableCount={0}
+          wording="download"
+          share={canShare && row.draft !== true}
+        />
         <Link
           href={collectionEditHref(row.id)}
           aria-label={fill(copy.editLabel, { name: row.name })}

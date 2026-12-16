@@ -9,6 +9,7 @@ import type { FormatId } from "@/modules/rendering";
 import { fill, it } from "@/shared/i18n/it";
 import { cn } from "@/shared/utils";
 import { caseDownload } from "./case-download";
+import { copyCollectionShareLink, getCollectionShareLink, turnOffCollectionShareLink } from "../../collections/share-actions";
 import { copyShareLink, getShareLink, turnOffShareLink, type ShareLinkView } from "../share-actions";
 
 /** Owner 2026-12-15: a link shows Presentazione only, for now. */
@@ -112,12 +113,37 @@ export function ShareLinkDialog({ open, onClose, caseId, name }: ShareLinkDialog
   );
 }
 
+/** What a link panel shares: a case, or a raccolta (owner 2026-12-16). */
+export type ShareLinkSubject = { caseId: string } | { collectionId: string };
+
+/** The three server actions for the subject: a case's, or a raccolta's. */
+function linkActionsOf(subject: ShareLinkSubject) {
+  if ("collectionId" in subject) {
+    const input = { collectionId: subject.collectionId, format: SHARE_FORMAT };
+    return {
+      key: `collection:${subject.collectionId}`,
+      read: () => getCollectionShareLink(input),
+      copy: () => copyCollectionShareLink(input),
+      turnOff: () => turnOffCollectionShareLink(input),
+    };
+  }
+  const input = { caseId: subject.caseId, format: SHARE_FORMAT };
+  return {
+    key: `case:${subject.caseId}`,
+    read: () => getShareLink(input),
+    copy: () => copyShareLink(input),
+    turnOff: () => turnOffShareLink(input),
+  };
+}
+
 /**
  * The inside of the link popup: Presentazione and its **Copia link** (and **Disattiva**). Also the
- * **Copia link** tab of a row's **Condividi** popup (owner 2026-12-15). Reads the live link when it
- * mounts: mount it only while shown.
+ * **Copia link** tab of a row's **Condividi** popup (owner 2026-12-15), and of a raccolta's
+ * (owner 2026-12-16: pass `collectionId`). Reads the live link when it mounts: mount it only while shown.
  */
-export function ShareLinkPanel({ caseId }: { caseId: string }) {
+export function ShareLinkPanel(subject: ShareLinkSubject) {
+  const actions = linkActionsOf(subject);
+  const subjectKey = actions.key;
   const [link, setLink] = useState<ShareLinkView | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -130,16 +156,20 @@ export function ShareLinkPanel({ caseId }: { caseId: string }) {
   // Showing reads the live link afresh (someone may have turned it off meanwhile).
   useEffect(() => {
     let cancelled = false;
-    void getShareLink({ caseId, format: SHARE_FORMAT }).then(
-      (result) => {
-        if (!cancelled && result.ok) setLink(result.value);
-      },
-      () => {},
-    );
+    void linkActionsOf(subject)
+      .read()
+      .then(
+        (result) => {
+          if (!cancelled && result.ok) setLink(result.value);
+        },
+        () => {},
+      );
     return () => {
       cancelled = true;
     };
-  }, [caseId]);
+    // The subject's key names it: a new object for the same case or raccolta reads nothing again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subjectKey]);
 
   useEffect(
     () => () => {
@@ -154,7 +184,7 @@ export function ShareLinkPanel({ caseId }: { caseId: string }) {
     setNotice(null);
     setAsking(false);
     try {
-      const request = copyShareLink({ caseId, format: SHARE_FORMAT });
+      const request = actions.copy();
       // The copy starts in the click itself, with the address to come: Safari refuses a copy made
       // after waiting on the server (the click no longer counts). Without ClipboardItem it waits.
       const address = request.then((result) => (result.ok ? urlOf(result.value) : Promise.reject(new Error(result.error.code))));
@@ -168,7 +198,7 @@ export function ShareLinkPanel({ caseId }: { caseId: string }) {
       if (!result.ok) {
         setNotice({
           kind: "alert",
-          text: result.error.code === "NOT_APPROVED" ? it.share.notApproved : it.share.failed,
+          text: result.error.code === "NOT_APPROVED" ? ("collectionId" in subject ? it.share.collectionNotApproved : it.share.notApproved) : it.share.failed,
         });
         return;
       }
@@ -196,7 +226,7 @@ export function ShareLinkPanel({ caseId }: { caseId: string }) {
     setBusy(true);
     setNotice(null);
     try {
-      const result = await turnOffShareLink({ caseId, format: SHARE_FORMAT });
+      const result = await actions.turnOff();
       if (!result.ok) {
         setNotice({ kind: "alert", text: it.share.turnOffFailed });
         return;
