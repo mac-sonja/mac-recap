@@ -139,7 +139,8 @@ describe("Crea raccolta, two steps (owner 2026-12-01)", () => {
     await user.click(within(dialog).getByRole("button", { name: copy.next }));
     expect(within(dialog).getByText(form.errors.name)).toBeTruthy();
     expect(within(dialog).getByText(form.errors.businessLines)).toBeTruthy();
-    expect(within(dialog).getByText(form.errors.industries)).toBeTruthy();
+    // Settori are optional (owner 2026-12-16): no error for them.
+    expect(within(dialog).queryByText(form.errors.industries)).toBeNull();
     expect(within(dialog).queryByRole("button", { name: copy.save })).toBeNull();
   });
 

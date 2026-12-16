@@ -26,7 +26,7 @@ type Step = "details" | "cases";
 
 /**
  * **Crea raccolta**'s dialog, in two steps (owner 2026-12-01).
- * 1. The name and the tags (at least one business line and one industry). **Avanti** checks them.
+ * 1. The name and the tags (at least one business line; industries are optional). **Avanti** checks them.
  * 2. The cases, all ticked, under their client's name: from tags, the approved cases matching one
  *    of them (`matchesTags`), clients A→Z and each client's cases newest first; from picked
  *    cases, their order, each client's cases where its first one was. Cases can only be
