@@ -7,11 +7,11 @@ import * as caseStudy from "@/modules/case-study";
 import { createSupabaseShareLinkRepository } from "@/modules/sharing/adapters/supabase/share-link-repository";
 import { makeShareLinkUseCases } from "@/modules/sharing/application/share-links";
 import { randomBytes } from "node:crypto";
-import type { OpenedShareLink, ShareLink } from "@/modules/sharing/domain/share-link";
+import type { OpenedShareLink, ShareLink, ShareLinkKind } from "@/modules/sharing/domain/share-link";
 import type { Result } from "@/shared/result";
 
 export { isShareFormat, LINK_CREATED, LINK_TURNED_OFF, SHARE_FORMATS } from "@/modules/sharing/domain/share-link";
-export type { OpenedShareLink, ShareFormat, ShareLink } from "@/modules/sharing/domain/share-link";
+export type { OpenedShareLink, ShareFormat, ShareLink, ShareLinkKind } from "@/modules/sharing/domain/share-link";
 
 const shareLinks = () =>
   makeShareLinkUseCases({
@@ -55,4 +55,9 @@ export function turnOffCollectionLink(actor: Actor, input: unknown): Promise<Res
 /** What a token opens, or null. Public: no actor. */
 export function openLink(token: unknown): Promise<Result<OpenedShareLink | null>> {
   return shareLinks().open(token);
+}
+
+/** Whether a token, live or not, was made for a case or a raccolta; null for an unknown one. Public: no actor. */
+export function linkKind(token: unknown): Promise<Result<ShareLinkKind | null>> {
+  return shareLinks().kindOf(token);
 }

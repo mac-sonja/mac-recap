@@ -98,6 +98,16 @@ export function createSupabaseShareLinkRepository(client: () => ReturnType<typeo
       return ok(null);
     },
 
+    async kindOf(token) {
+      const { data, error } = await client().from("share_link").select("case_id, collection_id").eq("token", token).maybeSingle();
+      if (error) {
+        log.error(`share link kind lookup failed: ${error.code}`);
+        return err(failed("read the link", {}));
+      }
+      if (data === null) return ok(null);
+      return ok(data.collection_id !== null ? "collection" : data.case_id !== null ? "case" : null);
+    },
+
     async getOrCreateForCollection(collectionId, format, token, actorId) {
       const { data, error } = await client().rpc("get_or_create_collection_share_link", {
         p_collection_id: collectionId,

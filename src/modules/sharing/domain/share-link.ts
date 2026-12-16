@@ -35,6 +35,9 @@ export interface ShareLink {
 /** What a token opens, when the link is live: one format of one case, or of one collection (owner 2026-12-16). */
 export type OpenedShareLink = { kind: "case"; caseId: string; format: ShareFormat } | { kind: "collection"; collectionId: string; format: ShareFormat };
 
+/** What a link was made for, live or not: what its "no longer available" page names. */
+export type ShareLinkKind = OpenedShareLink["kind"];
+
 /** Link events in the case's log (`case_event.type`). `data` is `{ format }`. */
 export const LINK_CREATED = "link_created";
 export const LINK_TURNED_OFF = "link_turned_off";

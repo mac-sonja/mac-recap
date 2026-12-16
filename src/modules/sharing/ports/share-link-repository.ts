@@ -1,4 +1,4 @@
-import type { OpenedShareLink, ShareFormat, ShareLink } from "@/modules/sharing/domain/share-link";
+import type { OpenedShareLink, ShareFormat, ShareLink, ShareLinkKind } from "@/modules/sharing/domain/share-link";
 import type { Result } from "@/shared/result";
 
 export interface ShareLinkRepository {
@@ -15,4 +15,6 @@ export interface ShareLinkRepository {
   findLiveForCollection(collectionId: string, format: ShareFormat): Promise<Result<ShareLink | null>>;
   /** What a live, unexpired token opens; null for an unknown, turned-off or expired one. */
   open(token: string, now: Date): Promise<Result<OpenedShareLink | null>>;
+  /** Whether a token, live or not (turned off, expired), was made for a case or a collection; null for an unknown one. */
+  kindOf(token: string): Promise<Result<ShareLinkKind | null>>;
 }
