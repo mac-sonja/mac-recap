@@ -75,11 +75,11 @@ describe("collection input", () => {
     expect(collectionNameSchema.safeParse("x".repeat(120)).success).toBe(true);
   });
 
-  it("needs a business line, an industry and a case, each once", () => {
+  it("needs a business line and a case, each once; industries are optional (owner 2026-12-16)", () => {
     const base = { name: "Pitch", businessLines: ["branding"], industries: ["moda"], caseIds: [id] };
     expect(createCollectionInputSchema.safeParse(base).success).toBe(true);
     expect(createCollectionInputSchema.safeParse({ ...base, businessLines: [] }).success).toBe(false);
-    expect(createCollectionInputSchema.safeParse({ ...base, industries: [] }).success).toBe(false);
+    expect(createCollectionInputSchema.safeParse({ ...base, industries: [] }).success).toBe(true);
     expect(createCollectionInputSchema.safeParse({ ...base, caseIds: [] }).success).toBe(false);
     expect(createCollectionInputSchema.safeParse({ ...base, caseIds: [id, id] }).success).toBe(false);
     expect(createCollectionInputSchema.safeParse({ ...base, industries: ["Moda!"] }).success).toBe(false);

@@ -33,12 +33,11 @@ export const nameError = (name: string): boolean => {
   return length < 1 || length > NAME_MAX;
 };
 
-/** The fields a form has left wrong: an empty or too long name, no business line, no industry. */
+/** The fields a form has left wrong: an empty or too long name, no business line. Settori are optional. */
 export function invalidFields(value: { name?: string } & TagsValue): CollectionField[] {
   const out: CollectionField[] = [];
   if (value.name !== undefined && nameError(value.name)) out.push("name");
   if (value.businessLines.length === 0) out.push("businessLines");
-  if (value.industries.length === 0) out.push("industries");
   return out;
 }
 

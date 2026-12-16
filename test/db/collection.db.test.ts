@@ -149,8 +149,24 @@ describe("collections (Story 5.10a)", () => {
     await expect(call([a1, a2, b1, draft])).rejects.toMatchObject({ message: "CASE_NOT_COLLECTABLE" });
     await expect(call([])).rejects.toMatchObject({ message: "INVALID_INPUT" });
     await expect(pool.query("select public.create_collection('  ', $1, $2, $3, $4)", [tags.businessLines, tags.industries, [a1], TEST_ACTOR_ID])).rejects.toMatchObject({ message: "INVALID_INPUT" });
-    await expect(pool.query("select public.create_collection('P', $1, '{}', $2, $3)", [tags.businessLines, [a1], TEST_ACTOR_ID])).rejects.toMatchObject({ message: "INVALID_INPUT" });
+    await expect(pool.query("select public.create_collection('P', '{}', $1, $2, $3)", [tags.industries, [a1], TEST_ACTOR_ID])).rejects.toMatchObject({ message: "INVALID_INPUT" });
     expect(await itemsOf(made.collectionId)).toEqual([a1, a2, b1]);
+  });
+
+  it("takes a collection with no Settori (owner 2026-12-16), on create and on retag", async () => {
+    const a = await createTestClient(pool, TEST_ACTOR_ID);
+    const a1 = await caseOf(a.id, "A1");
+    const { rows } = await pool.query<{ made: { id: string; version: number } }>(
+      "select public.create_collection('Senza settori', $1, '{}', $2, $3) as made",
+      [tags.businessLines, [a1], TEST_ACTOR_ID],
+    );
+    const id = rows[0]!.made.id;
+    const industries = async () =>
+      (await pool.query<{ key: string }>("select key from public.collection_tag where collection_id = $1 and kind = 'industry'", [id])).rows;
+    expect(await industries()).toEqual([]);
+    await pool.query("select public.set_collection_tags($1, 1, $2, $3, $4)", [id, tags.businessLines, tags.industries, TEST_ACTOR_ID]);
+    await pool.query("select public.set_collection_tags($1, 2, $2, '{}', $3)", [id, tags.businessLines, TEST_ACTOR_ID]);
+    expect(await industries()).toEqual([]);
   });
 
   it("keeps a case that lost its approval (Non disponibile), and drops a deleted one from reads", async () => {

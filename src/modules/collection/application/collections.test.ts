@@ -86,7 +86,6 @@ describe("createCollection (Story 5.10a)", () => {
     expect(await fields({ name: "  ", businessLines: ["branding"], industries: ["moda"], caseIds: [A1] })).toEqual(["name"]);
     expect(await fields({ name: "x".repeat(121), businessLines: ["branding"], industries: ["moda"], caseIds: [A1] })).toEqual(["name"]);
     expect(await fields({ name: "P", businessLines: [], industries: ["moda"], caseIds: [A1] })).toEqual(["businessLines"]);
-    expect(await fields({ name: "P", businessLines: ["branding"], industries: [], caseIds: [A1] })).toEqual(["industries"]);
     expect(await fields({ name: "P", businessLines: ["nope"], industries: ["moda"], caseIds: [A1] })).toEqual(["businessLines"]);
     expect(repo.create).not.toHaveBeenCalled();
   });
